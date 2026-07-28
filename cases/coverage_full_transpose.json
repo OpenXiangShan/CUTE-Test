@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "coverage-full-transpose",
+  "command_timeout": 4096,
+  "drain_cycles": 0,
+  "completion": {"release_mask": "0x800000", "timeout": 30000},
+  "memory_init": [
+    {"address": "0x600000", "pattern": [1, 255, 2, 254, 4, 252, 8, 248, 16, 240, 32, 224, 64, 192, 127, 128, 85, 170, 51, 204, 15, 240, 90, 165, 3, 5, 7, 11, 13, 17, 19], "size": 16384},
+    {"address": "0x610000", "pattern": [128, 127, 192, 64, 224, 32, 240, 16, 248, 8, 252, 4, 254, 2, 255, 1, 170, 85, 204, 51, 240, 15, 165, 90, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73], "size": 16384}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "load-a-e8-full-transpose", "target": "a", "matrix": 0, "address": "0x600000", "stride": 128, "rows": 128, "columns": 128, "element_width": 0, "transpose": true},
+    {"type": "lsu", "label": "load-b-e8-full-transpose", "target": "b", "matrix": 1, "address": "0x610000", "stride": 128, "rows": 128, "columns": 128, "element_width": 0, "transpose": true},
+    {"type": "mzero", "label": "zero-c", "matrix": 4},
+    {"type": "mma", "label": "i8-full-transpose", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 4, "source_b_type": 4, "destination_type": 2, "m": 128, "n": 128, "k": 128},
+    {"type": "lsu", "label": "store-result", "store": true, "target": "acc", "matrix": 4, "address": "0x620000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2},
+    {"type": "release", "label": "completion-fence", "sync_read": 23}
+  ]
+}

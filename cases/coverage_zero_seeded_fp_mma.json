@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "coverage-zero-seeded-floating-point-mma",
+  "command_timeout": 2048,
+  "drain_cycles": 0,
+  "completion": {"release_mask": "0x1000", "timeout": 20000},
+  "operations": [
+    {"type": "mzero", "label": "zero-a", "matrix": 0},
+    {"type": "mzero", "label": "zero-b", "matrix": 1},
+    {"type": "mzero", "label": "zero-c", "matrix": 4},
+    {"type": "mma", "label": "fp16", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 1, "source_b_type": 1, "destination_type": 2, "is_fp": true, "m": 128, "n": 128, "k": 64},
+    {"type": "mma", "label": "bf16", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 5, "source_b_type": 5, "destination_type": 2, "is_fp": true, "m": 128, "n": 128, "k": 64},
+    {"type": "mma", "label": "fp8-e5m2", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 0, "source_b_type": 0, "destination_type": 2, "is_fp": true, "m": 128, "n": 128, "k": 128},
+    {"type": "mma", "label": "fp8-e4m3", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 4, "source_b_type": 4, "destination_type": 2, "is_fp": true, "m": 128, "n": 128, "k": 128},
+    {"type": "lsu", "label": "store-result", "store": true, "target": "acc", "matrix": 4, "address": "0x460000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2},
+    {"type": "release", "label": "completion-fence", "sync_read": 12}
+  ]
+}

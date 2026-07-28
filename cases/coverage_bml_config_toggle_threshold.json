@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "name": "coverage-bml-config-toggle-threshold",
+  "command_timeout": 30000,
+  "drain_cycles": 512,
+  "memory_response_latency": 0,
+  "completion": {
+    "release_mask": "0x2000",
+    "timeout": 120000
+  },
+  "operations": [
+    {
+      "type": "lsu",
+      "label": "high-config-round0",
+      "target": "b",
+      "matrix": 1,
+      "address": "0xffffffffffe0",
+      "stride": "0xffffffffffff",
+      "rows": 1,
+      "columns": 1,
+      "element_width": 2
+    },
+    {
+      "type": "lsu",
+      "label": "low-config-round1",
+      "target": "b",
+      "matrix": 1,
+      "address": "0x00200000",
+      "stride": 4,
+      "rows": 1,
+      "columns": 1,
+      "element_width": 2
+    },
+    {
+      "type": "lsu",
+      "label": "high-config-round2",
+      "target": "b",
+      "matrix": 1,
+      "address": "0xffffffffffe0",
+      "stride": "0xffffffffffff",
+      "rows": 1,
+      "columns": 1,
+      "element_width": 2
+    },
+    {
+      "type": "lsu",
+      "label": "low-config-round3",
+      "target": "b",
+      "matrix": 1,
+      "address": "0x00200000",
+      "stride": 4,
+      "rows": 1,
+      "columns": 1,
+      "element_width": 2
+    },
+    {
+      "type": "lsu",
+      "label": "high-config-round4",
+      "target": "b",
+      "matrix": 1,
+      "address": "0xffffffffffe0",
+      "stride": "0xffffffffffff",
+      "rows": 1,
+      "columns": 1,
+      "element_width": 2
+    },
+    {
+      "type": "lsu",
+      "label": "low-config-round5",
+      "target": "b",
+      "matrix": 1,
+      "address": "0x00200000",
+      "stride": 4,
+      "rows": 1,
+      "columns": 1,
+      "element_width": 2
+    },
+    {
+      "type": "lsu",
+      "label": "high-config-round6",
+      "target": "b",
+      "matrix": 1,
+      "address": "0xffffffffffe0",
+      "stride": "0xffffffffffff",
+      "rows": 1,
+      "columns": 1,
+      "element_width": 2
+    },
+    {
+      "type": "lsu",
+      "label": "low-config-round7",
+      "target": "b",
+      "matrix": 1,
+      "address": "0x00200000",
+      "stride": 4,
+      "rows": 1,
+      "columns": 1,
+      "element_width": 2
+    },
+    {
+      "type": "lsu",
+      "label": "high-config-round8",
+      "target": "b",
+      "matrix": 1,
+      "address": "0xffffffffffe0",
+      "stride": "0xffffffffffff",
+      "rows": 1,
+      "columns": 1,
+      "element_width": 2
+    },
+    {
+      "type": "lsu",
+      "label": "low-config-round9",
+      "target": "b",
+      "matrix": 1,
+      "address": "0x00200000",
+      "stride": 4,
+      "rows": 1,
+      "columns": 1,
+      "element_width": 2
+    },
+    {
+      "type": "lsu",
+      "label": "high-config-round10",
+      "target": "b",
+      "matrix": 1,
+      "address": "0xffffffffffe0",
+      "stride": "0xffffffffffff",
+      "rows": 1,
+      "columns": 1,
+      "element_width": 2
+    },
+    {
+      "type": "lsu",
+      "label": "low-config-round11",
+      "target": "b",
+      "matrix": 1,
+      "address": "0x00200000",
+      "stride": 4,
+      "rows": 1,
+      "columns": 1,
+      "element_width": 2
+    },
+    {
+      "type": "release",
+      "label": "completion-fence",
+      "sync_read": 13
+    }
+  ]
+}

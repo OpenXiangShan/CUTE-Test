@@ -1,0 +1,1169 @@
+{
+  "version": 1,
+  "name": "coverage-task-payload-toggle-threshold",
+  "command_timeout": 8192,
+  "drain_cycles": 0,
+  "completion": {
+    "release_mask": "0x10000",
+    "timeout": 60000
+  },
+  "operations": [
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round0-slot0",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round0-slot1",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round0-slot2",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round0-slot3",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round0-slot4",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round0-slot5",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round0-slot6",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round0-slot7",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round1-slot0",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round1-slot1",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round1-slot2",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round1-slot3",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round1-slot4",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round1-slot5",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round1-slot6",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round1-slot7",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round2-slot0",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round2-slot1",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round2-slot2",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round2-slot3",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round2-slot4",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round2-slot5",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round2-slot6",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round2-slot7",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round3-slot0",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round3-slot1",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round3-slot2",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round3-slot3",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round3-slot4",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round3-slot5",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round3-slot6",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round3-slot7",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round4-slot0",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round4-slot1",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round4-slot2",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round4-slot3",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round4-slot4",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round4-slot5",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round4-slot6",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round4-slot7",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round5-slot0",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round5-slot1",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round5-slot2",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round5-slot3",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round5-slot4",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round5-slot5",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round5-slot6",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round5-slot7",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round6-slot0",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round6-slot1",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round6-slot2",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round6-slot3",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round6-slot4",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round6-slot5",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round6-slot6",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round6-slot7",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round7-slot0",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round7-slot1",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round7-slot2",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round7-slot3",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round7-slot4",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round7-slot5",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round7-slot6",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round7-slot7",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round8-slot0",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round8-slot1",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round8-slot2",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round8-slot3",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round8-slot4",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round8-slot5",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round8-slot6",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round8-slot7",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round9-slot0",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round9-slot1",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round9-slot2",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round9-slot3",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round9-slot4",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round9-slot5",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round9-slot6",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round9-slot7",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round10-slot0",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round10-slot1",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round10-slot2",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round10-slot3",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round10-slot4",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round10-slot5",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round10-slot6",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "ones-round10-slot7",
+      "op": 3,
+      "words": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round11-slot0",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round11-slot1",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round11-slot2",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round11-slot3",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round11-slot4",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round11-slot5",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round11-slot6",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "raw_amu_ctrl",
+      "label": "zeros-round11-slot7",
+      "op": 3,
+      "words": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "release",
+      "label": "completion-fence",
+      "sync_read": 16
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "name": "coverage-task-issue-age6",
+  "command_timeout": 30000,
+  "drain_cycles": 0,
+  "memory_response_latency": 16,
+  "completion": {"release_mask": "0x200000", "timeout": 120000},
+  "memory_init": [
+    {"address": "0x7c0000", "pattern": [1, 2, 3, 4, 5, 6, 7, 8], "size": 8192}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "blocking-load-a0", "target": "a", "matrix": 0, "address": "0x7c0000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "blocked-load-a1", "target": "a", "matrix": 1, "address": "0x7c0000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "blocked-load-a2", "target": "a", "matrix": 2, "address": "0x7c0000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "blocked-load-a3", "target": "a", "matrix": 3, "address": "0x7c0000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "blocked-load-a4", "target": "a", "matrix": 0, "address": "0x7c0000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "blocked-load-a5", "target": "a", "matrix": 1, "address": "0x7c0000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "raw_amu_ctrl", "label": "issue-at-age6", "op": 3, "words": [0, 0, 0, 0, 0]},
+    {"type": "lsu", "label": "rotated-blocking-load-a0", "target": "a", "matrix": 0, "address": "0x7c0000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "rotated-blocked-load-a1", "target": "a", "matrix": 1, "address": "0x7c0000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "rotated-blocked-load-a2", "target": "a", "matrix": 2, "address": "0x7c0000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "rotated-blocked-load-a3", "target": "a", "matrix": 3, "address": "0x7c0000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "rotated-blocked-load-a4", "target": "a", "matrix": 0, "address": "0x7c0000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "rotated-blocked-load-a5", "target": "a", "matrix": 1, "address": "0x7c0000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "raw_amu_ctrl", "label": "rotated-issue-at-age6", "op": 3, "words": [0, 0, 0, 0, 0]},
+    {"type": "release", "label": "completion-fence", "sync_read": 21}
+  ]
+}

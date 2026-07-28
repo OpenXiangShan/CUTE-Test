@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "coverage-fp8-mma",
+  "command_timeout": 2048,
+  "drain_cycles": 0,
+  "completion": {"release_mask": "0x4000", "timeout": 30000},
+  "operations": [
+    {"type": "lsu", "label": "load-a-fp8", "target": "a", "matrix": 0, "address": "0x130000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "load-b-fp8", "target": "b", "matrix": 1, "address": "0x230000", "stride": 128, "rows": 64, "columns": 128, "element_width": 0},
+    {"type": "lsu", "label": "load-c-f32", "target": "acc", "matrix": 2, "address": "0x330000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2},
+    {"type": "mma", "label": "fp8-e5m2", "source_a": 0, "source_b": 1, "destination": 2, "source_a_type": 0, "source_b_type": 0, "destination_type": 2, "is_fp": true, "m": 128, "n": 128, "k": 64},
+    {"type": "mma", "label": "fp8-e4m3", "source_a": 0, "source_b": 1, "destination": 2, "source_a_type": 4, "source_b_type": 4, "destination_type": 2, "is_fp": true, "m": 128, "n": 128, "k": 64},
+    {"type": "lsu", "label": "store-c-f32", "store": true, "target": "acc", "matrix": 2, "address": "0x430000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2},
+    {"type": "release", "label": "completion-fence", "sync_read": 14}
+  ]
+}

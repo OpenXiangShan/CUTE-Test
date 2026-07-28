@@ -1,0 +1,79 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+
+#include "cute_agent.h"
+#include "memory_model.h"
+#include "scoreboard.h"
+
+#ifndef CUTE_VERIFICATION_TRACE
+#define CUTE_VERIFICATION_TRACE 0
+#endif
+#ifndef CUTE_VERIFICATION_COVERAGE
+#define CUTE_VERIFICATION_COVERAGE 0
+#endif
+
+class VerilatedContext;
+class VerilatedVcdC;
+class VTestTop;
+
+namespace cute::verification {
+
+struct EmuConfig {
+  uint64_t max_cycles = 100000;
+  uint64_t seed = 1;
+  uint64_t wave_begin = 0;
+  uint64_t wave_end = 0;
+  std::string wave_file = "cute.vcd";
+  // Base path for RTL coverage output. In a coverage-enabled build, an empty
+  // value defaults to "coverage.dat" and each emulator writes a unique shard.
+  std::string coverage_file;
+};
+
+class CuteEmu {
+ public:
+  explicit CuteEmu(const EmuConfig& config = {});
+  ~CuteEmu();
+
+  CuteEmu(const CuteEmu&) = delete;
+  CuteEmu& operator=(const CuteEmu&) = delete;
+
+  void reset(unsigned cycles = 5);
+  void cycle();
+  void run(uint64_t cycles);
+  bool run_until(const std::function<bool()>& predicate, uint64_t timeout);
+  bool write_coverage(const std::string& path);
+  static constexpr bool coverage_enabled() {
+    return CUTE_VERIFICATION_COVERAGE != 0;
+  }
+
+  uint64_t cycle_count() const { return cycles_; }
+  VTestTop& dut();
+  CuteAgent& agent() { return agent_; }
+  MemoryModel& memory() { return memory_; }
+  Scoreboard& scoreboard() { return scoreboard_; }
+  ScoreboardReport check_results() const { return scoreboard_.check(memory_); }
+  const std::string& error() const { return error_; }
+
+ private:
+  void trace(uint64_t time);
+
+  EmuConfig config_;
+  uint64_t instance_id_ = 0;
+  uint64_t cycles_ = 0;
+  std::unique_ptr<VerilatedContext> context_;
+  std::unique_ptr<VTestTop> dut_;
+#if CUTE_VERIFICATION_TRACE
+  std::unique_ptr<VerilatedVcdC> trace_file_;
+#endif
+  CuteAgent agent_;
+  MemoryModel memory_;
+  Scoreboard scoreboard_;
+  bool coverage_written_ = false;
+  std::string error_;
+};
+
+}  // namespace cute::verification

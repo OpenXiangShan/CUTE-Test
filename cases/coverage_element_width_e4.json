@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "name": "coverage-element-width-e4",
+  "command_timeout": 4096,
+  "drain_cycles": 1024,
+  "memory_response_latency": 16,
+  "memory_response_source_delay": 1,
+  "memory_init": [
+    {"address": "0x1100000", "pattern": [0, 15, 1, 14, 2, 13, 3, 12], "size": 8192},
+    {"address": "0x1200000", "pattern": [4, 11, 5, 10, 6, 9, 7, 8], "size": 8192}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "load-a-e4", "target": "a", "matrix": 1,
+     "address": "0x1100000", "stride": 32, "rows": 17, "columns": 17,
+     "element_width": 3},
+    {"type": "lsu", "label": "load-b-e4", "target": "b", "matrix": 2,
+     "address": "0x1200000", "stride": 32, "rows": 17, "columns": 17,
+     "element_width": 3},
+    {"type": "lsu", "label": "load-c-e4", "target": "acc", "matrix": 3,
+     "address": "0x1300000", "stride": 32, "rows": 17, "columns": 17,
+     "element_width": 3},
+    {"type": "lsu", "label": "store-c-e4", "store": true, "target": "acc", "matrix": 3,
+     "address": "0x1400000", "stride": 32, "rows": 17, "columns": 17,
+     "element_width": 3}
+  ]
+}

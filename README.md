@@ -1,0 +1,214 @@
+# cute-test
+
+This is a standalone C++ verification project for CUTE's generated `TestTop`. The generated Verilator model is kept in a model target, while the clock/reset loop, protocol agents and tests are ordinary C++ targets.
+
+## Requirements
+
+- A CUTE checkout containing `src/test/scala/TestTop.scala` and initialized
+  submodules.
+- Mill, CMake, a C++17 compiler, and Verilator available on `PATH`.
+- GoogleTest is optional; set `CUTE_TEST_BUILD_TESTS=OFF` when it is
+  unavailable.
+
+Generated RTL and all C++ build artifacts stay inside this project's `build/`
+directory. Mill still maintains its normal incremental cache in the CUTE
+checkout while elaborating `TestTop`.
+`CUTE_TEST_MILL_HOME` defaults to `HOME` and is also passed as the JVM
+`user.home`, which keeps Mill/firtool working on hosts where account lookup is
+unavailable.
+
+## Quick start
+
+Point `CUTE_PATH` at a CUTE checkout and run from the `cute-test` root:
+
+```bash
+make CUTE_PATH=/path/to/CUTE test
+```
+
+The command generates split SystemVerilog under `build/rtl/` when the CUTE
+Scala inputs change, configures CMake under `build/cmake/`, invokes Verilator,
+and runs the test suite. Run `make CUTE_PATH=/path/to/CUTE rtl-force` to force
+regeneration. The C++ wrapper uses
+the current `TestTop` configuration and its `slave_port_0` as a 32-byte
+TileLink memory port.
+
+The standalone smoke runner is available as `build/cmake/cute_sim`;
+run `cute_sim --help` for cycle, seed and VCD options.
+
+The Verilated model is always instrumented so the generated hierarchy used by
+white-box tests stays stable. Normal tests do not write coverage shards. To
+collect and merge RTL line/toggle/expression/FSM coverage:
+
+```bash
+make CUTE_PATH=/path/to/CUTE coverage
+```
+
+This builds Verilator with coverage instrumentation, runs every discovered
+GoogleTest plus the smoke workload, and writes a unique coverage shard for
+each test process. After all tests finish, the shards are merged into one
+overall result. LCOV data is emitted at
+`build/cmake/coverage/cute.info`, and writes source annotations under
+`build/cmake/coverage/annotated/`. The LCOV line metric covers
+synthesizable RTL: generated blocks guarded by `` `ifndef SYNTHESIS `` remain
+active during tests (so assertions still catch failures) but are excluded from
+the line-coverage denominator. The lower-level equivalent is:
+
+```bash
+make CUTE_PATH=/path/to/CUTE rtl
+cmake -S . -B build/cmake \
+  -DCUTE_RTL_DIR="$PWD/build/rtl" -DCUTE_COVERAGE=ON
+cmake --build build/cmake
+cmake --build build/cmake --target cute_coverage_clean
+ctest --test-dir build/cmake --output-on-failure
+cmake --build build/cmake --target cute_coverage
+```
+
+Each completed `cute_coverage` merge appends its line-coverage result to
+`build/cmake/coverage-history.csv`, making coverage changes across test
+additions easy to plot or inspect.
+
+If GoogleTest is installed in a non-standard prefix, point CMake at it:
+
+```bash
+make CUTE_PATH=/path/to/CUTE rtl
+cmake -S . -B build/cmake \
+  -DCUTE_RTL_DIR="$PWD/build/rtl" \
+  -DCMAKE_PREFIX_PATH=/path/to/gtest
+cmake --build build/cmake
+ctest --test-dir build/cmake --output-on-failure
+```
+
+To build VCD support, use `make CUTE_PATH=/path/to/CUTE test CUTE_TEST_TRACE=ON`. The test
+library can then be constructed with a non-zero wave range in `EmuConfig`.
+
+Build parallelism defaults to the smaller of available CPUs and memory, capped
+at 16. CTest parallelism is capped at 128. Resource-constrained or shared hosts
+can override both independently:
+
+```bash
+make CUTE_PATH=/path/to/CUTE test CUTE_TEST_JOBS=4 CUTE_TEST_RUN_JOBS=8
+```
+
+## Extending a test
+
+`CuteEmu::cycle()` owns the clock and protocol ordering. Tests should enqueue
+an `AmuCtrl` or `MatrixData` through `CuteAgent`, preload bytes through
+`MemoryModel::load`, and use `run_until` with an explicit timeout. A pending
+transaction is held until the DUT asserts `ready`; this prevents tests from
+accidentally dropping a Decoupled transfer.
+
+The generated Verilator field names are isolated in `cute_agent.cpp` and
+`memory_model.cpp`. If `TestTop` changes its IO bundle, update those bindings
+without changing the test-facing API.
+
+## JSON operation sequences
+
+Put a JSON v1 case in `cases/`. CMake discovers every `*.json`
+file in that directory and creates one `sequence.<file-name>` CTest for it;
+re-run CMake (or `make test`) after adding a file. Run one case directly
+with:
+
+```bash
+build/cmake/cute_sequence_runner --case cases/my-case.json
+```
+
+The runner also accepts `--coverage-file PATH`. Registered CTest cases use a
+case-specific base path automatically, preventing coverage shard collisions
+when isolated processes report the same PID.
+
+Each case resets once, sends the operations in order without an intermediate
+reset, and waits for each Decoupled AMU command to be accepted. A case can then
+wait for a cumulative `mrelease` mask and for the task window to become idle as
+an explicit completion condition. The runner requires busy to be observed
+before accepting idle, so a scheduler-local release cannot finish a case while
+older work is still running. The completion timeout is only an upper bound: the
+case stops as soon as both conditions hold. A post-completion drain can still be requested explicitly, while
+cases without a completion condition retain the 128-cycle legacy drain.
+
+```json
+{
+  "version": 1,
+  "name": "load-compute-store",
+  "command_timeout": 64,
+  "drain_cycles": 0,
+  "memory_response_latency": 0,
+  "memory_response_source_delay": 0,
+  "completion": {"release_mask": "0x200", "timeout": 20000, "task_idle": true},
+  "memory_init": [
+    {"address": "0x1000", "bytes": [90, 90, 90, 90]},
+    {"address": "0x2000", "bytes": [165, 165, 165, 165]}
+  ],
+  "operations": [
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x1000",
+     "stride": 64, "rows": 128, "columns": 64},
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x2000",
+     "stride": 128, "rows": 64, "columns": 128},
+    {"type": "mzero", "matrix": 6},
+    {"type": "mma", "source_a": 0, "source_b": 1, "destination": 2},
+    {"type": "lsu", "store": true, "target": "acc", "matrix": 2,
+     "address": "0x3000", "stride": 512, "rows": 128, "columns": 128,
+     "element_width": 2},
+    {"type": "release", "sync_read": 9}
+  ]
+}
+```
+
+`memory_response_latency` delays each TileLink response by the requested
+number of cycles. It defaults to zero and is useful for creating multiple
+outstanding requests so source-ID tables and backpressure paths are exercised.
+`memory_response_source_delay` adds a deterministic delay multiplied by the
+TileLink source ID. With multiple outstanding sources this creates legal
+cross-source reordering while preserving response order within each source.
+
+All numbers may be JSON integers; address and mask fields may also be
+`0x`-prefixed strings. The parser rejects unknown fields, missing required
+fields, bad enum values, and out-of-range values so malformed generated cases
+do not silently change the stimulus. The root fields are `version` (always
+`1`), `name`, `operations`, and optional `memory_init`, `command_timeout`
+(default `64`), `drain_cycles`, `expect_release_mask`, and `completion`.
+`drain_cycles` defaults to `0` when `completion` is present and to `128`
+otherwise. A `completion` object requires a non-zero `release_mask` and a
+positive `timeout`; `task_idle` defaults to `true`. The release mask identifies
+the sequence while task-idle detection proves that queued and issued work has
+retired. Set `task_idle` to `false` only when testing release signaling itself.
+
+Memory initializers accept either a literal `bytes` array or a non-empty byte
+`pattern` plus `size`; the latter repeats the pattern to the requested size and
+is convenient for large generated matrices. Pattern expansion is limited to
+16 MiB per initializer.
+
+Supported operations are:
+
+- `release`: required `sync_read` in `[0, 31]`.
+- `lsu`: required `target` (`a`, `b`, or `acc`), `matrix`, and `address`;
+  optional `store`, `transpose`, `rows`, `columns`, `stride`, and
+  `element_width`.
+- `mzero`: required destination `matrix`; its low two bits select the physical
+  register and bit 2 selects A-register or accumulation-register zeroing.
+- `mma`: required `source_a`, `source_b`, and `destination`; optional `m`,
+  `n`, `k`, type fields, `is_fp`, `saturate`, and `rounding_mode`.
+- `raw_amu_ctrl`: compatibility escape hatch with required `op` (`0..3`) and
+  exactly five 32-bit `words`. Use it only until a semantic operation is added.
+
+Every operation accepts an optional `label`, included in executor failure
+messages. JSON sequence cases only provide protocol/scheduler checks; retain
+the existing C++ `Scoreboard` API for memory expectations or reference-model
+checks.
+
+The GoogleTest suite covers reset repetition, cycle/timeouts, valid AMU control
+traffic, Decoupled back-pressure bookkeeping, matrix payload retention,
+TileLink Get/PutFull/PutPartial behavior, unsupported opcodes, sparse memory,
+and scoreboard success/failure/custom-checker paths. Each GoogleTest case is
+registered separately with CTest. The dependency-free self test covers the
+same major interfaces when GoogleTest is unavailable. It is omitted from the
+instrumented CTest pass because those checks duplicate the GoogleTest coverage
+while creating several additional, expensive Verilator contexts.
+
+## Result checking
+
+`CuteEmu::scoreboard()` exposes two extension points. `expect_memory()` checks
+the bytes written by CUTE at a result address. A future reference model can
+either implement `ResultChecker::check(const MemoryModel&)` or register a
+callback through `Scoreboard::add_checker()`. Call `emu.check_results()` after
+the completion condition; the wrapper does not assume a matrix format or a
+particular numerical tolerance.
