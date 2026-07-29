@@ -85,8 +85,9 @@ Per-test simulator logs are kept under `build/vcs/{test,coverage}/logs/`; a
 VCS `$fatal`, an unsuccessful simulator invocation, or a missing test
 completion result fails the make target.
 
-The targets connect to `172.28.10.101` by default, so SSH uses the current
-local username (override with `CUTE_VCS_REMOTE=user@host`). Each remote invocation loads
+The targets connect to `$(USER)@172.28.10.101` by default (override with
+`CUTE_VCS_REMOTE=user@host`; set `CUTE_VCS_USER` to change only the username).
+Each remote invocation loads
 `synopsys/vcs/Q-2020.03-SP2` followed by `license` before starting VCS. The
 coverage dashboard is written to:
 

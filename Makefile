@@ -32,7 +32,10 @@ CUTE_TEST_THREADS ?= 1
 CUTE_TEST_BUILD_TESTS ?= ON
 
 # VCS runs on the shared remote EDA host. VCS itself is not required locally.
-CUTE_VCS_REMOTE ?= 172.28.10.101
+# Use USER explicitly because some containerized environments cannot resolve
+# their effective UID to a login name, which makes `ssh host` fail before login.
+CUTE_VCS_USER ?= $(or $(USER),$(LOGNAME))
+CUTE_VCS_REMOTE ?= $(if $(CUTE_VCS_USER),$(CUTE_VCS_USER)@)172.28.10.101
 
 CMAKE_CXX_COMPILER_ARG :=
 ifneq ($(origin CXX_COMPILER), undefined)

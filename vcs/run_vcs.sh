@@ -22,6 +22,9 @@ compile_simv() {
   local coverage=$2
 
   mkdir -p "$build_dir"
+  # VCS does not track C++ header dependencies in its -Mdir cache. Rebuild the
+  # derived C++ objects so header changes cannot leave stale objects at link time.
+  cmake -E remove_directory "$build_dir/csrc"
   local -a command=(
     vcs -full64 -cpp "$vcs_cpp" -CFLAGS "$vcs_cflags"
     -sverilog -timescale=1ns/1ps -j "$vcs_jobs"

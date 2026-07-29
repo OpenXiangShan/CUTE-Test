@@ -4,7 +4,8 @@
 #include <sstream>
 #include <utility>
 
-namespace cute::verification {
+namespace cute {
+namespace verification {
 
 void Scoreboard::expect_memory(uint64_t address,
                                std::vector<uint8_t> expected) {
@@ -55,4 +56,5 @@ void Scoreboard::clear() {
   checkers_.clear();
 }
 
-}  // namespace cute::verification
+}  // namespace verification
+}  // namespace cute

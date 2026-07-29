@@ -7,7 +7,8 @@
 
 #include "memory_reader.h"
 
-namespace cute::verification {
+namespace cute {
+namespace verification {
 
 struct ScoreboardReport {
   bool passed = true;
@@ -46,4 +47,5 @@ class Scoreboard {
   std::vector<Checker> checkers_;
 };
 
-}  // namespace cute::verification
+}  // namespace verification
+}  // namespace cute
