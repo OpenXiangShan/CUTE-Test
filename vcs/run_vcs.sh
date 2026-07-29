@@ -8,6 +8,7 @@ case_path=${2:-}
 
 vcs_cpp=${CUTE_VCS_CPP:-/usr/bin/g++}
 vcs_jobs=${CUTE_VCS_JOBS:-16}
+vcs_run_jobs=${CUTE_VCS_RUN_JOBS:-8}
 vcs_cflags="-std=c++11 -I$project_root/include -I$project_root/third_party"
 
 require_rtl() {
@@ -30,7 +31,7 @@ compile_simv() {
     -sverilog -timescale=1ns/1ps -j "$vcs_jobs"
   )
   if [[ "$coverage" == on ]]; then
-    command+=(-cm line+cond+fsm+tgl -cm_dir "$build_dir/coverage.vdb")
+    command+=(-cm line+cond+fsm+tgl -cm_dir "$build_dir/template.vdb")
   fi
   command+=(-f filelist.f array_ext.v array_0_ext.v
             "$project_root/vcs/vcs_tb.sv" "$project_root/vcs/cute_vcs_dpi.cpp"
@@ -47,7 +48,7 @@ compile_simv() {
 
 run_one() {
   local simv=$1
-  local coverage_dir=$2
+  local coverage_template=$2
   local case_file=$3
   local case_name
   case_name=$(basename "${case_file%.json}")
@@ -55,12 +56,24 @@ run_one() {
   local log_file="$log_dir/$case_name.log"
   local simv_dir
   simv_dir=$(dirname "$simv")
+  local run_dir="$simv_dir/runs/$case_name"
+  local coverage_dir=""
 
-  mkdir -p "$log_dir"
+  if ! mkdir -p "$log_dir" ||
+      ! cmake -E remove_directory "$run_dir" ||
+      ! cmake -E make_directory "$run_dir"; then
+    echo "error: could not prepare VCS run directory for $case_name" >&2
+    return 1
+  fi
 
-  if [[ -n "$coverage_dir" ]]; then
+  if [[ -n "$coverage_template" ]]; then
+    coverage_dir="$simv_dir/vdb/$case_name.vdb"
+    if ! cmake -E copy_directory "$coverage_template" "$coverage_dir"; then
+      echo "error: could not create coverage VDB for $case_name" >&2
+      return 1
+    fi
     if ! (
-      cd "$simv_dir"
+      cd "$run_dir"
       "$simv" -cm line+cond+fsm+tgl -cm_dir "$coverage_dir" \
         -cm_name "$case_name" "+CUTE_CASE=$case_file"
     ) >"$log_file" 2>&1; then
@@ -70,7 +83,7 @@ run_one() {
     fi
   else
     if ! (
-      cd "$simv_dir"
+      cd "$run_dir"
       "$simv" "+CUTE_CASE=$case_file"
     ) >"$log_file" 2>&1; then
       echo "error: VCS exited unsuccessfully for $case_name; see $log_file" >&2
@@ -95,20 +108,60 @@ run_one() {
 
 run_all() {
   local simv=$1
-  local coverage_dir=$2
+  local coverage_template=$2
   local case_file
-  local count=0
+  local -a cases=()
+  local -a worker_pids=()
+  local case_count
+  local worker_count
+  local worker
+  local status=0
 
   while IFS= read -r -d '' case_file; do
-    run_one "$simv" "$coverage_dir" "$case_file"
-    count=$((count + 1))
+    cases+=("$case_file")
   done < <(find "$project_root/cases" -maxdepth 1 -type f -name '*.json' -print0 | sort -z)
 
-  if [[ "$count" -eq 0 ]]; then
+  case_count=${#cases[@]}
+  if [[ "$case_count" -eq 0 ]]; then
     echo "error: no JSON sequence cases found in $project_root/cases" >&2
     exit 2
   fi
-  echo "VCS completed $count JSON sequence test points."
+  if ! [[ "$vcs_run_jobs" =~ ^[1-9][0-9]*$ ]]; then
+    echo "error: CUTE_VCS_RUN_JOBS must be a positive integer (got '$vcs_run_jobs')" >&2
+    exit 2
+  fi
+
+  worker_count=$vcs_run_jobs
+  if (( worker_count > case_count )); then
+    worker_count=$case_count
+  fi
+  echo "VCS running $case_count JSON sequence test points with $worker_count workers."
+
+  # Bash 4.2 on the remote host lacks `wait -n`, so distribute cases across a
+  # fixed worker set. A worker continues after a failed case to retain logs for
+  # the entire regression while the parent returns failure at the end.
+  for ((worker = 0; worker < worker_count; ++worker)); do
+    (
+      worker_status=0
+      for ((case_index = worker; case_index < case_count; case_index += worker_count)); do
+        if ! run_one "$simv" "$coverage_template" "${cases[case_index]}"; then
+          worker_status=1
+        fi
+      done
+      exit "$worker_status"
+    ) &
+    worker_pids+=("$!")
+  done
+
+  for worker_pid in "${worker_pids[@]}"; do
+    if ! wait "$worker_pid"; then
+      status=1
+    fi
+  done
+  if [[ "$status" -ne 0 ]]; then
+    return 1
+  fi
+  echo "VCS completed $case_count JSON sequence test points."
 }
 
 require_rtl
@@ -138,8 +191,17 @@ case "$mode" in
     cmake -E remove_directory "$build_dir"
     compile_simv "$build_dir" on
     export CUTE_VCS_LOG_DIR="$build_dir/logs"
-    run_all "$build_dir/simv" "$build_dir/coverage.vdb"
-    urg -dir "$build_dir/coverage.vdb" -report "$build_dir/report"
+    cmake -E make_directory "$build_dir/vdb"
+    run_all "$build_dir/simv" "$build_dir/template.vdb"
+    coverage_vdbs=()
+    while IFS= read -r -d '' coverage_vdb; do
+      coverage_vdbs+=("$coverage_vdb")
+    done < <(find "$build_dir/vdb" -mindepth 1 -maxdepth 1 -type d -name '*.vdb' -print0 | sort -z)
+    if [[ "${#coverage_vdbs[@]}" -eq 0 ]]; then
+      echo "error: no per-case coverage VDBs were produced" >&2
+      exit 1
+    fi
+    urg -dir "${coverage_vdbs[@]}" -report "$build_dir/report"
     echo "VCS coverage report: $build_dir/report/dashboard.html"
     ;;
   *)

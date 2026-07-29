@@ -36,6 +36,7 @@ CUTE_TEST_BUILD_TESTS ?= ON
 # their effective UID to a login name, which makes `ssh host` fail before login.
 CUTE_VCS_USER ?= $(or $(USER),$(LOGNAME))
 CUTE_VCS_REMOTE ?= $(if $(CUTE_VCS_USER),$(CUTE_VCS_USER)@)172.28.10.101
+CUTE_VCS_RUN_JOBS ?= 64
 
 CMAKE_CXX_COMPILER_ARG :=
 ifneq ($(origin CXX_COMPILER), undefined)
@@ -120,14 +121,14 @@ vcs-build:
 	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" build'"
 
 vcs-test:
-	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" test'"
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" test'"
 
 vcs-case:
 	@test -n "$(strip $(CUTE_VCS_CASE))" || { echo "error: set CUTE_VCS_CASE=cases/name.json" >&2; exit 2; }
 	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" case \"$(abspath $(CUTE_VCS_CASE))\"'"
 
 vcs-coverage:
-	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" coverage'"
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" coverage'"
 
 clean:
 	cmake -E remove_directory "$(CUTE_TEST_BUILD_ROOT)"
@@ -138,7 +139,7 @@ help:
 	@echo "  make CUTE_PATH=/path/to/CUTE test      Build and run all tests (default)"
 	@echo "  make CUTE_PATH=/path/to/CUTE coverage  Run tests with RTL coverage"
 	@echo "  make vcs-test                         Run every JSON test point in remote VCS"
-	@echo "  make vcs-coverage                     Run remote VCS tests and write VCS coverage"
+	@echo "  make CUTE_VCS_RUN_JOBS=8 vcs-coverage Run remote VCS coverage in parallel"
 	@echo "  make CUTE_VCS_CASE=cases/name.json vcs-case  Run one JSON point in remote VCS"
 	@echo "  make CUTE_PATH=/path/to/CUTE rtl-force Force TestTop RTL regeneration"
 	@echo "  make clean                              Remove local build outputs"

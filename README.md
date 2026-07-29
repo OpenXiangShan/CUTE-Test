@@ -85,6 +85,20 @@ Per-test simulator logs are kept under `build/vcs/{test,coverage}/logs/`; a
 VCS `$fatal`, an unsuccessful simulator invocation, or a missing test
 completion result fails the make target.
 
+Both remote regressions run cases through a bounded worker pool (eight workers
+by default). Set `CUTE_VCS_RUN_JOBS` to fit the shared host and available VCS
+licenses:
+
+```bash
+make CUTE_VCS_RUN_JOBS=4 vcs-test
+make CUTE_VCS_RUN_JOBS=4 vcs-coverage
+```
+
+Coverage workers run from separate directories and write a separate VDB under
+`build/vcs/coverage/vdb/` for each case. After every case completes, URG merges
+those VDBs into the dashboard, so no two simulators write the same coverage
+database concurrently.
+
 The targets connect to `$(USER)@172.28.10.101` by default (override with
 `CUTE_VCS_REMOTE=user@host`; set `CUTE_VCS_USER` to change only the username).
 Each remote invocation loads
