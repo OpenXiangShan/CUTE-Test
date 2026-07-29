@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "memory_model.h"
+#include "memory_reader.h"
 
 namespace cute::verification {
 
@@ -16,24 +16,24 @@ struct ScoreboardReport {
   explicit operator bool() const { return passed; }
 };
 
-// A reference model can implement this interface without depending on the
-// Verilator model. The checker is intentionally evaluated after simulation,
-// when the MemoryModel contains all writes made by CUTE.
+// A reference model can implement this interface without depending on a
+// simulator-specific DUT wrapper. The checker is evaluated after simulation,
+// when the memory view contains all writes made by CUTE.
 class ResultChecker {
  public:
   virtual ~ResultChecker() = default;
-  virtual ScoreboardReport check(const MemoryModel& memory) const = 0;
+  virtual ScoreboardReport check(const MemoryReader& memory) const = 0;
 };
 
 class Scoreboard {
  public:
-  using Checker = std::function<ScoreboardReport(const MemoryModel&)>;
+  using Checker = std::function<ScoreboardReport(const MemoryReader&)>;
 
   void expect_memory(uint64_t address, std::vector<uint8_t> expected);
   void add_checker(Checker checker);
   void add_checker(const ResultChecker& checker);
 
-  ScoreboardReport check(const MemoryModel& memory) const;
+  ScoreboardReport check(const MemoryReader& memory) const;
   void clear();
 
  private:

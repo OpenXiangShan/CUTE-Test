@@ -31,7 +31,8 @@ compile_simv() {
   fi
   command+=(-f filelist.f array_ext.v array_0_ext.v
             "$project_root/vcs/vcs_tb.sv" "$project_root/vcs/cute_vcs_dpi.cpp"
-            "$project_root/src/sequence_format.cpp" "$project_root/src/tilelink_memory.cpp"
+            "$project_root/src/sequence_format.cpp" "$project_root/src/scoreboard.cpp"
+            "$project_root/src/tilelink_memory.cpp"
             -top cute_vcs_tb -Mdir="$build_dir/csrc" -o "$build_dir/simv"
             -l "$build_dir/compile.log")
 

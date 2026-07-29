@@ -272,7 +272,7 @@ Sequence load_sequence_json(const std::string& file_path) {
   check_keys(root, file_path,
              {"version", "name", "memory_init", "command_timeout", "drain_cycles",
               "memory_response_latency", "memory_response_source_delay",
-              "expect_release_mask", "completion", "operations"});
+              "memory_expect", "expect_release_mask", "completion", "operations"});
   if (parse_unsigned(required(root, "version", file_path), file_path + ".version") != 1) {
     schema_error(file_path + ".version", "must be 1");
   }
@@ -359,6 +359,31 @@ Sequence load_sequence_json(const std::string& file_path) {
         }
       }
       sequence.memory_init.push_back(std::move(entry));
+    }
+  }
+
+  if (root.contains("memory_expect")) {
+    const json& memory_expect = root.at("memory_expect");
+    if (!memory_expect.is_array()) {
+      schema_error(file_path + ".memory_expect", "must be an array");
+    }
+    for (size_t index = 0; index < memory_expect.size(); ++index) {
+      const std::string path =
+          file_path + ".memory_expect[" + std::to_string(index) + "]";
+      const json& expectation = memory_expect[index];
+      check_keys(expectation, path, {"address", "bytes"});
+      SequenceMemoryExpect entry;
+      entry.address = parse_unsigned(required(expectation, "address", path),
+                                     path + ".address");
+      const json& bytes = required(expectation, "bytes", path);
+      if (!bytes.is_array() || bytes.empty()) {
+        schema_error(path + ".bytes", "must be a non-empty byte array");
+      }
+      for (size_t byte_index = 0; byte_index < bytes.size(); ++byte_index) {
+        entry.bytes.push_back(static_cast<uint8_t>(parse_unsigned(
+            bytes[byte_index], path + ".bytes[" + std::to_string(byte_index) + "]", 255)));
+      }
+      sequence.memory_expect.push_back(std::move(entry));
     }
   }
 

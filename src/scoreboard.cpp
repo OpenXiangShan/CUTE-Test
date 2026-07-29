@@ -16,12 +16,12 @@ void Scoreboard::add_checker(Checker checker) {
 }
 
 void Scoreboard::add_checker(const ResultChecker& checker) {
-  add_checker([&checker](const MemoryModel& memory) {
+  add_checker([&checker](const MemoryReader& memory) {
     return checker.check(memory);
   });
 }
 
-ScoreboardReport Scoreboard::check(const MemoryModel& memory) const {
+ScoreboardReport Scoreboard::check(const MemoryReader& memory) const {
   ScoreboardReport report;
   std::ostringstream errors;
   for (const auto& expectation : memory_expectations_) {

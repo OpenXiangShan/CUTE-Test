@@ -205,7 +205,7 @@ TEST(CuteWrapper, ScoreboardCanBeCleared) {
 // 并把 reference model 提供的诊断信息传播给调用者。
 TEST(CuteWrapper, ScoreboardPropagatesReferenceModelFailure) {
   CuteEmu emu;
-  emu.scoreboard().add_checker([](const MemoryModel&) {
+  emu.scoreboard().add_checker([](const MemoryReader&) {
     return ScoreboardReport{false, "intentional reference mismatch"};
   });
   const auto report = emu.check_results();
@@ -219,11 +219,11 @@ TEST(CuteWrapper, ScoreboardPropagatesReferenceModelFailure) {
 TEST(CuteWrapper, ScoreboardRunsMultipleCheckers) {
   CuteEmu emu;
   unsigned calls = 0;
-  emu.scoreboard().add_checker([&](const MemoryModel&) {
+  emu.scoreboard().add_checker([&](const MemoryReader&) {
     ++calls;
     return ScoreboardReport{};
   });
-  emu.scoreboard().add_checker([&](const MemoryModel&) {
+  emu.scoreboard().add_checker([&](const MemoryReader&) {
     ++calls;
     return ScoreboardReport{};
   });
@@ -236,7 +236,7 @@ TEST(CuteWrapper, ScoreboardRunsMultipleCheckers) {
 TEST(CuteWrapper, ResultCheckerSubclassCanBeRegistered) {
   class ZeroChecker final : public ResultChecker {
    public:
-    ScoreboardReport check(const MemoryModel& memory) const override {
+    ScoreboardReport check(const MemoryReader& memory) const override {
       return {memory.read(0x700, 1)[0] == 0, "expected zero"};
     }
   } checker;
@@ -384,11 +384,26 @@ TEST(CuteWrapper, ScoreboardCanCheckExpectedMemory) {
   EXPECT_TRUE(report.passed) << report.message;
 }
 
+TEST(CuteWrapper, ScoreboardChecksVcsTileLinkMemoryAdapter) {
+  TileLinkMemory memory;
+  memory.load(0x240, {0xde, 0xad});
+  Scoreboard scoreboard;
+  scoreboard.expect_memory(0x240, {0xde, 0xad});
+
+  const auto report = scoreboard.check(memory);
+  EXPECT_TRUE(report.passed) << report.message;
+
+  scoreboard.expect_memory(0x242, {0x01});
+  const auto mismatch = scoreboard.check(memory);
+  EXPECT_FALSE(mismatch.passed);
+  EXPECT_NE(mismatch.message.find("memory mismatch"), std::string::npos);
+}
+
 // 验证可以通过 callback 形式接入 reference model，并由 callback 直接
 // 读取仿真内存、返回自定义的结果判定和错误描述。
 TEST(CuteWrapper, ScoreboardAcceptsReferenceModelCallback) {
   CuteEmu emu;
-  emu.scoreboard().add_checker([](const MemoryModel& memory) {
+  emu.scoreboard().add_checker([](const MemoryReader& memory) {
     const auto result = memory.read(0x300, 1);
     return ScoreboardReport{result[0] == 0,
                             "reference model rejected matrix result"};
@@ -1094,6 +1109,15 @@ TEST(CuteSequence, PatternMemoryInitializerExpandsToRequestedSize) {
   EXPECT_EQ(sequence.memory_init[0].address, 0x800u);
   EXPECT_EQ(sequence.memory_init[0].bytes,
             (std::vector<uint8_t>{1, 2, 3, 1, 2, 3, 1, 2}));
+}
+
+TEST(CuteSequence, MemoryExpectationParsesExpectedBytes) {
+  const Sequence sequence = load_sequence_json(
+      sequence_test_data("sequence_memory_expect.json").string());
+  ASSERT_EQ(sequence.memory_expect.size(), 1u);
+  EXPECT_EQ(sequence.memory_expect[0].address, 0x900u);
+  EXPECT_EQ(sequence.memory_expect[0].bytes,
+            (std::vector<uint8_t>{0xaa, 0xbb, 0xcc}));
 }
 
 TEST(CuteSequence, CanonicalCaseParsesSemanticOperations) {

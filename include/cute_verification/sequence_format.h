@@ -51,6 +51,11 @@ struct SequenceMemoryInit {
   std::vector<uint8_t> bytes;
 };
 
+struct SequenceMemoryExpect {
+  uint64_t address = 0;
+  std::vector<uint8_t> bytes;
+};
+
 struct SequenceOperation {
   std::string label;
   AmuCtrl command;
@@ -65,6 +70,7 @@ struct SequenceCompletion {
 struct Sequence {
   std::string name;
   std::vector<SequenceMemoryInit> memory_init;
+  std::vector<SequenceMemoryExpect> memory_expect;
   std::vector<SequenceOperation> operations;
   uint64_t command_timeout = 64;
   uint64_t drain_cycles = 0;

@@ -32,7 +32,7 @@ bool scoreboard_paths() {
   emu.scoreboard().expect_memory(0x30, {0xaa});
   if (!emu.check_results().passed) return false;
   emu.scoreboard().clear();
-  emu.scoreboard().add_checker([](const MemoryModel&) {
+  emu.scoreboard().add_checker([](const MemoryReader&) {
     return ScoreboardReport{false, "self-test mismatch"};
   });
   return !emu.check_results().passed;

@@ -8,6 +8,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "memory_reader.h"
+
 namespace cute {
 namespace verification {
 
@@ -37,14 +39,14 @@ struct TileLinkD {
 
 // Sparse TileLink memory transport. Adapters drive the returned D payload and
 // provide each accepted A transfer plus D-ready once per clock cycle.
-class TileLinkMemory {
+class TileLinkMemory : public MemoryReader {
  public:
   static constexpr size_t kBeatBytes = 32;
 
   void clear();
   void load(uint64_t address, const std::vector<uint8_t>& bytes);
   void store(uint64_t address, const std::vector<uint8_t>& bytes);
-  std::vector<uint8_t> read(uint64_t address, size_t size) const;
+  std::vector<uint8_t> read(uint64_t address, size_t size) const override;
   void set_response_latency(uint64_t cycles) { response_latency_ = cycles; }
   void set_response_source_delay(uint64_t cycles) {
     response_source_delay_ = cycles;

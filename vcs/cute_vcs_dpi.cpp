@@ -7,6 +7,7 @@
 #include "svdpi.h"
 
 #include "cute_verification/sequence_format.h"
+#include "cute_verification/scoreboard.h"
 #include "cute_verification/tilelink_memory.h"
 
 namespace {
@@ -14,6 +15,7 @@ namespace {
 using cute::verification::AmuCtrl;
 using cute::verification::Sequence;
 using cute::verification::SequenceCompletion;
+using cute::verification::Scoreboard;
 using cute::verification::TileLinkA;
 using cute::verification::TileLinkD;
 using cute::verification::TileLinkMemory;
@@ -53,6 +55,9 @@ class Runner {
       memory_.set_response_source_delay(test_.memory_response_source_delay);
       for (const auto& entry : test_.memory_init) {
         memory_.load(entry.address, entry.bytes);
+      }
+      for (const auto& expectation : test_.memory_expect) {
+        scoreboard_.expect_memory(expectation.address, expectation.bytes);
       }
     } catch (const std::exception& error) {
       fail(std::string("failed to initialize VCS case: ") + error.what());
@@ -185,6 +190,7 @@ class Runner {
   void reset_state() {
     test_ = Sequence{};
     memory_.clear();
+    scoreboard_.clear();
     amu_pending_ = false;
     phase_ = Phase::kReset;
     reset_remaining_ = kResetCycles;
@@ -235,6 +241,11 @@ class Runner {
       fail(message.str());
       return;
     }
+    const auto report = scoreboard_.check(memory_);
+    if (!report.passed) {
+      fail("result check failed:\n" + report.message);
+      return;
+    }
     done_ = true;
     passed_ = true;
     phase_ = Phase::kDone;
@@ -253,6 +264,7 @@ class Runner {
 
   Sequence test_;
   TileLinkMemory memory_;
+  Scoreboard scoreboard_;
   AmuCtrl current_command_;
   bool amu_pending_ = false;
   Phase phase_ = Phase::kReset;

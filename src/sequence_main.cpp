@@ -45,6 +45,9 @@ int main(int argc, char** argv) {
     cute::verification::EmuConfig config;
     config.coverage_file = coverage_file;
     cute::verification::CuteEmu emu(config);
+    for (const auto& expectation : sequence.memory_expect) {
+      emu.scoreboard().expect_memory(expectation.address, expectation.bytes);
+    }
     const auto result = cute::verification::SequenceExecutor{}.run(emu, sequence);
     if (!result.passed) {
       std::cerr << case_path << ": " << result.message << '\n';

@@ -193,11 +193,23 @@ outstanding requests so source-ID tables and backpressure paths are exercised.
 TileLink source ID. With multiple outstanding sources this creates legal
 cross-source reordering while preserving response order within each source.
 
+`memory_expect` is an optional array of final-memory checks. Each entry has an
+`address` and a non-empty `bytes` array. After the sequence reaches its
+completion condition and drains, both the Verilator runner and the VCS DPI
+runner compare those bytes with the TileLink memory image and fail on the first
+mismatch.
+
+```json
+"memory_expect": [
+  {"address": "0x2000", "bytes": [18, 52, 86, 120]}
+]
+```
+
 All numbers may be JSON integers; address and mask fields may also be
 `0x`-prefixed strings. The parser rejects unknown fields, missing required
 fields, bad enum values, and out-of-range values so malformed generated cases
 do not silently change the stimulus. The root fields are `version` (always
-`1`), `name`, `operations`, and optional `memory_init`, `command_timeout`
+`1`), `name`, `operations`, and optional `memory_init`, `memory_expect`, `command_timeout`
 (default `64`), `drain_cycles`, `expect_release_mask`, and `completion`.
 `drain_cycles` defaults to `0` when `completion` is present and to `128`
 otherwise. A `completion` object requires a non-zero `release_mask` and a
@@ -224,9 +236,9 @@ Supported operations are:
   exactly five 32-bit `words`. Use it only until a semantic operation is added.
 
 Every operation accepts an optional `label`, included in executor failure
-messages. JSON sequence cases only provide protocol/scheduler checks; retain
-the existing C++ `Scoreboard` API for memory expectations or reference-model
-checks.
+messages. JSON sequence cases provide protocol/scheduler checks plus optional
+byte-exact final-memory checks through `memory_expect`. Use the C++ `Scoreboard`
+API for custom reference-model checks.
 
 The GoogleTest suite covers reset repetition, cycle/timeouts, valid AMU control
 traffic, Decoupled back-pressure bookkeeping, matrix payload retention,
@@ -240,8 +252,9 @@ while creating several additional, expensive Verilator contexts.
 ## Result checking
 
 `CuteEmu::scoreboard()` exposes two extension points. `expect_memory()` checks
-the bytes written by CUTE at a result address. A future reference model can
-either implement `ResultChecker::check(const MemoryModel&)` or register a
-callback through `Scoreboard::add_checker()`. Call `emu.check_results()` after
-the completion condition; the wrapper does not assume a matrix format or a
-particular numerical tolerance.
+the bytes written by CUTE at a result address. A reference model can implement
+`ResultChecker::check(const MemoryReader&)` or register a callback through
+`Scoreboard::add_checker()`. `MemoryReader` is shared by the Verilator and VCS
+memory adapters, so byte expectations and custom checkers do not depend on the
+simulator. Call `emu.check_results()` after the completion condition; the
+wrapper does not assume a matrix format or a particular numerical tolerance.
