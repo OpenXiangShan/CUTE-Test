@@ -3,20 +3,11 @@
 #include <array>
 #include <cstdint>
 
+#include "amu_ctrl.h"
+
 class VTestTop;
 
 namespace cute::verification {
-
-struct AmuCtrl {
-  uint8_t op = 0;
-  std::array<uint32_t, 5> data{};  // 150-bit Chisel UInt, little-endian words
-};
-
-struct MatrixData {
-  uint8_t source_id = 0;
-  std::array<uint32_t, 16> data{};  // 512-bit MatrixDataBundle.data
-  uint8_t channel = 0;
-};
 
 class CuteAgent {
  public:

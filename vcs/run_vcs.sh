@@ -8,7 +8,7 @@ case_path=${2:-}
 
 vcs_cpp=${CUTE_VCS_CPP:-/usr/bin/g++}
 vcs_jobs=${CUTE_VCS_JOBS:-16}
-vcs_cflags="-std=c++11 -I$project_root/third_party"
+vcs_cflags="-std=c++11 -I$project_root/include -I$project_root/third_party"
 
 require_rtl() {
   if [[ ! -f "$rtl_dir/TestTop.sv" || ! -f "$rtl_dir/filelist.f" ]]; then
@@ -31,6 +31,7 @@ compile_simv() {
   fi
   command+=(-f filelist.f array_ext.v array_0_ext.v
             "$project_root/vcs/vcs_tb.sv" "$project_root/vcs/cute_vcs_dpi.cpp"
+            "$project_root/src/sequence_format.cpp" "$project_root/src/tilelink_memory.cpp"
             -top cute_vcs_tb -Mdir="$build_dir/csrc" -o "$build_dir/simv"
             -l "$build_dir/compile.log")
 

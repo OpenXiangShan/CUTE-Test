@@ -62,6 +62,16 @@ else()
     VERILATOR_ARGS ${CUTE_VERILATOR_ARGS})
 endif()
 
+add_library(cute_sequence_format STATIC src/sequence_format.cpp)
+target_include_directories(cute_sequence_format
+  PUBLIC include
+  PRIVATE third_party)
+target_compile_options(cute_sequence_format PRIVATE -Wall -Wextra -Wpedantic)
+
+add_library(cute_tilelink_memory STATIC src/tilelink_memory.cpp)
+target_include_directories(cute_tilelink_memory PUBLIC include)
+target_compile_options(cute_tilelink_memory PRIVATE -Wall -Wextra -Wpedantic)
+
 add_library(cute_verification STATIC
   src/cute_agent.cpp
   src/cute_emu.cpp
@@ -71,7 +81,10 @@ add_library(cute_verification STATIC
 target_include_directories(cute_verification
   PUBLIC include
   PRIVATE "${CUTE_RTL_DIR}" third_party)
-target_link_libraries(cute_verification PUBLIC cute_model)
+target_link_libraries(cute_verification PUBLIC
+  cute_model
+  cute_sequence_format
+  cute_tilelink_memory)
 target_compile_options(cute_verification PRIVATE -Wall -Wextra -Wpedantic)
 target_compile_definitions(cute_verification PUBLIC
   CUTE_VERIFICATION_DEFAULT_CYCLES=100000)
