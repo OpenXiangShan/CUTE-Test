@@ -67,6 +67,39 @@ Each completed `cute_coverage` merge appends its line-coverage result to
 `build/cmake/coverage-history.csv`, making coverage changes across test
 additions easy to plot or inspect.
 
+## Remote VCS regression and coverage
+
+VCS is run on the shared EDA host rather than on the local machine. Generate
+the RTL first, then use the VCS targets from this repository root:
+
+```bash
+make CUTE_PATH=/path/to/CUTE rtl
+make vcs-test
+make vcs-coverage
+```
+
+`vcs-test` compiles `TestTop` in 64-bit VCS and runs every discovered JSON
+sequence test point in `cases/`. `vcs-coverage` repeats that full regression
+with VCS line, condition, toggle, and FSM coverage enabled, then invokes URG.
+Per-test simulator logs are kept under `build/vcs/{test,coverage}/logs/`; a
+VCS `$fatal`, an unsuccessful simulator invocation, or a missing test
+completion result fails the make target.
+
+The targets connect to `172.28.10.101` by default, so SSH uses the current
+local username (override with `CUTE_VCS_REMOTE=user@host`). Each remote invocation loads
+`synopsys/vcs/Q-2020.03-SP2` followed by `license` before starting VCS. The
+coverage dashboard is written to:
+
+```text
+build/vcs/coverage/report/dashboard.html
+```
+
+To run one sequence point while developing a test:
+
+```bash
+make CUTE_VCS_CASE=cases/my-case.json vcs-case
+```
+
 If GoogleTest is installed in a non-standard prefix, point CMake at it:
 
 ```bash

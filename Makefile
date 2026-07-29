@@ -17,16 +17,8 @@ CUTE_TEST_CONFIG_ID := $(shell \
 	printf '%s\n' '$(CUTE_PATH_ABS)|$(CUTE_TEST_MAIN)' | cksum | awk '{print $$1}')
 CUTE_TEST_RTL_STAMP := $(CUTE_TEST_RTL_DIR)/.generated-$(CUTE_TEST_CONFIG_ID)
 
-CUTE_TEST_MEMORY_PER_JOB_MB ?= 2048
-CUTE_TEST_MAX_BUILD_JOBS ?= 16
-CUTE_TEST_JOBS ?= $(shell \
-	cpu=$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1); \
-	mem_kb=$$(awk '/MemAvailable:/ {print $$2; exit}' /proc/meminfo 2>/dev/null || echo 0); \
-	mem_jobs=$$((mem_kb / ($(CUTE_TEST_MEMORY_PER_JOB_MB) * 1024))); \
-	if [ "$$mem_jobs" -lt 1 ]; then mem_jobs=1; fi; \
-	if [ "$$cpu" -lt "$$mem_jobs" ]; then jobs=$$cpu; else jobs=$$mem_jobs; fi; \
-	if [ "$$jobs" -gt "$(CUTE_TEST_MAX_BUILD_JOBS)" ]; then jobs=$(CUTE_TEST_MAX_BUILD_JOBS); fi; \
-	printf '%s' "$$jobs")
+CUTE_TEST_MAX_BUILD_JOBS ?= 64
+CUTE_TEST_JOBS ?= 64
 
 CUTE_TEST_MAX_RUN_JOBS ?= 128
 CUTE_TEST_RUN_JOBS ?= $(shell \
@@ -38,6 +30,9 @@ CUTE_TEST_TRACE ?= OFF
 CUTE_TEST_COVERAGE ?= OFF
 CUTE_TEST_THREADS ?= 1
 CUTE_TEST_BUILD_TESTS ?= ON
+
+# VCS runs on the shared remote EDA host. VCS itself is not required locally.
+CUTE_VCS_REMOTE ?= 172.28.10.101
 
 CMAKE_CXX_COMPILER_ARG :=
 ifneq ($(origin CXX_COMPILER), undefined)
@@ -56,7 +51,7 @@ CUTE_TEST_GEN_INPUTS := $(shell \
 	$(wildcard $(CUTE_PATH_ABS)/.mill-version)
 endif
 
-.PHONY: check-cute rtl rtl-force configure build test coverage clean help
+.PHONY: check-cute rtl rtl-force configure build test coverage vcs-build vcs-test vcs-case vcs-coverage clean help
 
 check-cute:
 	@test -n "$(strip $(CUTE_PATH))" || { \
@@ -118,6 +113,19 @@ coverage:
 		--parallel $(CUTE_TEST_RUN_JOBS)
 	cmake --build "$(CUTE_TEST_CMAKE_BUILD)" --target cute_coverage
 
+vcs-build:
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" build'"
+
+vcs-test:
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" test'"
+
+vcs-case:
+	@test -n "$(strip $(CUTE_VCS_CASE))" || { echo "error: set CUTE_VCS_CASE=cases/name.json" >&2; exit 2; }
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" case \"$(abspath $(CUTE_VCS_CASE))\"'"
+
+vcs-coverage:
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" coverage'"
+
 clean:
 	cmake -E remove_directory "$(CUTE_TEST_BUILD_ROOT)"
 
@@ -126,5 +134,8 @@ help:
 	@echo "  make CUTE_PATH=/path/to/CUTE build     Generate RTL and build runners"
 	@echo "  make CUTE_PATH=/path/to/CUTE test      Build and run all tests (default)"
 	@echo "  make CUTE_PATH=/path/to/CUTE coverage  Run tests with RTL coverage"
+	@echo "  make vcs-test                         Run every JSON test point in remote VCS"
+	@echo "  make vcs-coverage                     Run remote VCS tests and write VCS coverage"
+	@echo "  make CUTE_VCS_CASE=cases/name.json vcs-case  Run one JSON point in remote VCS"
 	@echo "  make CUTE_PATH=/path/to/CUTE rtl-force Force TestTop RTL regeneration"
 	@echo "  make clean                              Remove local build outputs"
