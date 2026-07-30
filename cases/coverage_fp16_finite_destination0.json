@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "coverage-fp16-finite-normal-selector-destination0",
+  "command_timeout": 4096,
+  "drain_cycles": 0,
+  "completion": {"release_mask": "0x40000000", "timeout": 60000},
+  "memory_init": [
+    {"address": "0xd00000", "pattern": [0, 60], "size": 4096},
+    {"address": "0xd10000", "pattern": [0, 60], "size": 4096}
+  ],
+  "memory_expect": [
+    {"address": "0xd20000", "bytes": [0, 0, 128, 65]}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "load-a1-fp16-ones", "target": "a", "matrix": 1, "address": "0xd00000", "stride": 32, "rows": 8, "columns": 16, "element_width": 1},
+    {"type": "lsu", "label": "load-b0-fp16-ones", "target": "b", "matrix": 0, "address": "0xd10000", "stride": 256, "rows": 16, "columns": 128, "element_width": 1},
+    {"type": "mzero", "label": "zero-c0", "matrix": 4},
+    {"type": "mma", "label": "fp16-finite-normal-a1-b0-c0", "source_a": 1, "source_b": 0, "destination": 0, "source_a_type": 1, "source_b_type": 1, "destination_type": 2, "is_fp": true, "m": 8, "n": 128, "k": 16},
+    {"type": "lsu", "label": "store-c0-finite-result", "store": true, "target": "acc", "matrix": 0, "address": "0xd20000", "stride": 512, "rows": 8, "columns": 128, "element_width": 2},
+    {"type": "release", "label": "completion-fence", "sync_read": 30}
+  ]
+}
