@@ -67,6 +67,37 @@ struct SequenceCompletion {
   bool task_idle = true;
 };
 
+// Optional external-interface stimulus.  These fields deliberately describe
+// only transactions that are derived from a real TileLink A handshake; they
+// never let a JSON file invent a source ID or an arbitrary D packet.
+struct SequenceAStall {
+  uint64_t before_request = 0;
+  uint64_t cycles = 0;
+};
+
+struct SequenceResponseRule {
+  uint64_t request_index = 0;
+  uint64_t delay = 0;
+};
+
+struct SequenceMatrixResponse {
+  uint64_t request_index = 0;
+  uint64_t delay = 0;
+  std::vector<uint8_t> bytes;
+};
+
+struct SequenceResetEvent {
+  uint64_t after_a_fire = 0;
+  uint64_t cycles = 0;
+  bool cancel_outstanding_responses = true;
+};
+
+struct SequenceTransport {
+  std::vector<SequenceAStall> a_stalls;
+  std::vector<SequenceResponseRule> responses;
+  std::vector<SequenceMatrixResponse> matrix_responses;
+};
+
 struct Sequence {
   std::string name;
   std::vector<SequenceMemoryInit> memory_init;
@@ -76,6 +107,9 @@ struct Sequence {
   uint64_t drain_cycles = 0;
   uint64_t memory_response_latency = 0;
   uint64_t memory_response_source_delay = 0;
+  SequenceTransport transport;
+  std::vector<SequenceResetEvent> reset_events;
+  std::vector<std::string> coverage_goals;
   Optional<uint32_t> expect_release_mask;
   Optional<SequenceCompletion> completion;
 };

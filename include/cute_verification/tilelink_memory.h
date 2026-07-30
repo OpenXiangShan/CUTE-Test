@@ -37,6 +37,12 @@ struct TileLinkD {
   bool corrupt = false;
 };
 
+struct TileLinkResponseOverride {
+  bool suppress = false;
+  bool has_delay = false;
+  uint64_t delay = 0;
+};
+
 // Sparse TileLink memory transport. Adapters drive the returned D payload and
 // provide each accepted A transfer plus D-ready once per clock cycle.
 class TileLinkMemory : public MemoryReader {
@@ -51,6 +57,15 @@ class TileLinkMemory : public MemoryReader {
   void set_response_source_delay(uint64_t cycles) {
     response_source_delay_ = cycles;
   }
+
+  // Applies to the next accepted A transaction only.  It is intentionally a
+  // request-derived override: callers cannot fabricate a D source or payload.
+  void set_next_response_override(const TileLinkResponseOverride& response) {
+    next_response_override_ = response;
+    has_next_response_override_ = true;
+  }
+  void clear_responses();
+  size_t pending_response_count() const { return responses_.size(); }
 
   TileLinkD drive_response();
   void observe(const TileLinkA& request, bool d_ready);
@@ -89,6 +104,8 @@ class TileLinkMemory : public MemoryReader {
   uint64_t cycle_ = 0;
   uint64_t response_latency_ = 0;
   uint64_t response_source_delay_ = 0;
+  TileLinkResponseOverride next_response_override_{};
+  bool has_next_response_override_ = false;
 };
 
 }  // namespace verification

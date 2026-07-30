@@ -10,6 +10,7 @@ vcs_cpp=${CUTE_VCS_CPP:-/usr/bin/g++}
 vcs_jobs=${CUTE_VCS_JOBS:-16}
 vcs_run_jobs=${CUTE_VCS_RUN_JOBS:-8}
 vcs_cflags="-std=c++11 -I$project_root/include -I$project_root/third_party"
+coverage_hier="$project_root/vcs/cute_coverage.hier"
 
 require_rtl() {
   if [[ ! -f "$rtl_dir/TestTop.sv" || ! -f "$rtl_dir/filelist.f" ]]; then
@@ -31,7 +32,12 @@ compile_simv() {
     -sverilog -timescale=1ns/1ps -j "$vcs_jobs"
   )
   if [[ "$coverage" == on ]]; then
-    command+=(-cm line+cond+fsm+tgl -cm_dir "$build_dir/template.vdb")
+    if [[ ! -f "$coverage_hier" ]]; then
+      echo "error: coverage hierarchy file is missing: $coverage_hier" >&2
+      exit 2
+    fi
+    command+=(-cm line+cond+fsm+tgl -cm_hier "$coverage_hier"
+              -cm_dir "$build_dir/template.vdb")
   fi
   command+=(-f filelist.f array_ext.v array_0_ext.v
             "$project_root/vcs/vcs_tb.sv" "$project_root/vcs/cute_vcs_dpi.cpp"
@@ -119,11 +125,12 @@ run_all() {
 
   while IFS= read -r -d '' case_file; do
     cases+=("$case_file")
-  done < <(find "$project_root/cases" -maxdepth 1 -type f -name '*.json' -print0 | sort -z)
+  done < <(find "$project_root/cases" "$project_root/vcs/cases" \
+      -maxdepth 1 -type f -name '*.json' -print0 | sort -z)
 
   case_count=${#cases[@]}
   if [[ "$case_count" -eq 0 ]]; then
-    echo "error: no JSON sequence cases found in $project_root/cases" >&2
+    echo "error: no JSON sequence cases found in $project_root/cases or $project_root/vcs/cases" >&2
     exit 2
   fi
   if ! [[ "$vcs_run_jobs" =~ ^[1-9][0-9]*$ ]]; then
@@ -201,7 +208,8 @@ case "$mode" in
       echo "error: no per-case coverage VDBs were produced" >&2
       exit 1
     fi
-    urg -dir "${coverage_vdbs[@]}" -report "$build_dir/report"
+    urg -dir "${coverage_vdbs[@]}" -hier "$coverage_hier" \
+        -report "$build_dir/report"
     echo "VCS coverage report: $build_dir/report/dashboard.html"
     ;;
   *)

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "external-transport",
+  "transport": {
+    "a_stalls": [{"before_request": 3, "cycles": 2}],
+    "responses": [{"request_index": 4, "delay": 19}],
+    "matrix_responses": [
+      {"request_index": 5, "delay": 7,
+       "data": {"pattern": [1, 2, 3, 4], "size": 64}}
+    ]
+  },
+  "events": {
+    "reset": [{"after_a_fire": 6, "cycles": 3}]
+  },
+  "coverage_goals": [
+    "a_stalled", "cross_source_reordered", "matrix_response_seen",
+    "matrix_response_raced", "runtime_reset_seen",
+    "reset_with_outstanding_seen"
+  ],
+  "operations": [
+    {"type": "release", "sync_read": 4}
+  ]
+}

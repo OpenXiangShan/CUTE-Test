@@ -1,8 +1,11 @@
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "svdpi.h"
 
@@ -15,10 +18,13 @@ namespace {
 using cute::verification::AmuCtrl;
 using cute::verification::Sequence;
 using cute::verification::SequenceCompletion;
+using cute::verification::SequenceMatrixResponse;
+using cute::verification::SequenceResponseRule;
 using cute::verification::Scoreboard;
 using cute::verification::TileLinkA;
 using cute::verification::TileLinkD;
 using cute::verification::TileLinkMemory;
+using cute::verification::TileLinkResponseOverride;
 using cute::verification::load_sequence_json;
 
 constexpr uint64_t kResetCycles = 5;
@@ -72,10 +78,12 @@ class Runner {
              svLogicVecVal* d_param, svLogicVecVal* d_size,
              svLogicVecVal* d_source, svLogic* d_sink, svLogic* d_denied,
              svLogicVecVal* d_data, svLogic* d_corrupt) {
-    const bool in_reset = phase_ == Phase::kReset;
+    const bool in_reset = phase_ == Phase::kReset || runtime_reset_remaining_ != 0;
+    drove_runtime_reset_ = runtime_reset_remaining_ != 0;
     put_scalar(reset, in_reset);
     put_scalar(ctrl_reset, in_reset);
-    put_scalar(a_ready, true);
+    drove_a_ready_ = !in_reset && a_ready_for_current_request();
+    put_scalar(a_ready, drove_a_ready_);
 
     prepare_operation();
     put_scalar(amu_valid, amu_pending_ && !in_reset);
@@ -83,12 +91,22 @@ class Runner {
     put_vector(amu_op, 1, &op_word, 1);
     put_vector(amu_data, 5, current_command_.data.data(), current_command_.data.size());
 
-    put_scalar(matrix_valid, false);
-    put_vector(matrix_source, 1, nullptr, 0);
-    put_vector(matrix_data, 16, nullptr, 0);
-    put_vector(matrix_channel, 1, nullptr, 0);
+    activate_ready_matrix_response();
+    put_scalar(matrix_valid, !in_reset && matrix_active_);
+    if (!in_reset && matrix_active_) {
+      const uint32_t source = matrix_response_.source;
+      const uint32_t channel = matrix_response_.channel;
+      put_vector(matrix_source, 1, &source, 1);
+      put_vector(matrix_data, 16, matrix_response_.data.data(), matrix_response_.data.size());
+      put_vector(matrix_channel, 1, &channel, 1);
+    } else {
+      put_vector(matrix_source, 1, nullptr, 0);
+      put_vector(matrix_data, 16, nullptr, 0);
+      put_vector(matrix_channel, 1, nullptr, 0);
+    }
 
-    const TileLinkD response = memory_.drive_response();
+    driven_d_response_ = in_reset ? TileLinkD{} : memory_.drive_response();
+    const TileLinkD& response = driven_d_response_;
     const uint32_t opcode = response.opcode;
     const uint32_t param = response.param;
     const uint32_t size = response.size;
@@ -105,7 +123,7 @@ class Runner {
   }
 
   void observe(svLogic amu_ready, svLogic mrelease_valid,
-               const svLogicVecVal* mrelease, svLogic /*matrix_ready*/,
+               const svLogicVecVal* mrelease, svLogic matrix_ready,
                svLogic task_busy, svLogic a_valid,
                const svLogicVecVal* a_opcode, const svLogicVecVal* a_param,
                const svLogicVecVal* a_size, const svLogicVecVal* a_source,
@@ -118,30 +136,76 @@ class Runner {
       release_mask_ |= static_cast<uint32_t>(get_vector(mrelease, 1));
     }
 
-    TileLinkA request;
-    request.valid = is_one(a_valid);
-    if (request.valid) {
-      request.opcode = static_cast<uint8_t>(get_vector(a_opcode, 1));
-      request.param = static_cast<uint8_t>(get_vector(a_param, 1));
-      request.size = static_cast<uint8_t>(get_vector(a_size, 1));
-      request.source = static_cast<uint8_t>(get_vector(a_source, 1));
-      request.address = get_vector(a_address, 2);
-      request.mask = static_cast<uint32_t>(get_vector(a_mask, 1));
-      request.corrupt = is_one(a_corrupt);
-      for (size_t index = 0; index < request.data.size(); ++index) {
-        request.data[index] = static_cast<uint32_t>(get_vector(a_data + index, 1));
-      }
-    }
-    memory_.observe(request, is_one(d_ready));
-    if (!memory_.last_error().empty()) {
-      fail(memory_.last_error());
-      return;
-    }
-
     if (phase_ == Phase::kReset) {
       if (--reset_remaining_ == 0) phase_ = Phase::kIssue;
       return;
     }
+    if (drove_runtime_reset_) {
+      if (--runtime_reset_remaining_ == 0) runtime_reset_seen_ = true;
+      return;
+    }
+
+    TileLinkA request = decode_request(a_valid, a_opcode, a_param, a_size,
+                                       a_source, a_address, a_mask, a_data,
+                                       a_corrupt);
+    if (request.valid && !drove_a_ready_) {
+      observe_stalled_a(request);
+      if (done_) return;
+    }
+    request.valid = request.valid && drove_a_ready_;
+
+    if (matrix_active_ && driven_d_response_.valid) {
+      matrix_response_raced_ = true;
+    }
+    if (matrix_active_ && is_one(matrix_ready)) {
+      matrix_response_seen_ = true;
+      matrix_active_ = false;
+    }
+    if (driven_d_response_.valid && is_one(d_ready)) {
+      observe_normal_response(driven_d_response_.source);
+    }
+
+    if (request.valid) {
+      const uint64_t request_index = a_fire_count_;
+      const SequenceResponseRule* response_rule = find_response_rule(request_index);
+      const SequenceMatrixResponse* matrix_rule = find_matrix_rule(request_index);
+      TileLinkResponseOverride response_override;
+      if (response_rule != nullptr) {
+        response_override.has_delay = true;
+        response_override.delay = response_rule->delay;
+      }
+      if (matrix_rule != nullptr) {
+        if (request.opcode != 4) {
+          fail("matrix response rule selected a non-Get request");
+          return;
+        }
+        response_override.suppress = true;
+        schedule_matrix_response(*matrix_rule, request);
+      }
+      if (response_override.suppress || response_override.has_delay) {
+        memory_.set_next_response_override(response_override);
+      }
+      memory_.observe(request, is_one(d_ready));
+      if (!memory_.last_error().empty()) {
+        fail(memory_.last_error());
+        return;
+      }
+      if (matrix_rule == nullptr) {
+        const size_t beats = transfer_beats(request.size);
+        for (size_t beat = 0; beat < beats; ++beat) {
+          normal_response_sources_.push_back(request.source);
+        }
+      }
+      ++a_fire_count_;
+      arm_reset_event_if_needed();
+    } else {
+      memory_.observe(request, is_one(d_ready));
+      if (!memory_.last_error().empty()) {
+        fail(memory_.last_error());
+        return;
+      }
+    }
+
     if (phase_ == Phase::kIssue) {
       if (amu_pending_) {
         if (is_one(amu_ready)) {
@@ -187,6 +251,137 @@ class Runner {
  private:
   enum class Phase { kReset, kIssue, kCompletion, kDrain, kDone };
 
+  struct MatrixResponse {
+    uint64_t ready_cycle = 0;
+    uint8_t source = 0;
+    uint8_t external_source = 0;
+    uint8_t channel = 0;
+    std::array<uint32_t, 16> data{};
+  };
+
+  static size_t transfer_beats(uint8_t size) {
+    return size <= 5 ? 1u : size_t{1} << (size - 5);
+  }
+
+  TileLinkA decode_request(svLogic a_valid, const svLogicVecVal* a_opcode,
+                           const svLogicVecVal* a_param,
+                           const svLogicVecVal* a_size,
+                           const svLogicVecVal* a_source,
+                           const svLogicVecVal* a_address,
+                           const svLogicVecVal* a_mask,
+                           const svLogicVecVal* a_data, svLogic a_corrupt) const {
+    TileLinkA request;
+    request.valid = is_one(a_valid);
+    if (!request.valid) return request;
+    request.opcode = static_cast<uint8_t>(get_vector(a_opcode, 1));
+    request.param = static_cast<uint8_t>(get_vector(a_param, 1));
+    request.size = static_cast<uint8_t>(get_vector(a_size, 1));
+    request.source = static_cast<uint8_t>(get_vector(a_source, 1));
+    request.address = get_vector(a_address, 2);
+    request.mask = static_cast<uint32_t>(get_vector(a_mask, 1));
+    request.corrupt = is_one(a_corrupt);
+    for (size_t index = 0; index < request.data.size(); ++index) {
+      request.data[index] = static_cast<uint32_t>(get_vector(a_data + index, 1));
+    }
+    return request;
+  }
+
+  bool a_ready_for_current_request() const {
+    for (const auto& stall : test_.transport.a_stalls) {
+      if (stall.before_request == a_fire_count_ &&
+          stalled_request_completed_ != stall.before_request) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void observe_stalled_a(const TileLinkA& /*request*/) {
+    a_stalled_ = true;
+    ++stalled_a_cycles_;
+    for (const auto& stall : test_.transport.a_stalls) {
+      if (stall.before_request == a_fire_count_ &&
+          stalled_a_cycles_ >= stall.cycles) {
+        stalled_request_completed_ = stall.before_request;
+        stalled_a_cycles_ = 0;
+        return;
+      }
+    }
+  }
+
+  const SequenceResponseRule* find_response_rule(uint64_t request_index) const {
+    for (const auto& rule : test_.transport.responses) {
+      if (rule.request_index == request_index) return &rule;
+    }
+    return nullptr;
+  }
+
+  const SequenceMatrixResponse* find_matrix_rule(uint64_t request_index) const {
+    for (const auto& rule : test_.transport.matrix_responses) {
+      if (rule.request_index == request_index) return &rule;
+    }
+    return nullptr;
+  }
+
+  void schedule_matrix_response(const SequenceMatrixResponse& rule,
+                                const TileLinkA& request) {
+    MatrixResponse response;
+    response.ready_cycle = cycles_ + rule.delay;
+    response.external_source = request.source;
+    // Fragmenter appends two fragment bits to the external source.  CUTE2TL
+    // consumes the original six-bit source on its matrix ingress.
+    response.source = request.source >> 2;
+    response.channel = response.source & 0x7;
+    for (size_t word = 0; word < response.data.size(); ++word) {
+      response.data[word] = static_cast<uint32_t>(rule.bytes[word * 4]) |
+          static_cast<uint32_t>(rule.bytes[word * 4 + 1]) << 8 |
+          static_cast<uint32_t>(rule.bytes[word * 4 + 2]) << 16 |
+          static_cast<uint32_t>(rule.bytes[word * 4 + 3]) << 24;
+    }
+    matrix_scheduled_.push_back(response);
+  }
+
+  void activate_ready_matrix_response() {
+    if (matrix_active_ || matrix_scheduled_.empty()) return;
+    for (auto it = matrix_scheduled_.begin(); it != matrix_scheduled_.end(); ++it) {
+      if (it->ready_cycle <= cycles_) {
+        matrix_response_ = *it;
+        matrix_scheduled_.erase(it);
+        matrix_active_ = true;
+        return;
+      }
+    }
+  }
+
+  void observe_normal_response(uint8_t source) {
+    const auto found = std::find(normal_response_sources_.begin(),
+                                 normal_response_sources_.end(), source);
+    if (found == normal_response_sources_.end()) return;
+    if (found != normal_response_sources_.begin()) cross_source_reordered_ = true;
+    normal_response_sources_.erase(found);
+  }
+
+  void arm_reset_event_if_needed() {
+    for (const auto& event : test_.reset_events) {
+      if (event.after_a_fire != a_fire_count_ ||
+          reset_event_completed_ == event.after_a_fire) {
+        continue;
+      }
+      reset_with_outstanding_seen_ = !normal_response_sources_.empty() ||
+          matrix_active_ || !matrix_scheduled_.empty() ||
+          memory_.pending_response_count() != 0;
+      runtime_reset_remaining_ = event.cycles;
+      reset_event_completed_ = event.after_a_fire;
+      if (event.cancel_outstanding_responses) {
+        memory_.clear_responses();
+        normal_response_sources_.clear();
+        matrix_scheduled_.clear();
+        matrix_active_ = false;
+      }
+      return;
+    }
+  }
+
   void reset_state() {
     test_ = Sequence{};
     memory_.clear();
@@ -201,6 +396,22 @@ class Runner {
     cycles_ = 0;
     release_mask_ = 0;
     task_busy_seen_ = false;
+    runtime_reset_remaining_ = 0;
+    drove_runtime_reset_ = false;
+    drove_a_ready_ = true;
+    a_fire_count_ = 0;
+    stalled_request_completed_ = static_cast<uint64_t>(-1);
+    stalled_a_cycles_ = 0;
+    normal_response_sources_.clear();
+    matrix_scheduled_.clear();
+    matrix_active_ = false;
+    reset_event_completed_ = static_cast<uint64_t>(-1);
+    a_stalled_ = false;
+    cross_source_reordered_ = false;
+    matrix_response_seen_ = false;
+    matrix_response_raced_ = false;
+    runtime_reset_seen_ = false;
+    reset_with_outstanding_seen_ = false;
     done_ = false;
     passed_ = true;
     message_.clear();
@@ -246,12 +457,30 @@ class Runner {
       fail("result check failed:\n" + report.message);
       return;
     }
+    for (const auto& goal : test_.coverage_goals) {
+      const bool hit =
+          (goal == "a_stalled" && a_stalled_) ||
+          (goal == "cross_source_reordered" && cross_source_reordered_) ||
+          (goal == "matrix_response_seen" && matrix_response_seen_) ||
+          (goal == "matrix_response_raced" && matrix_response_raced_) ||
+          (goal == "runtime_reset_seen" && runtime_reset_seen_) ||
+          (goal == "reset_with_outstanding_seen" && reset_with_outstanding_seen_);
+      if (!hit) {
+        fail("coverage goal was not observed: " + goal);
+        return;
+      }
+    }
     done_ = true;
     passed_ = true;
     phase_ = Phase::kDone;
     std::ostringstream message;
     message << test_.name << ": accepted " << operation_index_
             << " operations in " << cycles_ << " cycles";
+    if (!test_.coverage_goals.empty()) {
+      message << " (coverage goals:";
+      for (const auto& goal : test_.coverage_goals) message << ' ' << goal;
+      message << ')';
+    }
     message_ = message.str();
   }
 
@@ -276,6 +505,24 @@ class Runner {
   uint64_t cycles_ = 0;
   uint32_t release_mask_ = 0;
   bool task_busy_seen_ = false;
+  uint64_t runtime_reset_remaining_ = 0;
+  bool drove_runtime_reset_ = false;
+  bool drove_a_ready_ = true;
+  uint64_t a_fire_count_ = 0;
+  uint64_t stalled_request_completed_ = static_cast<uint64_t>(-1);
+  uint64_t stalled_a_cycles_ = 0;
+  std::vector<uint8_t> normal_response_sources_;
+  std::vector<MatrixResponse> matrix_scheduled_;
+  MatrixResponse matrix_response_{};
+  bool matrix_active_ = false;
+  TileLinkD driven_d_response_{};
+  uint64_t reset_event_completed_ = static_cast<uint64_t>(-1);
+  bool a_stalled_ = false;
+  bool cross_source_reordered_ = false;
+  bool matrix_response_seen_ = false;
+  bool matrix_response_raced_ = false;
+  bool runtime_reset_seen_ = false;
+  bool reset_with_outstanding_seen_ = false;
   bool done_ = false;
   bool passed_ = false;
   std::string message_;

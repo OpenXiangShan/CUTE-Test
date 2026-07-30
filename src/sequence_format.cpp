@@ -112,6 +112,69 @@ std::string optional_label(const json& object, const std::string& path) {
   return it == object.end() ? std::string{} : parse_string(*it, path + ".label");
 }
 
+std::vector<uint8_t> parse_fixed_payload(const json& value,
+                                         const std::string& path,
+                                         size_t required_size) {
+  check_keys(value, path, {"bytes", "pattern", "size"});
+  const bool has_bytes = value.contains("bytes");
+  const bool has_pattern = value.contains("pattern");
+  if (has_bytes == has_pattern) {
+    schema_error(path, "must contain exactly one of 'bytes' or 'pattern'");
+  }
+
+  std::vector<uint8_t> result;
+  if (has_bytes) {
+    if (value.contains("size")) {
+      schema_error(path + ".size", "is only valid with 'pattern'");
+    }
+    const json& bytes = value.at("bytes");
+    if (!bytes.is_array()) schema_error(path + ".bytes", "must be an array");
+    for (size_t index = 0; index < bytes.size(); ++index) {
+      result.push_back(static_cast<uint8_t>(parse_unsigned(
+          bytes[index], path + ".bytes[" + std::to_string(index) + "]", 255)));
+    }
+  } else {
+    const json& pattern = value.at("pattern");
+    if (!pattern.is_array() || pattern.empty()) {
+      schema_error(path + ".pattern", "must be a non-empty byte array");
+    }
+    std::vector<uint8_t> parsed_pattern;
+    for (size_t index = 0; index < pattern.size(); ++index) {
+      parsed_pattern.push_back(static_cast<uint8_t>(parse_unsigned(
+          pattern[index], path + ".pattern[" + std::to_string(index) + "]", 255)));
+    }
+    const uint64_t size = parse_unsigned(required(value, "size", path),
+                                         path + ".size", required_size);
+    if (size != required_size) {
+      schema_error(path + ".size", "must equal " + std::to_string(required_size));
+    }
+    result.reserve(required_size);
+    for (size_t index = 0; index < required_size; ++index) {
+      result.push_back(parsed_pattern[index % parsed_pattern.size()]);
+    }
+  }
+  if (result.size() != required_size) {
+    schema_error(path, "must describe exactly " + std::to_string(required_size) + " bytes");
+  }
+  return result;
+}
+
+bool has_request_index(const std::vector<SequenceResponseRule>& entries,
+                       uint64_t request_index) {
+  return std::any_of(entries.begin(), entries.end(),
+                     [request_index](const SequenceResponseRule& entry) {
+                       return entry.request_index == request_index;
+                     });
+}
+
+bool has_request_index(const std::vector<SequenceMatrixResponse>& entries,
+                       uint64_t request_index) {
+  return std::any_of(entries.begin(), entries.end(),
+                     [request_index](const SequenceMatrixResponse& entry) {
+                       return entry.request_index == request_index;
+                     });
+}
+
 LsuOperation::Target parse_target(const json& value, const std::string& path) {
   const std::string target = parse_string(value, path);
   if (target == "a") return LsuOperation::Target::kA;
@@ -272,7 +335,8 @@ Sequence load_sequence_json(const std::string& file_path) {
   check_keys(root, file_path,
              {"version", "name", "memory_init", "command_timeout", "drain_cycles",
               "memory_response_latency", "memory_response_source_delay",
-              "memory_expect", "expect_release_mask", "completion", "operations"});
+              "memory_expect", "expect_release_mask", "completion", "operations",
+              "transport", "events", "coverage_goals"});
   if (parse_unsigned(required(root, "version", file_path), file_path + ".version") != 1) {
     schema_error(file_path + ".version", "must be 1");
   }
@@ -313,6 +377,130 @@ Sequence load_sequence_json(const std::string& file_path) {
   }
   if (!has_explicit_drain && !sequence.completion) {
     sequence.drain_cycles = 128;
+  }
+
+  if (root.contains("transport")) {
+    const json& transport = root.at("transport");
+    const std::string path = file_path + ".transport";
+    check_keys(transport, path, {"a_stalls", "responses", "matrix_responses"});
+    if (transport.contains("a_stalls")) {
+      const json& stalls = transport.at("a_stalls");
+      if (!stalls.is_array()) schema_error(path + ".a_stalls", "must be an array");
+      for (size_t index = 0; index < stalls.size(); ++index) {
+        const std::string entry_path = path + ".a_stalls[" + std::to_string(index) + "]";
+        const json& entry = stalls[index];
+        check_keys(entry, entry_path, {"before_request", "cycles"});
+        SequenceAStall parsed;
+        parsed.before_request = parse_unsigned(required(entry, "before_request", entry_path),
+                                               entry_path + ".before_request");
+        parsed.cycles = parse_unsigned(required(entry, "cycles", entry_path),
+                                       entry_path + ".cycles");
+        if (parsed.cycles == 0) schema_error(entry_path + ".cycles", "must be greater than zero");
+        for (const auto& previous : sequence.transport.a_stalls) {
+          if (previous.before_request == parsed.before_request) {
+            schema_error(entry_path + ".before_request", "must not be duplicated");
+          }
+        }
+        sequence.transport.a_stalls.push_back(parsed);
+      }
+    }
+    if (transport.contains("responses")) {
+      const json& responses = transport.at("responses");
+      if (!responses.is_array()) schema_error(path + ".responses", "must be an array");
+      for (size_t index = 0; index < responses.size(); ++index) {
+        const std::string entry_path = path + ".responses[" + std::to_string(index) + "]";
+        const json& entry = responses[index];
+        check_keys(entry, entry_path, {"request_index", "delay"});
+        SequenceResponseRule parsed;
+        parsed.request_index = parse_unsigned(required(entry, "request_index", entry_path),
+                                              entry_path + ".request_index");
+        parsed.delay = parse_unsigned(required(entry, "delay", entry_path),
+                                      entry_path + ".delay", 1000000);
+        if (has_request_index(sequence.transport.responses, parsed.request_index) ||
+            has_request_index(sequence.transport.matrix_responses, parsed.request_index)) {
+          schema_error(entry_path + ".request_index", "must not be duplicated");
+        }
+        sequence.transport.responses.push_back(parsed);
+      }
+    }
+    if (transport.contains("matrix_responses")) {
+      const json& responses = transport.at("matrix_responses");
+      if (!responses.is_array()) {
+        schema_error(path + ".matrix_responses", "must be an array");
+      }
+      for (size_t index = 0; index < responses.size(); ++index) {
+        const std::string entry_path = path + ".matrix_responses[" + std::to_string(index) + "]";
+        const json& entry = responses[index];
+        check_keys(entry, entry_path, {"request_index", "delay", "data"});
+        SequenceMatrixResponse parsed;
+        parsed.request_index = parse_unsigned(required(entry, "request_index", entry_path),
+                                              entry_path + ".request_index");
+        parsed.delay = parse_unsigned(required(entry, "delay", entry_path),
+                                      entry_path + ".delay", 1000000);
+        parsed.bytes = parse_fixed_payload(required(entry, "data", entry_path),
+                                           entry_path + ".data", 64);
+        if (has_request_index(sequence.transport.matrix_responses, parsed.request_index) ||
+            has_request_index(sequence.transport.responses, parsed.request_index)) {
+          schema_error(entry_path + ".request_index",
+                       "must not also have a normal response rule");
+        }
+        sequence.transport.matrix_responses.push_back(std::move(parsed));
+      }
+    }
+  }
+
+  if (root.contains("events")) {
+    const json& events = root.at("events");
+    const std::string path = file_path + ".events";
+    check_keys(events, path, {"reset"});
+    if (events.contains("reset")) {
+      const json& reset = events.at("reset");
+      if (!reset.is_array()) schema_error(path + ".reset", "must be an array");
+      for (size_t index = 0; index < reset.size(); ++index) {
+        const std::string entry_path = path + ".reset[" + std::to_string(index) + "]";
+        const json& entry = reset[index];
+        check_keys(entry, entry_path,
+                   {"after_a_fire", "cycles", "cancel_outstanding_responses"});
+        SequenceResetEvent parsed;
+        parsed.after_a_fire = parse_unsigned(required(entry, "after_a_fire", entry_path),
+                                             entry_path + ".after_a_fire");
+        parsed.cycles = parse_unsigned(required(entry, "cycles", entry_path),
+                                       entry_path + ".cycles");
+        parsed.cancel_outstanding_responses = optional_bool(
+            entry, "cancel_outstanding_responses", entry_path, true);
+        if (parsed.after_a_fire == 0) {
+          schema_error(entry_path + ".after_a_fire", "must be greater than zero");
+        }
+        if (parsed.cycles == 0) schema_error(entry_path + ".cycles", "must be greater than zero");
+        for (const auto& previous : sequence.reset_events) {
+          if (previous.after_a_fire == parsed.after_a_fire) {
+            schema_error(entry_path + ".after_a_fire", "must not be duplicated");
+          }
+        }
+        sequence.reset_events.push_back(parsed);
+      }
+    }
+  }
+
+  if (root.contains("coverage_goals")) {
+    const json& goals = root.at("coverage_goals");
+    if (!goals.is_array()) schema_error(file_path + ".coverage_goals", "must be an array");
+    const std::vector<std::string> supported = {
+        "a_stalled", "cross_source_reordered", "matrix_response_seen",
+        "matrix_response_raced", "runtime_reset_seen",
+        "reset_with_outstanding_seen"};
+    for (size_t index = 0; index < goals.size(); ++index) {
+      const std::string path = file_path + ".coverage_goals[" + std::to_string(index) + "]";
+      const std::string goal = parse_string(goals[index], path);
+      if (std::find(supported.begin(), supported.end(), goal) == supported.end()) {
+        schema_error(path, "is not a supported coverage goal");
+      }
+      if (std::find(sequence.coverage_goals.begin(), sequence.coverage_goals.end(), goal) !=
+          sequence.coverage_goals.end()) {
+        schema_error(path, "must not be duplicated");
+      }
+      sequence.coverage_goals.push_back(goal);
+    }
   }
 
   if (root.contains("memory_init")) {

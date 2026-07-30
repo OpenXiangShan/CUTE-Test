@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "name": "coverage-transport-ab-matrix-payload-sweep",
+  "command_timeout": 10000,
+  "drain_cycles": 0,
+  "completion": {"release_mask": "0x4000000", "timeout": 80000},
+  "transport": {
+    "matrix_responses": [
+      {"request_index": 0, "delay": 0, "data": {"pattern": [0], "size": 64}},
+      {"request_index": 1, "delay": 0, "data": {"pattern": [255], "size": 64}},
+      {"request_index": 2, "delay": 0, "data": {"pattern": [0], "size": 64}},
+      {"request_index": 3, "delay": 0, "data": {"pattern": [255], "size": 64}},
+      {"request_index": 4, "delay": 0, "data": {"pattern": [0], "size": 64}},
+      {"request_index": 5, "delay": 0, "data": {"pattern": [255], "size": 64}},
+      {"request_index": 6, "delay": 0, "data": {"pattern": [0], "size": 64}},
+      {"request_index": 7, "delay": 0, "data": {"pattern": [255], "size": 64}},
+      {"request_index": 8, "delay": 0, "data": {"pattern": [0], "size": 64}},
+      {"request_index": 9, "delay": 0, "data": {"pattern": [255], "size": 64}},
+      {"request_index": 10, "delay": 0, "data": {"pattern": [0], "size": 64}},
+      {"request_index": 11, "delay": 0, "data": {"pattern": [255], "size": 64}},
+      {"request_index": 12, "delay": 0, "data": {"pattern": [0], "size": 64}},
+      {"request_index": 13, "delay": 0, "data": {"pattern": [255], "size": 64}},
+      {"request_index": 14, "delay": 0, "data": {"pattern": [0], "size": 64}},
+      {"request_index": 15, "delay": 0, "data": {"pattern": [255], "size": 64}}
+    ]
+  },
+  "coverage_goals": ["matrix_response_seen"],
+  "operations": [
+    {"type": "lsu", "label": "a-load-0", "target": "a", "matrix": 0, "address": "0x1a00000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "b-load-0", "target": "b", "matrix": 0, "address": "0x1b00000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "a-load-1", "target": "a", "matrix": 1, "address": "0x1a01000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "b-load-1", "target": "b", "matrix": 1, "address": "0x1b01000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "a-load-2", "target": "a", "matrix": 2, "address": "0x1a02000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "b-load-2", "target": "b", "matrix": 2, "address": "0x1b02000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "a-load-3", "target": "a", "matrix": 3, "address": "0x1a03000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "b-load-3", "target": "b", "matrix": 3, "address": "0x1b03000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "a-load-4", "target": "a", "matrix": 0, "address": "0x1a04000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "b-load-4", "target": "b", "matrix": 0, "address": "0x1b04000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "a-load-5", "target": "a", "matrix": 1, "address": "0x1a05000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "b-load-5", "target": "b", "matrix": 1, "address": "0x1b05000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "a-load-6", "target": "a", "matrix": 2, "address": "0x1a06000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "b-load-6", "target": "b", "matrix": 2, "address": "0x1b06000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "a-load-7", "target": "a", "matrix": 3, "address": "0x1a07000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "lsu", "label": "b-load-7", "target": "b", "matrix": 3, "address": "0x1b07000", "stride": 64, "rows": 1, "columns": 1, "element_width": 0},
+    {"type": "release", "label": "completion-fence", "sync_read": 26}
+  ]
+}

@@ -399,6 +399,39 @@ TEST(CuteWrapper, ScoreboardChecksVcsTileLinkMemoryAdapter) {
   EXPECT_NE(mismatch.message.find("memory mismatch"), std::string::npos);
 }
 
+TEST(CuteWrapper, TileLinkResponseOverrideDelaysOrSuppressesARealRequest) {
+  TileLinkA request;
+  request.valid = true;
+  request.opcode = 4;
+  request.size = 5;
+  request.source = 7;
+  request.address = 0x300;
+
+  TileLinkMemory delayed;
+  delayed.load(request.address, {0x5a});
+  TileLinkResponseOverride delay;
+  delay.has_delay = true;
+  delay.delay = 2;
+  delayed.set_next_response_override(delay);
+  delayed.observe(request, false);
+  EXPECT_FALSE(delayed.drive_response().valid);
+  delayed.observe(TileLinkA{}, false);
+  EXPECT_FALSE(delayed.drive_response().valid);
+  delayed.observe(TileLinkA{}, false);
+  const TileLinkD response = delayed.drive_response();
+  EXPECT_TRUE(response.valid);
+  EXPECT_EQ(response.source, request.source);
+  EXPECT_EQ(response.data[0], 0x5au);
+
+  TileLinkMemory suppressed;
+  TileLinkResponseOverride suppress;
+  suppress.suppress = true;
+  suppressed.set_next_response_override(suppress);
+  suppressed.observe(request, false);
+  EXPECT_EQ(suppressed.pending_response_count(), 0u);
+  EXPECT_FALSE(suppressed.drive_response().valid);
+}
+
 // 验证可以通过 callback 形式接入 reference model，并由 callback 直接
 // 读取仿真内存、返回自定义的结果判定和错误描述。
 TEST(CuteWrapper, ScoreboardAcceptsReferenceModelCallback) {
@@ -1109,6 +1142,28 @@ TEST(CuteSequence, PatternMemoryInitializerExpandsToRequestedSize) {
   EXPECT_EQ(sequence.memory_init[0].address, 0x800u);
   EXPECT_EQ(sequence.memory_init[0].bytes,
             (std::vector<uint8_t>{1, 2, 3, 1, 2, 3, 1, 2}));
+}
+
+TEST(CuteSequence, ExternalTransportAndResetSchemaParsesStrictly) {
+  const Sequence sequence = load_sequence_json(
+      sequence_test_data("sequence_transport.json").string());
+  ASSERT_EQ(sequence.transport.a_stalls.size(), 1u);
+  EXPECT_EQ(sequence.transport.a_stalls[0].before_request, 3u);
+  EXPECT_EQ(sequence.transport.a_stalls[0].cycles, 2u);
+  ASSERT_EQ(sequence.transport.responses.size(), 1u);
+  EXPECT_EQ(sequence.transport.responses[0].request_index, 4u);
+  EXPECT_EQ(sequence.transport.responses[0].delay, 19u);
+  ASSERT_EQ(sequence.transport.matrix_responses.size(), 1u);
+  EXPECT_EQ(sequence.transport.matrix_responses[0].request_index, 5u);
+  EXPECT_EQ(sequence.transport.matrix_responses[0].delay, 7u);
+  EXPECT_EQ(sequence.transport.matrix_responses[0].bytes.size(), 64u);
+  EXPECT_EQ(sequence.transport.matrix_responses[0].bytes[0], 1u);
+  EXPECT_EQ(sequence.transport.matrix_responses[0].bytes[4], 1u);
+  ASSERT_EQ(sequence.reset_events.size(), 1u);
+  EXPECT_EQ(sequence.reset_events[0].after_a_fire, 6u);
+  EXPECT_EQ(sequence.reset_events[0].cycles, 3u);
+  EXPECT_TRUE(sequence.reset_events[0].cancel_outstanding_responses);
+  EXPECT_EQ(sequence.coverage_goals.size(), 6u);
 }
 
 TEST(CuteSequence, MemoryExpectationParsesExpectedBytes) {

@@ -79,7 +79,7 @@ make vcs-coverage
 ```
 
 `vcs-test` compiles `TestTop` in 64-bit VCS and runs every discovered JSON
-sequence test point in `cases/`. `vcs-coverage` repeats that full regression
+sequence test point in `cases/` and `vcs/cases/`. `vcs-coverage` repeats that full regression
 with VCS line, condition, toggle, and FSM coverage enabled, then invokes URG.
 Per-test simulator logs are kept under `build/vcs/{test,coverage}/logs/`; a
 VCS `$fatal`, an unsuccessful simulator invocation, or a missing test
@@ -98,6 +98,13 @@ Coverage workers run from separate directories and write a separate VDB under
 `build/vcs/coverage/vdb/` for each case. After every case completes, URG merges
 those VDBs into the dashboard, so no two simulators write the same coverage
 database concurrently.
+
+VCS coverage is scoped by [`vcs/cute_coverage.hier`](vcs/cute_coverage.hier)
+to the `CUTEV2Top` subtree (`cute_vcs_tb.dut.cute`) and the `Cute2TL` subtree
+(`cute_vcs_tb.dut.cute_tl`) only. `TestTop`, `TLFragmenter`, `TLWidthWidget`,
+`Repeater`, the VCS testbench, and other integration/library IP are excluded
+from the coverage numerator and denominator. The same whitelist is passed to
+VCS with `-cm_hier` and URG with `-hier`.
 
 The targets connect to `$(USER)@172.28.10.101` by default (override with
 `CUTE_VCS_REMOTE=user@host`; set `CUTE_VCS_USER` to change only the username).
@@ -225,7 +232,8 @@ All numbers may be JSON integers; address and mask fields may also be
 fields, bad enum values, and out-of-range values so malformed generated cases
 do not silently change the stimulus. The root fields are `version` (always
 `1`), `name`, `operations`, and optional `memory_init`, `memory_expect`, `command_timeout`
-(default `64`), `drain_cycles`, `expect_release_mask`, and `completion`.
+(default `64`), `drain_cycles`, `expect_release_mask`, `completion`,
+`transport`, `events`, and `coverage_goals`.
 `drain_cycles` defaults to `0` when `completion` is present and to `128`
 otherwise. A `completion` object requires a non-zero `release_mask` and a
 positive `timeout`; `task_idle` defaults to `true`. The release mask identifies
@@ -236,6 +244,56 @@ Memory initializers accept either a literal `bytes` array or a non-empty byte
 `pattern` plus `size`; the latter repeats the pattern to the requested size and
 is convenient for large generated matrices. Pattern expansion is limited to
 16 MiB per initializer.
+
+### VCS external-transport stimulus
+
+The normal JSON sequence format remains backward compatible: omitting every
+field in this section produces exactly the former always-ready, normal-D
+memory behavior. The following optional fields add legal, request-derived
+external timing for the VCS DPI runner:
+
+```json
+"transport": {
+  "a_stalls": [{"before_request": 0, "cycles": 4}],
+  "responses": [{"request_index": 1, "delay": 127}],
+  "matrix_responses": [{
+    "request_index": 0,
+    "delay": 128,
+    "data": {"pattern": [0, 0, 0, 0], "size": 64}
+  }]
+},
+"events": {
+  "reset": [{"after_a_fire": 2, "cycles": 3,
+             "cancel_outstanding_responses": true}]
+},
+"coverage_goals": ["a_stalled", "matrix_response_raced"]
+```
+
+- `transport.a_stalls` holds external `a_ready` low for `cycles` cycles
+  before the accepted A request indexed by `before_request`.
+- `transport.responses` changes only the response latency of the accepted A
+  request indexed by `request_index`; it retains the request's real source,
+  opcode-derived D type, and memory payload. This can create legal
+  cross-source reordering.
+- `transport.matrix_responses` is only valid for a real Get. It suppresses
+  that Get's ordinary D response and returns exactly 64 bytes through
+  TestTop's matrix ingress, deriving the matrix source from the accepted
+  external TileLink source. A normal and matrix response rule cannot target
+  the same request.
+- `events.reset` asserts both TestTop reset inputs after the requested number
+  of accepted A transfers. Outstanding responses are cancelled by default;
+  set `cancel_outstanding_responses` to `false` to retain them.
+- `coverage_goals` turns a directed interface condition into a self-checking
+  test. Supported goals are `a_stalled`, `cross_source_reordered`,
+  `matrix_response_seen`, `matrix_response_raced`, `runtime_reset_seen`, and
+  `reset_with_outstanding_seen`.
+
+The VCS-only cases that use these external timing controls live in
+`vcs/cases/`, and are included automatically by `make vcs-test` and
+`make vcs-coverage`. They are intentionally outside `cases/`: the local
+Verilator sequence executor preserves its prior deterministic memory model and
+does not silently ignore an external timing contract. Existing JSON cases in
+`cases/` run unchanged on both runners.
 
 Supported operations are:
 

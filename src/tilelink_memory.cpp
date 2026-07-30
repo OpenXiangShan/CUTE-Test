@@ -22,11 +22,20 @@ size_t transfer_beats(uint8_t size) {
 
 void TileLinkMemory::clear() {
   memory_.clear();
-  responses_.clear();
-  has_driven_response_ = false;
+  clear_responses();
   write_active_ = false;
   last_error_.clear();
   cycle_ = 0;
+}
+
+void TileLinkMemory::clear_responses() {
+  responses_.clear();
+  has_driven_response_ = false;
+  driven_response_ = 0;
+  has_next_response_override_ = false;
+  // A reset also abandons an incomplete multibeat Put; keep the backing
+  // memory image, but never let pre-reset beat metadata affect a later request.
+  write_active_ = false;
 }
 
 void TileLinkMemory::load(uint64_t address, const std::vector<uint8_t>& bytes) {
@@ -89,11 +98,19 @@ void TileLinkMemory::observe(const TileLinkA& request, bool d_ready) {
   }
   if (!request.valid) return;
 
+  const TileLinkResponseOverride response_override = next_response_override_;
+  const bool use_response_override = has_next_response_override_;
+  has_next_response_override_ = false;
+
   Response response;
   response.size = request.size;
   response.source = request.source;
-  response.ready_cycle = cycle_ + response_latency_ +
-                         request.source * response_source_delay_;
+  response.ready_cycle = cycle_ +
+      (use_response_override && response_override.has_delay
+           ? response_override.delay
+           : response_latency_ + request.source * response_source_delay_);
+
+  if (use_response_override && response_override.suppress) return;
 
   if (request.opcode == kGet) {
     for (size_t beat = 0; beat < transfer_beats(request.size); ++beat) {
