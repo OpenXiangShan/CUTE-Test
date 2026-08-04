@@ -2,28 +2,30 @@
 
 ## 结论摘要
 
-本报告审阅当前 [VCS URG 报告](</nfs-nvme/home/wangkaifan/ai/xsai-env/cute-test/build/vcs/coverage/report/dashboard.html>)。最终复验于 2026-07-30 完成，使用 VCS Q-2020.03-SP2；`make CUTE_VCS_RUN_JOBS=8 vcs-coverage` 运行 `cases/` 和 `vcs/cases/` 中的全部 **62** 条 JSON，全部 `accepted`。
+本报告审阅当前 [VCS URG 报告](</nfs-nvme/home/wangkaifan/ai/xsai-env/cute-test/build/vcs/coverage/report/dashboard.html>)。最终复验于 2026-07-31 完成，使用 VCS Q-2020.03-SP2；`make CUTE_VCS_RUN_JOBS=8 vcs-coverage` 运行 `cases/` 和 `vcs/cases/` 中的全部 **62** 条 JSON，全部 `accepted`。
 
 当前覆盖范围严格为 `cute_vcs_tb.dut.cute`（`CUTEV2Top`）和 `cute_vcs_tb.dut.cute_tl`（`Cute2TL`）及各自完整子树。`TestTop`、`TLFragmenter`、`TLWidthWidget`、`Repeater`、VCS testbench 与其他集成/库 IP 不属于 CUTE 覆盖率，已从分子和分母排除。
 
+coverage 编译还会将生成 RTL 复制到 `build/vcs/coverage/rtl/`，并在全部 105 个 `` `ifndef SYNTHESIS`` 块外添加成对的 `//VCS coverage off/on`。非综合 assertion、诊断输出和随机初始化辅助逻辑仍参与仿真，但不进入 line、condition、toggle 或 FSM 统计。URG 报告阶段还加载 [fsm_exclusions.el](</nfs-nvme/home/wangkaifan/ai/xsai-env/cute-test/vcs/fsm_exclusions.el>)，排除仅由运行时 reset 触发的 FSM 边、结构不可达的 active-to-init 边和被误识别为 FSM 的 source-ID 组合选择器。
+
 | 指标 | 62-case CUTE 范围 | 命中 / 总数 |
 | --- | ---: | ---: |
-| instance/tree 总分 | 78.83% | - |
-| line | 99.06% | 57207 / 57752 |
+| instance/tree 总分 | 98.42% | - |
+| line | 99.83% | 57063 / 57158 |
 | condition | 97.45% | 21649 / 22216 |
 | toggle | 96.38% | 4107853 / 4262130 |
-| FSM | 22.44% | 891 / 3970 |
+| FSM | 100.00% | 32 / 32 |
 
-此前文档中的 45/56/62-case `77.57%`、`78.77%`、`78.80%` 是**未过滤全 TestTop 集成层级**的历史快照，仅保留作补测过程追溯，不能与上表的 CUTE 范围分数混用。旧 JSON 扩充和本次框架扩展的行为验证仍然有效；今后的增益比较必须以相同的 `vcs/cute_coverage.hier` 范围重新生成基线。
+同一 62-case、同一 CUTE 层级白名单在 exclusion 前为总分 79.03%、FSM 22.44%（891/3970）；其中 `Cute2TL.id_5_0` 这个组合 source-ID selector 单独占 3906 条候选边。FSM policy 再排除 32 条运行时 reset 或结构不可达边；被排除对象中原有 859 条已命中，因此最终保留 32 条正常协议边且全部命中。更早在排除非综合代码前，总分为 78.83%、line 99.06%（57207/57752）；非综合过滤移除了 594 个 line point，其中 450 个原为未命中。此前文档中的 45/56/62-case `77.57%`、`78.77%`、`78.80%` 是**未过滤全 TestTop 集成层级**的历史快照，仅保留作补测过程追溯，不能与上表分数混用。
 
 当前红点应分为四类。
 
 | 分类 | 含义 | 处理原则 |
 | --- | --- | --- |
 | A. JSON-only 可达 | 配置交叉、矩阵形状、调度压力、数值输入不足 | 增加有功能 oracle 的定向用例 |
-| B. 已由扩展 JSON/VCS 驱动可达 | A 回压、合法 D 延迟/跨源重排、matrix ingress、运行时 reset | 使用 `transport`、`events` 和 `coverage_goals`，并保留目标自检 |
+| B. 已由扩展 JSON/VCS 驱动可达 | A 回压、合法 D 延迟/跨源重排、matrix ingress | 使用 `transport` 和 `coverage_goals`，并保留目标自检 |
 | C. 当前范围外或无合法正向激励 | TestTop / RocketChip TileLink IP、非 Get/Put opcode、LocalMMU scaling 端口、任意 D fault 字段 | 不计入本报告；只有另立库级验证范围时才处理 |
-| D. 非正向覆盖目标 | `$fatal` 断言失败、静态不可达 FSM 边、testbench 自身分支 | expected-fail 或 waiver，不进入功能回归 |
+| D. 非正向覆盖目标 | 非综合 assertion/诊断代码、运行时 reset-only FSM 边、静态不可达 FSM 边、testbench 自身分支 | 非综合块已从 code coverage 排除；FSM 使用 checksum-bound waiver，其余使用 expected-fail 或 waiver |
 
 不要为了把分数刷绿而发非法 TileLink response、force 内部状态，或故意触发 Chisel `$fatal`。这会污染正常回归，也不能证明功能正确。
 
@@ -77,12 +79,12 @@
 | `transport.matrix_responses` | 对实际 Get 抑制同一请求的普通 D，按外部 source 的 `>> 2` 驱动 64-byte matrix ingress payload，并保持 valid 到握手 | [coverage_transport_matrix_priority.json](</nfs-nvme/home/wangkaifan/ai/xsai-env/cute-test/vcs/cases/coverage_transport_matrix_priority.json>)，目标 `matrix_response_seen`、`matrix_response_raced`；另有 A/B/C payload sweep |
 | `events.reset` | 在指定 A handshake 后拉运行时 reset，可取消未完成响应但保留 backing memory | [coverage_transport_runtime_reset.json](</nfs-nvme/home/wangkaifan/ai/xsai-env/cute-test/vcs/cases/coverage_transport_runtime_reset.json>)，目标 `runtime_reset_seen`、`reset_with_outstanding_seen` |
 
-新增 6 条用例位于 `vcs/cases/`，由 VCS runner 与普通 `cases/` 一起发现；它们不进入本地 JSON runner，避免旧本地路径静默忽略 VCS 专用的外部端口刺激。最终的 `make CUTE_VCS_RUN_JOBS=8 vcs-coverage` 同时使用 VCS `-cm_hier` 和 URG `-hier` 白名单，合并 62 个 per-case VDB 后得到 CUTE 范围总分 78.83%、line 99.06%、condition 97.45%、toggle 96.38%、FSM 22.44%。`TestTop` 在层级页只作为无 coverage 值的父容器出现；`TLFragmenter`、`TLWidthWidget`、`Repeater` 及其 coverage 页均不存在。62/62 条回归通过，日志中没有 `Fatal`、`ERROR` 或 coverage-goal 未命中。
+新增 6 条用例位于 `vcs/cases/`，由 VCS runner 与普通 `cases/` 一起发现；它们不进入本地 JSON runner，避免旧本地路径静默忽略 VCS 专用的外部端口刺激。最终的 `make CUTE_VCS_RUN_JOBS=8 vcs-coverage` 先排除 staging RTL 中的非综合 coverage，再同时使用 VCS `-cm_hier`、URG `-hier` 白名单和 `-elfile` FSM policy；合并 62 个 per-case VDB 后得到 CUTE 范围总分 98.42%、line 99.83%、condition 97.45%、toggle 96.38%、FSM 100.00%（32/32）。`TestTop` 在层级页只作为无 coverage 值的父容器出现；`TLFragmenter`、`TLWidthWidget`、`Repeater` 及其 coverage 页均不存在。62/62 条回归通过，日志中没有 `Fatal`、`ERROR`、exclusion checksum 告警或 coverage-goal 未命中。运行时 reset case 保留为框架鲁棒性检查，但其 active-to-idle transition 不属于正式 FSM 分母。
 
 ## 审阅方法与可追溯性
 
 1. 以 URG 的 `modXX.html`/`modXX_lN.html` 红色行、条件和 toggle 为事实来源。
-2. 生成 RTL 的行号映射到 `build/rtl/<Module>.sv` 同行；firtool 保留的尾部 `// ...scala:L:C` locator 再映射回 Chisel。
+2. URG 行号映射到带 pragma 的 `build/vcs/coverage/rtl/<Module>.sv`；去掉 `//VCS coverage off/on` 行即可对应 `build/rtl/<Module>.sv`，firtool 保留的尾部 `// ...scala:L:C` locator 可直接映射回 Chisel。
 3. 覆盖率不是逐条重复列出同一语义的 firtool 展开赋值。例如一个 Fill Table 的第 2/3 项会在多个 assignment、mux 和 bit toggle 中重复出现，下文将其归并为一个可验证的行为。
 
 当前 RTL 由外部 Chisel 工作区生成：`/nfs-nvme/home/wangkaifan/ai/xsai-env/XSAI/CUTE`。该工作区的 `build.sc` 和 `src/test/scala/TestTop.scala` 存在未提交改动。因此，本报告对当前 `build/rtl` 和 VDB 有效；重新 elaboration 后，必须用同一映射流程复核行号和 waiver。
@@ -188,44 +190,47 @@ FP 数据族不能只放 NaN 和 `+Inf`。本轮已补有限 normal、`-Inf`、B
 
 本轮没有发现仍可由纯操作 JSON 高置信度、合法且可量化提升的未试点。唯一剩余 FReduce 条件是 `ShiftExp < -149` 的真侧；合法路径中 `ShiftExp` 下界正好是 -149，因此应列为结构不可达 waiver。测试框架已补足 `matrix_data_in`、`a_ready`、合法 D 延迟/跨源重排和一次带 outstanding response 的运行时 reset；仍不应盲试 `denied/corrupt/sink` 或任意伪造 D。C 的 post-op/transpose 配置在当前生成 TaskController 中被固定为 0，LocalMMU 的 5->0 wrap 需要当前关闭的 scaling 端口。Fill Table `[2]/[3]` 仍是可用 response 控制施压、但尚无法由现有框架单独证明 occupancy 的灰区：下一步应增加非侵入 bind monitor，而不是只加大尺寸 load。
 
-## FSM：哪些应覆盖，哪些应 waiver
+## FSM coverage policy
 
-| 模块族 | 应补的边 | 不应强造的边 | 原因 |
+| 模块族 | 保留的正常边 | 排除的边 | 原因 |
 | --- | --- | --- | --- |
-| A/B/C DataController | active -> reset/idle 的真实 reset 边；calculate init/working 的正常边 | `h2/h3 -> h1` 等 active state 直接接收新 config 的边 | 配置只在 outer `state == idle` 时被接受；后者由源码结构不可达 |
-| A/B MemoryLoader | init、working、transpose quiesce 期间的 reset 边 | working/quiesce/end 直接回 init 的边 | 无 reset 的正常流程不允许跨状态直接重新收任务 |
-| CMemoryLoader Load/Store | 对应工作状态的 reset 边 | 同类非法直接跳转 | 与 A/B 相同 |
-| Cute2TL `id_5_0` | source 分配/回收的代表性多 source 行为 | 64 个 ID 两两任意跳转（3906 条中多数） | 这是 priority source-ID 选择 mux 被 VCS 当成 FSM，而不是协议状态机；应关闭该 net 的 FSM instrumentation 或 waiver |
+| A/B/C DataController | `h0->h1->h2->h3->h0` | reset-only `h1/h2->h0`；结构不可达 `h2/h3->h1` | 产品 workload 不执行中途 reset；配置只在 outer `state == idle` 时被接受 |
+| A/B MemoryLoader | `h0->h1`、`h1->h2`、`h2->h3/h4`、`h3->h4`、`h4->h0` | reset-only `h1/h2/h3->h0`；结构不可达 `h2/h3/h4->h1` | `h4->h0` 是正常完成，保留；其余 active-to-idle 只可能由 reset 产生 |
+| CMemoryLoader Load/Store | `h0->h1->h2->h3->h0` | reset-only `h1/h2->h0`；结构不可达 `h2/h3->h1` | 与 DataController 相同，正常完成的 `h3->h0` 保留 |
+| Cute2TL `id_5_0` | 无 | 整个对象 | 它是 64 路 source-ID priority selector，被 VCS 误识别为含 3906 条边的 FSM |
 
-运行时 reset 已按 A handshake 事件实现，并由 `coverage_transport_runtime_reset` 在有 outstanding response 时验证复位、取消旧 response 和随后新请求。它只证明该定向路径；若要覆盖 loader init/working、A/B transpose quiesce、ADC/BDC/CDC calculate 或 C store working 的各条 reset arc，仍须为每个状态增加可观测到达条件和专用用例。余下结构不可达边写入 waiver manifest，并以源码条件作为依据。
+上述 policy 在 URG 合并阶段应用，不改变 per-case VDB。排除前为 891/3970；排除 `id_5_0`、16 条 reset-only 边和 16 条结构不可达边后，七个真实 FSM 保留 32 条正常 transition，当前全部命中。Q-2020.03-SP2 对失效的 EL checksum 不报错，因此 runner 在编译前使用 [fsm_exclusions.sha256](</nfs-nvme/home/wangkaifan/ai/xsai-env/cute-test/vcs/fsm_exclusions.sha256>) 锁定七个相关 RTL 文件，并在报告后强制检查 8 个 FSM、32/32 条有效边。运行时 reset 支持和 `coverage_transport_runtime_reset` 可继续用于验证框架鲁棒性，但不再承担产品 FSM coverage 目标。重新 elaboration 后必须重新导出 full exclusion 模板并审阅 EL 和 SHA-256 manifest。
 
-## 不应纳入正向功能覆盖的红点
+## 已排除的非正向功能覆盖点
 
 | 模块/来源 | 典型 Chisel 位置 | 原因与处理 |
 | --- | --- | --- |
-| CUTEV2Top | [CUTETOP.scala](</nfs-nvme/home/wangkaifan/ai/xsai-env/XSAI/CUTE/src/main/scala/CUTETOP.scala:307>)、327、373 | 红 line 主要是 `ASSERT_VERBOSE_COND_`、`$error/$fatal` 包装。正常用例不应命中；保留 assertion，functional dashboard waiver |
-| TaskController | [TaskController.scala](</nfs-nvme/home/wangkaifan/ai/xsai-env/XSAI/CUTE/src/main/scala/TaskController.scala:444>) 等 19 个 assertion site 的多实例展开 | 同上。可单建 expected-fail assertion suite，不合并普通 VDB |
-| CMatrixReg | [CMatrixReg.scala](</nfs-nvme/home/wangkaifan/ai/xsai-env/XSAI/CUTE/src/main/scala/CMatrixReg.scala:56>)、57、160、161 | 4 个 bank 中重复出现的断言失败包装，不能视为 72 条功能 line 缺失 |
+| CUTEV2Top | [CUTETOP.scala](</nfs-nvme/home/wangkaifan/ai/xsai-env/XSAI/CUTE/src/main/scala/CUTETOP.scala:307>)、327、373 | `ASSERT_VERBOSE_COND_`、`$error/$fatal` 包装继续参与仿真，但其 assertion `ALWAYS` 在 URG 中为灰色且 `Total=0` |
+| TaskController | [TaskController.scala](</nfs-nvme/home/wangkaifan/ai/xsai-env/XSAI/CUTE/src/main/scala/TaskController.scala:444>) 等 19 个 assertion site 的多实例展开 | 同上；可另建 expected-fail assertion suite，但不合并普通功能 VDB |
+| CMatrixReg | [CMatrixReg.scala](</nfs-nvme/home/wangkaifan/ai/xsai-env/XSAI/CUTE/src/main/scala/CMatrixReg.scala:56>)、57、160、161 | 4 个 bank 中重复出现的断言失败包装已不再构成功能 line 分母 |
 | `cute_vcs_tb` | [vcs/vcs_tb.sv](</nfs-nvme/home/wangkaifan/ai/xsai-env/cute-test/vcs/vcs_tb.sv:1>) | DPI import、plusarg fatal、test failure 分支是 testbench 自身，不代表 CUTE RTL |
 | `array_ext` 等 memory macro | [metadata/seq_mems.json](</nfs-nvme/home/wangkaifan/ai/xsai-env/cute-test/build/rtl/metadata/seq_mems.json:1>) | 宏的 `RW0_en && RW0_wmode` 等泛化条件在每个实例重复；单独报告宏/工艺 wrapper 覆盖，勿与核心 Chisel 功能混算 |
 | RocketChip Fragmenter 非 Get/Put opcode | `Fragmenter.scala` 的 opcode limit 选择 | CUTE2TL 不会生成这些事务，且当前 manager 不宣告支持；移到 RocketChip 库级直接 TL TB |
+| FSM reset/unreachable/pseudo-FSM | [fsm_exclusions.el](</nfs-nvme/home/wangkaifan/ai/xsai-env/cute-test/vcs/fsm_exclusions.el>) | 运行时 reset 不属于产品 workload；active-to-init 由状态约束不可达；`id_5_0` 是组合选择器。仅在 URG 报告阶段从 FSM 分子和分母排除 |
 
-建议在编译/URG 合并时拆成四类 VDB：`functional`、`protocol`、`negative_assertion`、`library_macro`。正式产品覆盖率门槛使用 `functional + protocol`，并将上述 waiver 放入带 Chisel locator、理由、审阅人和 RTL hash 的版本化 manifest。VCS 编译当前未定义 `SYNTHESIS`，所以 Chisel assertion wrapper 被记入 line 分母；这正是必须做此拆分的直接原因。
+VCS 编译仍不定义 `SYNTHESIS`，而是用 coverage pragma 仅关闭 105 个非综合块的 instrumentation。因此 assertion 和诊断行为没有被删掉，且不会污染正式功能覆盖率。若后续增加故意触发断言的 negative suite，仍应单独保存其 VDB，不与 `functional + protocol` 合并；结构不可达 FSM 等剩余 waiver 应保留 Chisel locator、理由、审阅人和 RTL hash。
 
 ## 推荐实现顺序与退出标准
 
 1. **已完成：56-case JSON-only 补测。** finite normal、`-Inf`、tail 1/2/4/7、深延迟转置、真 e4 LSU、BF16 overflow/subnormal/underflow-to-zero、高地址、K=128 与 M=9 均已通过 `vcs-case` 和全量 `vcs-coverage`；数值 case 使用 `memory_expect`。
 2. **已完成：62-case 外部接口定向回归。** A backpressure、跨 source reorder、matrix ingress/normal-D 竞争、A/B/C matrix payload 和带 outstanding response 的运行时 reset 均由扩展 JSON 和 coverage goal 实测通过。
-3. **停止无目标的 JSON 扩张。** 高置信度候选已验证，真 e4 transpose 已因 completion timeout 删除；FReduce 的最后一个条件在当前配置下结构不可达。后续 JSON 只有在先定义目标 URG point、功能 oracle 和预期 delta 时才加入。
-4. **不要把 loader 压力当作已证明。** 对 Fill Table `[2]/[3]`，下一步先增加非侵入观测；已有 response 延迟/重排只能证明协议压力，不能替代 occupancy 证据。
-5. **保持范围边界。** TestTop / RocketChip TileLink IP 已排除；LocalMMU scaling、任意 D error fields 等未配置接口仅在单独立项时处理，不能混入 CUTE 功能覆盖。
-6. **收敛和可追溯性。** 新 JSON 需记录输入 pattern、期望结果、RTL hash 和覆盖率 delta；未产生有效增量的重复 case 应移除或合并，不用 raw 控制字盲目刷 toggle。
+3. **已完成：排除全部非综合 code coverage。** 105 个 `` `ifndef SYNTHESIS`` 块继续执行但不计分；62-case 远端回归通过，line 分母减少 594。
+4. **已完成：定义产品 FSM policy。** 排除运行时 reset-only、结构不可达和 `id_5_0` 伪 FSM 后，有效 FSM 为 32/32，总分更新为 98.42%。
+5. **停止无目标的 JSON 扩张。** 高置信度候选已验证，真 e4 transpose 已因 completion timeout 删除；FReduce 的最后一个条件在当前配置下结构不可达。后续 JSON 只有在先定义目标 URG point、功能 oracle 和预期 delta 时才加入。
+6. **不要把 loader 压力当作已证明。** 对 Fill Table `[2]/[3]`，下一步先增加非侵入观测；已有 response 延迟/重排只能证明协议压力，不能替代 occupancy 证据。
+7. **保持范围边界。** TestTop / RocketChip TileLink IP 已排除；LocalMMU scaling、任意 D error fields 等未配置接口仅在单独立项时处理，不能混入 CUTE 功能覆盖。
+8. **收敛和可追溯性。** 新 JSON 需记录输入 pattern、期望结果、RTL hash 和覆盖率 delta；未产生有效增量的重复 case 应移除或合并，不用 raw 控制字盲目刷 toggle。
 
 建议的闭环验收条件：
 
 - 每个表中 A 类点有一个通过的最小 case、相应 URG point 从红变绿、并有行为检查；对于本文的候选项，单例 `vcs-case` 成功本身还不够，必须再看合并 VDB。
 - 每个 B 类点必须有 coverage goal 或等价的行为检查；未支持的接口点明确列为 C 类缺口，不能误报“JSON 已覆盖”。
-- 每个 C 类点有 waiver 或 expected-fail 归属；不能留在“待补测试”的普通清单里。
+- 每个 C/D 类点有 waiver 或 expected-fail 归属；不能留在“待补测试”的普通清单里。
 - 对重新生成的 RTL，重新导出 URG dashboard 和 mapping，确认 Chisel locator/RTL hash 没有漂移。
 
 ## 关键原始页索引

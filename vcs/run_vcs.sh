@@ -11,6 +11,10 @@ vcs_jobs=${CUTE_VCS_JOBS:-16}
 vcs_run_jobs=${CUTE_VCS_RUN_JOBS:-8}
 vcs_cflags="-std=c++11 -I$project_root/include -I$project_root/third_party"
 coverage_hier="$project_root/vcs/cute_coverage.hier"
+fsm_exclusions="$project_root/vcs/fsm_exclusions.el"
+fsm_rtl_checksums="$project_root/vcs/fsm_exclusions.sha256"
+fsm_rtl_check="$project_root/vcs/check_fsm_exclusion_rtl.sh"
+fsm_report_check="$project_root/vcs/check_fsm_coverage_report.sh"
 
 require_rtl() {
   if [[ ! -f "$rtl_dir/TestTop.sv" || ! -f "$rtl_dir/filelist.f" ]]; then
@@ -196,6 +200,12 @@ case "$mode" in
     ;;
   coverage)
     build_dir="$project_root/build/vcs/coverage"
+    if [[ ! -f "$fsm_exclusions" || ! -f "$fsm_rtl_checksums" ||
+          ! -f "$fsm_rtl_check" || ! -f "$fsm_report_check" ]]; then
+      echo "error: FSM coverage policy files are missing" >&2
+      exit 2
+    fi
+    bash "$fsm_rtl_check" "$fsm_rtl_checksums" "$rtl_dir"
     cmake -E remove_directory "$build_dir"
     coverage_rtl_dir="$build_dir/rtl"
     "$project_root/vcs/prepare_coverage_rtl.sh" "$rtl_dir" "$coverage_rtl_dir"
@@ -212,7 +222,9 @@ case "$mode" in
       exit 1
     fi
     urg -dir "${coverage_vdbs[@]}" -hier "$coverage_hier" \
+        -elfile "$fsm_exclusions" \
         -report "$build_dir/report"
+    bash "$fsm_report_check" "$build_dir/report"
     echo "VCS coverage report: $build_dir/report/dashboard.html"
     ;;
   *)

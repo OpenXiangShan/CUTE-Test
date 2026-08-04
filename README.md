@@ -116,6 +116,21 @@ and denominator.
 The staging step fails if it cannot find the expected non-synthesis blocks or
 produces unbalanced pragmas.
 
+URG also loads [`vcs/fsm_exclusions.el`](vcs/fsm_exclusions.el). The FSM policy
+does not count transitions that require an intermediate runtime reset, active
+states syntactically returning to task initialization even though new tasks are
+accepted only while idle, or `Cute2TL.id_5_0`, which is a combinational source-ID
+priority selector rather than a protocol state machine. Normal task-completion
+transitions back to idle remain covered. VCS Q-2020.03-SP2 does not reject a
+stale EL checksum, so
+[`vcs/fsm_exclusions.sha256`](vcs/fsm_exclusions.sha256) binds the policy to the
+seven generated RTL modules before coverage compilation; regenerate and review
+both files after RTL elaboration. The raw per-case VDBs are
+unchanged because exclusions are applied only while URG builds the report.
+After URG finishes, the runner also requires the eight reviewed FSMs to
+contain exactly 32/32 effective transitions. RTL or policy drift therefore
+fails `vcs-coverage` instead of silently changing the denominator.
+
 The targets connect to `$(USER)@172.28.10.101` by default (override with
 `CUTE_VCS_REMOTE=user@host`; set `CUTE_VCS_USER` to change only the username).
 Each remote invocation loads

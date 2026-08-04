@@ -121,6 +121,15 @@ add_test(NAME vcs_nonsynth_coverage_filter
   COMMAND bash
           ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vcs_nonsynth_coverage_filter.sh
           ${CMAKE_CURRENT_SOURCE_DIR}/vcs/exclude_nonsynth_coverage.awk)
+add_test(NAME vcs_fsm_exclusions
+  COMMAND bash
+          ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vcs_fsm_exclusions.sh
+          ${CMAKE_CURRENT_SOURCE_DIR}/vcs/fsm_exclusions.el)
+add_test(NAME vcs_fsm_exclusion_rtl_checksum
+  COMMAND bash
+          ${CMAKE_CURRENT_SOURCE_DIR}/vcs/check_fsm_exclusion_rtl.sh
+          ${CMAKE_CURRENT_SOURCE_DIR}/vcs/fsm_exclusions.sha256
+          ${CUTE_RTL_DIR})
 file(GLOB CUTE_SEQUENCE_CASES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/cases/*.json")
 foreach(CUTE_SEQUENCE_CASE IN LISTS CUTE_SEQUENCE_CASES)
