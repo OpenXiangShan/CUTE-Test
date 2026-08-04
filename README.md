@@ -106,6 +106,16 @@ to the `CUTEV2Top` subtree (`cute_vcs_tb.dut.cute`) and the `Cute2TL` subtree
 from the coverage numerator and denominator. The same whitelist is passed to
 VCS with `-cm_hier` and URG with `-hier`.
 
+Before coverage compilation, the runner copies generated RTL to
+`build/vcs/coverage/rtl/` and adds paired `//VCS coverage off/on` pragmas
+around every firtool-emitted `` `ifndef SYNTHESIS`` block. The source under
+`build/rtl/` is not changed. Assertions, diagnostics, and random-initialization
+helpers remain compiled and active during simulation, but all non-synthesis
+code is removed from the line, condition, toggle, and FSM coverage numerator
+and denominator.
+The staging step fails if it cannot find the expected non-synthesis blocks or
+produces unbalanced pragmas.
+
 The targets connect to `$(USER)@172.28.10.101` by default (override with
 `CUTE_VCS_REMOTE=user@host`; set `CUTE_VCS_USER` to change only the username).
 Each remote invocation loads

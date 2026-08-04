@@ -22,6 +22,7 @@ require_rtl() {
 compile_simv() {
   local build_dir=$1
   local coverage=$2
+  local compile_rtl_dir=${3:-$rtl_dir}
 
   mkdir -p "$build_dir"
   # VCS does not track C++ header dependencies in its -Mdir cache. Rebuild the
@@ -47,7 +48,7 @@ compile_simv() {
             -l "$build_dir/compile.log")
 
   (
-    cd "$rtl_dir"
+    cd "$compile_rtl_dir"
     "${command[@]}"
   )
 }
@@ -196,7 +197,9 @@ case "$mode" in
   coverage)
     build_dir="$project_root/build/vcs/coverage"
     cmake -E remove_directory "$build_dir"
-    compile_simv "$build_dir" on
+    coverage_rtl_dir="$build_dir/rtl"
+    "$project_root/vcs/prepare_coverage_rtl.sh" "$rtl_dir" "$coverage_rtl_dir"
+    compile_simv "$build_dir" on "$coverage_rtl_dir"
     export CUTE_VCS_LOG_DIR="$build_dir/logs"
     cmake -E make_directory "$build_dir/vdb"
     run_all "$build_dir/simv" "$build_dir/template.vdb"

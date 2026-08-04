@@ -117,6 +117,10 @@ add_test(NAME coverage_normalize_policy
   COMMAND ${CMAKE_COMMAND}
           -DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/normalizer-test
           -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_normalize_lcov.cmake)
+add_test(NAME vcs_nonsynth_coverage_filter
+  COMMAND bash
+          ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vcs_nonsynth_coverage_filter.sh
+          ${CMAKE_CURRENT_SOURCE_DIR}/vcs/exclude_nonsynth_coverage.awk)
 file(GLOB CUTE_SEQUENCE_CASES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/cases/*.json")
 foreach(CUTE_SEQUENCE_CASE IN LISTS CUTE_SEQUENCE_CASES)
