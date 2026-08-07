@@ -28,8 +28,15 @@ CUTE_TEST_RUN_JOBS ?= $(shell \
 
 CUTE_TEST_TRACE ?= OFF
 CUTE_TEST_COVERAGE ?= OFF
+CUTE_TEST_RTL_PRINTF ?= OFF
 CUTE_TEST_THREADS ?= 1
 CUTE_TEST_BUILD_TESTS ?= ON
+CUTE_BUILD_NEMU_GOLDEN_PROVIDER ?= OFF
+BACKEND ?= verilator
+
+NEMU_GOLDEN_DIR := $(PROJECT_ROOT)/third_party/NEMU
+NEMU_GOLDEN_BUILD_JOBS ?= 8
+NEMU_GOLDEN_CCACHE_DIR ?= $(CUTE_TEST_BUILD_ROOT)/nemu-ccache
 
 # VCS runs on the shared remote EDA host. VCS itself is not required locally.
 # Use USER explicitly because some containerized environments cannot resolve
@@ -55,7 +62,7 @@ CUTE_TEST_GEN_INPUTS := $(shell \
 	$(wildcard $(CUTE_PATH_ABS)/.mill-version)
 endif
 
-.PHONY: check-cute rtl rtl-force configure build test coverage vcs-build vcs-test vcs-case vcs-coverage clean help
+.PHONY: check-cute rtl rtl-force configure build test coverage nemu-golden nemu-golden-smoke nemu-golden-test vcs-build vcs-test vcs-case vcs-coverage clean help
 
 check-cute:
 	@test -n "$(strip $(CUTE_PATH))" || { \
@@ -76,6 +83,7 @@ check-cute:
 	}
 
 $(CUTE_TEST_RTL_STAMP): $(CUTE_TEST_GEN_INPUTS) | check-cute
+	cmake -E remove_directory "$(CUTE_TEST_RTL_DIR)"
 	@mkdir -p "$(CUTE_TEST_RTL_DIR)"
 	cd "$(CUTE_PATH_ABS)" && \
 		JAVA_TOOL_OPTIONS="$${JAVA_TOOL_OPTIONS:-} -Duser.home=$(CUTE_TEST_MILL_HOME)" \
@@ -98,8 +106,10 @@ configure: rtl
 		-DCUTE_RTL_DIR="$(CUTE_TEST_RTL_DIR)" \
 		-DCUTE_TRACE=$(CUTE_TEST_TRACE) \
 		-DCUTE_COVERAGE=$(CUTE_TEST_COVERAGE) \
+		-DCUTE_RTL_PRINTF=$(CUTE_TEST_RTL_PRINTF) \
 		-DCUTE_THREADS=$(CUTE_TEST_THREADS) \
 		-DCUTE_BUILD_TESTS=$(CUTE_TEST_BUILD_TESTS) \
+		-DCUTE_BUILD_NEMU_GOLDEN_PROVIDER=$(CUTE_BUILD_NEMU_GOLDEN_PROVIDER) \
 		$(CMAKE_CXX_COMPILER_ARG)
 
 build: configure
@@ -108,6 +118,37 @@ build: configure
 test: build
 	ctest --test-dir "$(CUTE_TEST_CMAKE_BUILD)" --output-on-failure \
 		--parallel $(CUTE_TEST_RUN_JOBS)
+
+nemu-golden:
+	env NEMU_HOME="$(NEMU_GOLDEN_DIR)" \
+		CCACHE_DIR="$(NEMU_GOLDEN_CCACHE_DIR)" \
+		$(MAKE) -C "$(NEMU_GOLDEN_DIR)" riscv64-matrix-xs-golden_defconfig
+	env NEMU_HOME="$(NEMU_GOLDEN_DIR)" \
+		CCACHE_DIR="$(NEMU_GOLDEN_CCACHE_DIR)" \
+		$(MAKE) -C "$(NEMU_GOLDEN_DIR)" -j$(NEMU_GOLDEN_BUILD_JOBS)
+
+nemu-golden-smoke: CUTE_BUILD_NEMU_GOLDEN_PROVIDER := ON
+nemu-golden-smoke: nemu-golden configure
+	cmake --build "$(CUTE_TEST_CMAKE_BUILD)" --parallel $(CUTE_TEST_JOBS) \
+		--target cute_sequence_runner cute_golden_wrapper_tests
+	ctest --test-dir "$(CUTE_TEST_CMAKE_BUILD)" --output-on-failure \
+		-R '^(sequence\.nemu_golden_smoke|gtest\.golden\.NemuGoldenReference\.GeneratesIntegerStoreExpectationsWithRealNemu)$$'
+
+ifeq ($(BACKEND),verilator)
+nemu-golden-test: CUTE_BUILD_NEMU_GOLDEN_PROVIDER := ON
+nemu-golden-test: nemu-golden configure
+	cmake --build "$(CUTE_TEST_CMAKE_BUILD)" --parallel $(CUTE_TEST_JOBS) \
+		--target cute_sequence_runner
+	ctest --test-dir "$(CUTE_TEST_CMAKE_BUILD)" --output-on-failure \
+		--parallel $(CUTE_TEST_RUN_JOBS) -R '^sequence\.'
+else ifeq ($(BACKEND),vcs)
+nemu-golden-test: nemu-golden rtl
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" CUTE_NEMU_GOLDEN_LIBRARY=\"$(NEMU_GOLDEN_DIR)/build/riscv64-nemu-golden-so\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" nemu-golden'"
+else
+nemu-golden-test:
+	@echo "error: BACKEND must be 'verilator' or 'vcs' (got '$(BACKEND)')" >&2
+	@exit 2
+endif
 
 coverage:
 	$(MAKE) --no-print-directory CUTE_PATH="$(CUTE_PATH_ABS)" \
@@ -137,7 +178,12 @@ help:
 	@echo "cute-test targets:"
 	@echo "  make CUTE_PATH=/path/to/CUTE build     Generate RTL and build runners"
 	@echo "  make CUTE_PATH=/path/to/CUTE test      Build and run all tests (default)"
+	@echo "  make CUTE_PATH=/path/to/CUTE test CUTE_TEST_RTL_PRINTF=ON  Show RTL printf output"
 	@echo "  make CUTE_PATH=/path/to/CUTE coverage  Run tests with RTL coverage"
+	@echo "  make nemu-golden                      Build the bundled direct NEMU provider"
+	@echo "  make CUTE_PATH=/path/to/CUTE nemu-golden-smoke  Run its integration smoke test"
+	@echo "  make CUTE_PATH=/path/to/CUTE nemu-golden-test   Compare every local JSON case with NEMU/Verilator"
+	@echo "  make CUTE_PATH=/path/to/CUTE BACKEND=vcs nemu-golden-test  Use VCS instead"
 	@echo "  make vcs-test                         Run every JSON test point in remote VCS"
 	@echo "  make CUTE_VCS_RUN_JOBS=8 vcs-coverage Run remote VCS coverage in parallel"
 	@echo "  make CUTE_VCS_CASE=cases/name.json vcs-case  Run one JSON point in remote VCS"

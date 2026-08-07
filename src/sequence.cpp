@@ -17,6 +17,7 @@ uint32_t capture_release(CuteEmu& emu) {
 
 SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) const {
   SequenceResult result;
+  emu.memory().set_matrix_read_responses(true);
   emu.memory().set_response_latency(sequence.memory_response_latency);
   emu.memory().set_response_source_delay(sequence.memory_response_source_delay);
   for (const auto& initializer : sequence.memory_init) {
@@ -30,7 +31,7 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
     const std::string step = operation.label.empty()
                                  ? "operation " + std::to_string(index)
                                  : "operation " + std::to_string(index) + " ('" + operation.label + "')";
-    if (!emu.agent().send_amu_ctrl(operation.command)) {
+    if (!emu.agent().send_amu_ctrl(operation.encode())) {
       result.passed = false;
       result.message = step + " could not be queued at cycle " + std::to_string(emu.cycle_count());
       result.cycle_count = emu.cycle_count();

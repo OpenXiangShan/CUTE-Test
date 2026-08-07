@@ -19,6 +19,8 @@ struct TileLinkA {
   uint8_t param = 0;
   uint8_t size = 0;
   uint8_t source = 0;
+  uint64_t ame_index = 0;
+  uint8_t matrix = 0;
   uint64_t address = 0;
   uint32_t mask = 0;
   std::array<uint32_t, 8> data{};
@@ -31,6 +33,7 @@ struct TileLinkD {
   uint8_t param = 0;
   uint8_t size = 0;
   uint8_t source = 0;
+  uint64_t ame_index = 0;
   bool sink = false;
   bool denied = false;
   std::array<uint32_t, 8> data{};
@@ -77,6 +80,7 @@ class TileLinkMemory : public MemoryReader {
     uint8_t param = 0;
     uint8_t size = 0;
     uint8_t source = 0;
+    uint64_t ame_index = 0;
     uint64_t ready_cycle = 0;
     std::array<uint32_t, 8> data{};
   };
@@ -85,6 +89,7 @@ class TileLinkMemory : public MemoryReader {
     uint8_t opcode = 0;
     uint8_t size = 0;
     uint8_t source = 0;
+    uint64_t ame_index = 0;
     uint64_t address = 0;
     size_t beat = 0;
     size_t beats = 0;

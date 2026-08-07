@@ -9,6 +9,7 @@
 
 #include "svdpi.h"
 
+#include "cute_verification/nemu_golden_reference.h"
 #include "cute_verification/sequence_format.h"
 #include "cute_verification/scoreboard.h"
 #include "cute_verification/tilelink_memory.h"
@@ -51,9 +52,15 @@ void put_scalar(svLogic* destination, bool value) {
   *destination = value ? sv_1 : sv_0;
 }
 
+void put_u64(svLogicVecVal* destination, uint64_t value) {
+  const std::array<uint32_t, 2> words = {
+      static_cast<uint32_t>(value), static_cast<uint32_t>(value >> 32)};
+  put_vector(destination, words.size(), words.data(), words.size());
+}
+
 class Runner {
  public:
-  void initialize(const char* path) {
+  void initialize(const char* path, const char* nemu_golden_path) {
     reset_state();
     try {
       test_ = load_sequence_json(path);
@@ -64,6 +71,20 @@ class Runner {
       }
       for (const auto& expectation : test_.memory_expect) {
         scoreboard_.expect_memory(expectation.address, expectation.bytes);
+      }
+      if (nemu_golden_path != nullptr && *nemu_golden_path != '\0') {
+        nemu_golden_enabled_ = true;
+        std::vector<cute::verification::SequenceMemoryExpect> expectations;
+        std::string error;
+        if (!cute::verification::generate_nemu_golden_expectations(
+                test_, nemu_golden_path, &expectations, &error)) {
+          fail("NEMU golden model failed: " + error);
+          return;
+        }
+        nemu_golden_expectations_ = expectations.size();
+        for (const auto& expectation : expectations) {
+          scoreboard_.expect_memory(expectation.address, expectation.bytes);
+        }
       }
     } catch (const std::exception& error) {
       fail(std::string("failed to initialize VCS case: ") + error.what());
@@ -76,7 +97,8 @@ class Runner {
              svLogicVecVal* matrix_data, svLogicVecVal* matrix_channel,
              svLogic* a_ready, svLogic* d_valid, svLogicVecVal* d_opcode,
              svLogicVecVal* d_param, svLogicVecVal* d_size,
-             svLogicVecVal* d_source, svLogic* d_sink, svLogic* d_denied,
+             svLogicVecVal* d_source, svLogicVecVal* d_ame_index,
+             svLogic* d_sink, svLogic* d_denied,
              svLogicVecVal* d_data, svLogic* d_corrupt) {
     const bool in_reset = phase_ == Phase::kReset || runtime_reset_remaining_ != 0;
     drove_runtime_reset_ = runtime_reset_remaining_ != 0;
@@ -94,13 +116,13 @@ class Runner {
     activate_ready_matrix_response();
     put_scalar(matrix_valid, !in_reset && matrix_active_);
     if (!in_reset && matrix_active_) {
-      const uint32_t source = matrix_response_.source;
+      const uint64_t source = matrix_response_.source;
       const uint32_t channel = matrix_response_.channel;
-      put_vector(matrix_source, 1, &source, 1);
+      put_u64(matrix_source, source);
       put_vector(matrix_data, 16, matrix_response_.data.data(), matrix_response_.data.size());
       put_vector(matrix_channel, 1, &channel, 1);
     } else {
-      put_vector(matrix_source, 1, nullptr, 0);
+      put_vector(matrix_source, 2, nullptr, 0);
       put_vector(matrix_data, 16, nullptr, 0);
       put_vector(matrix_channel, 1, nullptr, 0);
     }
@@ -111,11 +133,13 @@ class Runner {
     const uint32_t param = response.param;
     const uint32_t size = response.size;
     const uint32_t source = response.source;
+    const uint64_t ame_index = response.ame_index;
     put_scalar(d_valid, response.valid);
     put_vector(d_opcode, 1, &opcode, 1);
     put_vector(d_param, 1, &param, 1);
     put_vector(d_size, 1, &size, 1);
     put_vector(d_source, 1, &source, 1);
+    put_u64(d_ame_index, ame_index);
     put_scalar(d_sink, response.sink);
     put_scalar(d_denied, response.denied);
     put_vector(d_data, 8, response.data.data(), response.data.size());
@@ -127,7 +151,9 @@ class Runner {
                svLogic task_busy, svLogic a_valid,
                const svLogicVecVal* a_opcode, const svLogicVecVal* a_param,
                const svLogicVecVal* a_size, const svLogicVecVal* a_source,
-               const svLogicVecVal* a_address, const svLogicVecVal* a_mask,
+               const svLogicVecVal* a_address,
+               const svLogicVecVal* a_ame_index,
+               const svLogicVecVal* a_matrix, const svLogicVecVal* a_mask,
                const svLogicVecVal* a_data, svLogic a_corrupt,
                svLogic d_ready) {
     if (done_) return;
@@ -147,7 +173,7 @@ class Runner {
 
     TileLinkA request = decode_request(a_valid, a_opcode, a_param, a_size,
                                        a_source, a_address, a_mask, a_data,
-                                       a_corrupt);
+                                       a_corrupt, a_ame_index, a_matrix);
     if (request.valid && !drove_a_ready_) {
       observe_stalled_a(request);
       if (done_) return;
@@ -160,12 +186,18 @@ class Runner {
     if (matrix_active_ && is_one(matrix_ready)) {
       matrix_response_seen_ = true;
       matrix_active_ = false;
+      ++matrix_fire_count_;
     }
     if (driven_d_response_.valid && is_one(d_ready)) {
       observe_normal_response(driven_d_response_.source);
+      ++d_tag_counts_[driven_d_response_.ame_index & 0x7];
+      last_d_ame_index_ = driven_d_response_.ame_index;
+      ++d_fire_count_;
     }
 
     if (request.valid) {
+      ++a_tag_counts_[request.ame_index & 0x7];
+      last_a_ame_index_ = request.ame_index;
       const uint64_t request_index = a_fire_count_;
       const SequenceResponseRule* response_rule = find_response_rule(request_index);
       const SequenceMatrixResponse* matrix_rule = find_matrix_rule(request_index);
@@ -181,6 +213,9 @@ class Runner {
         }
         response_override.suppress = true;
         schedule_matrix_response(*matrix_rule, request);
+      } else if (request.opcode == 4 && response_rule == nullptr) {
+        response_override.suppress = true;
+        schedule_memory_matrix_response(request);
       }
       if (response_override.suppress || response_override.has_delay) {
         memory_.set_next_response_override(response_override);
@@ -190,7 +225,7 @@ class Runner {
         fail(memory_.last_error());
         return;
       }
-      if (matrix_rule == nullptr) {
+      if (!response_override.suppress) {
         const size_t beats = transfer_beats(request.size);
         for (size_t beat = 0; beat < beats; ++beat) {
           normal_response_sources_.push_back(request.source);
@@ -232,8 +267,36 @@ class Runner {
         begin_drain();
       } else if (++completion_wait_ >= completion.timeout) {
         std::ostringstream message;
-        message << "completion mask 0x" << std::hex << completion.release_mask
-                << " was not reached (observed 0x" << release_mask_ << ')';
+        message << "completion condition was not reached: expected release mask 0x"
+                << std::hex << completion.release_mask << ", observed 0x"
+                << release_mask_ << std::dec << ", task busy seen "
+                << std::boolalpha << task_busy_seen_ << ", task busy now "
+                << is_one(task_busy) << ", accepted operations "
+                << operation_index_ << '/' << test_.operations.size()
+                << ", TileLink A handshakes " << a_fire_count_
+                << ", TileLink D handshakes " << d_fire_count_
+                << ", pending responses " << memory_.pending_response_count()
+                << ", matrix responses scheduled " << matrix_schedule_count_
+                << ", matrix handshakes " << matrix_fire_count_
+                << ", matrix queued " << matrix_scheduled_.size();
+        message << ", A tags [";
+        for (size_t tag = 0; tag < a_tag_counts_.size(); ++tag) {
+          if (tag != 0) message << ',';
+          message << tag << ':' << a_tag_counts_[tag];
+        }
+        message << "], D tags [";
+        for (size_t tag = 0; tag < d_tag_counts_.size(); ++tag) {
+          if (tag != 0) message << ',';
+          message << tag << ':' << d_tag_counts_[tag];
+        }
+        message << "], last A AmeIndex 0x" << std::hex << last_a_ame_index_
+                << ", last D AmeIndex 0x" << last_d_ame_index_ << std::dec;
+        if (matrix_active_) {
+          message << ", blocked matrix source 0x" << std::hex
+                  << matrix_response_.source << std::dec
+                  << ", channel "
+                  << static_cast<unsigned>(matrix_response_.channel);
+        }
         fail(message.str());
       }
       return;
@@ -253,7 +316,7 @@ class Runner {
 
   struct MatrixResponse {
     uint64_t ready_cycle = 0;
-    uint8_t source = 0;
+    uint64_t source = 0;
     uint8_t external_source = 0;
     uint8_t channel = 0;
     std::array<uint32_t, 16> data{};
@@ -269,7 +332,9 @@ class Runner {
                            const svLogicVecVal* a_source,
                            const svLogicVecVal* a_address,
                            const svLogicVecVal* a_mask,
-                           const svLogicVecVal* a_data, svLogic a_corrupt) const {
+                           const svLogicVecVal* a_data, svLogic a_corrupt,
+                           const svLogicVecVal* a_ame_index,
+                           const svLogicVecVal* a_matrix) const {
     TileLinkA request;
     request.valid = is_one(a_valid);
     if (!request.valid) return request;
@@ -277,6 +342,8 @@ class Runner {
     request.param = static_cast<uint8_t>(get_vector(a_param, 1));
     request.size = static_cast<uint8_t>(get_vector(a_size, 1));
     request.source = static_cast<uint8_t>(get_vector(a_source, 1));
+    request.ame_index = get_vector(a_ame_index, 2);
+    request.matrix = static_cast<uint8_t>(get_vector(a_matrix, 1));
     request.address = get_vector(a_address, 2);
     request.mask = static_cast<uint32_t>(get_vector(a_mask, 1));
     request.corrupt = is_one(a_corrupt);
@@ -328,10 +395,9 @@ class Runner {
     MatrixResponse response;
     response.ready_cycle = cycles_ + rule.delay;
     response.external_source = request.source;
-    // Fragmenter appends two fragment bits to the external source.  CUTE2TL
-    // consumes the original six-bit source on its matrix ingress.
-    response.source = request.source >> 2;
-    response.channel = response.source & 0x7;
+    response.source = request.ame_index;
+    // TLXbar numbers its input prefixes in reverse order (input 0 -> 7).
+    response.channel = 7 - (request.source >> 2);
     for (size_t word = 0; word < response.data.size(); ++word) {
       response.data[word] = static_cast<uint32_t>(rule.bytes[word * 4]) |
           static_cast<uint32_t>(rule.bytes[word * 4 + 1]) << 8 |
@@ -339,6 +405,25 @@ class Runner {
           static_cast<uint32_t>(rule.bytes[word * 4 + 3]) << 24;
     }
     matrix_scheduled_.push_back(response);
+    ++matrix_schedule_count_;
+  }
+
+  void schedule_memory_matrix_response(const TileLinkA& request) {
+    MatrixResponse response;
+    response.ready_cycle = cycles_ + test_.memory_response_latency +
+                           request.source * test_.memory_response_source_delay;
+    response.external_source = request.source;
+    response.source = request.ame_index;
+    response.channel = 7 - (request.source >> 2);
+    const std::vector<uint8_t> bytes = memory_.read(request.address, 64);
+    for (size_t word = 0; word < response.data.size(); ++word) {
+      response.data[word] = static_cast<uint32_t>(bytes[word * 4]) |
+          static_cast<uint32_t>(bytes[word * 4 + 1]) << 8 |
+          static_cast<uint32_t>(bytes[word * 4 + 2]) << 16 |
+          static_cast<uint32_t>(bytes[word * 4 + 3]) << 24;
+    }
+    matrix_scheduled_.push_back(response);
+    ++matrix_schedule_count_;
   }
 
   void activate_ready_matrix_response() {
@@ -400,6 +485,13 @@ class Runner {
     drove_runtime_reset_ = false;
     drove_a_ready_ = true;
     a_fire_count_ = 0;
+    d_fire_count_ = 0;
+    matrix_schedule_count_ = 0;
+    matrix_fire_count_ = 0;
+    a_tag_counts_.fill(0);
+    d_tag_counts_.fill(0);
+    last_a_ame_index_ = 0;
+    last_d_ame_index_ = 0;
     stalled_request_completed_ = static_cast<uint64_t>(-1);
     stalled_a_cycles_ = 0;
     normal_response_sources_.clear();
@@ -412,6 +504,8 @@ class Runner {
     matrix_response_raced_ = false;
     runtime_reset_seen_ = false;
     reset_with_outstanding_seen_ = false;
+    nemu_golden_enabled_ = false;
+    nemu_golden_expectations_ = 0;
     done_ = false;
     passed_ = true;
     message_.clear();
@@ -422,7 +516,7 @@ class Runner {
         operation_index_ >= test_.operations.size()) {
       return;
     }
-    current_command_ = test_.operations[operation_index_].command;
+    current_command_ = test_.operations[operation_index_].encode();
     amu_pending_ = true;
     command_wait_ = 0;
   }
@@ -476,6 +570,10 @@ class Runner {
     std::ostringstream message;
     message << test_.name << ": accepted " << operation_index_
             << " operations in " << cycles_ << " cycles";
+    if (nemu_golden_enabled_) {
+      message << "; NEMU compared " << nemu_golden_expectations_
+              << " store row(s)";
+    }
     if (!test_.coverage_goals.empty()) {
       message << " (coverage goals:";
       for (const auto& goal : test_.coverage_goals) message << ' ' << goal;
@@ -509,6 +607,13 @@ class Runner {
   bool drove_runtime_reset_ = false;
   bool drove_a_ready_ = true;
   uint64_t a_fire_count_ = 0;
+  uint64_t d_fire_count_ = 0;
+  uint64_t matrix_schedule_count_ = 0;
+  uint64_t matrix_fire_count_ = 0;
+  std::array<uint64_t, 8> a_tag_counts_{};
+  std::array<uint64_t, 8> d_tag_counts_{};
+  uint64_t last_a_ame_index_ = 0;
+  uint64_t last_d_ame_index_ = 0;
   uint64_t stalled_request_completed_ = static_cast<uint64_t>(-1);
   uint64_t stalled_a_cycles_ = 0;
   std::vector<uint8_t> normal_response_sources_;
@@ -523,6 +628,8 @@ class Runner {
   bool matrix_response_raced_ = false;
   bool runtime_reset_seen_ = false;
   bool reset_with_outstanding_seen_ = false;
+  bool nemu_golden_enabled_ = false;
+  size_t nemu_golden_expectations_ = 0;
   bool done_ = false;
   bool passed_ = false;
   std::string message_;
@@ -532,7 +639,10 @@ Runner runner;
 
 }  // namespace
 
-extern "C" void cute_vcs_init(const char* case_path) { runner.initialize(case_path); }
+extern "C" void cute_vcs_init(const char* case_path,
+                              const char* nemu_golden_path) {
+  runner.initialize(case_path, nemu_golden_path);
+}
 
 extern "C" void cute_vcs_drive(
     svLogic* reset, svLogic* ctrl_reset, svLogic* amu_valid,
@@ -540,12 +650,13 @@ extern "C" void cute_vcs_drive(
     svLogicVecVal* matrix_source, svLogicVecVal* matrix_data,
     svLogicVecVal* matrix_channel, svLogic* a_ready, svLogic* d_valid,
     svLogicVecVal* d_opcode, svLogicVecVal* d_param, svLogicVecVal* d_size,
-    svLogicVecVal* d_source, svLogic* d_sink, svLogic* d_denied,
+    svLogicVecVal* d_source, svLogicVecVal* d_ame_index,
+    svLogic* d_sink, svLogic* d_denied,
     svLogicVecVal* d_data, svLogic* d_corrupt) {
   runner.drive(reset, ctrl_reset, amu_valid, amu_op, amu_data, matrix_valid,
                matrix_source, matrix_data, matrix_channel, a_ready, d_valid,
-               d_opcode, d_param, d_size, d_source, d_sink, d_denied, d_data,
-               d_corrupt);
+               d_opcode, d_param, d_size, d_source, d_ame_index, d_sink,
+               d_denied, d_data, d_corrupt);
 }
 
 extern "C" void cute_vcs_observe(
@@ -553,11 +664,12 @@ extern "C" void cute_vcs_observe(
     svLogic matrix_ready, svLogic task_busy, svLogic a_valid,
     const svLogicVecVal* a_opcode, const svLogicVecVal* a_param,
     const svLogicVecVal* a_size, const svLogicVecVal* a_source,
-    const svLogicVecVal* a_address, const svLogicVecVal* a_mask,
+    const svLogicVecVal* a_address, const svLogicVecVal* a_ame_index,
+    const svLogicVecVal* a_matrix, const svLogicVecVal* a_mask,
     const svLogicVecVal* a_data, svLogic a_corrupt, svLogic d_ready) {
   runner.observe(amu_ready, mrelease_valid, mrelease, matrix_ready, task_busy,
                  a_valid, a_opcode, a_param, a_size, a_source, a_address,
-                 a_mask, a_data, a_corrupt, d_ready);
+                 a_ame_index, a_matrix, a_mask, a_data, a_corrupt, d_ready);
 }
 
 extern "C" unsigned char cute_vcs_done() { return runner.done() ? 1 : 0; }

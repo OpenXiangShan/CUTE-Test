@@ -86,6 +86,7 @@ TileLinkD TileLinkMemory::drive_response() {
   result.param = response.param;
   result.size = response.size;
   result.source = response.source;
+  result.ame_index = response.ame_index;
   result.data = response.data;
   return result;
 }
@@ -105,6 +106,7 @@ void TileLinkMemory::observe(const TileLinkA& request, bool d_ready) {
   Response response;
   response.size = request.size;
   response.source = request.source;
+  response.ame_index = request.ame_index;
   response.ready_cycle = cycle_ +
       (use_response_override && response_override.has_delay
            ? response_override.delay
@@ -136,6 +138,7 @@ void TileLinkMemory::observe(const TileLinkA& request, bool d_ready) {
     write_transaction_.opcode = request.opcode;
     write_transaction_.size = request.size;
     write_transaction_.source = request.source;
+    write_transaction_.ame_index = request.ame_index;
     write_transaction_.address = request.address;
     write_transaction_.beat = 0;
     write_transaction_.beats = transfer_beats(request.size);
@@ -143,7 +146,9 @@ void TileLinkMemory::observe(const TileLinkA& request, bool d_ready) {
   }
   WriteTransaction& transaction = write_transaction_;
   if (transaction.opcode != request.opcode || transaction.size != request.size ||
-      transaction.source != request.source || transaction.address != request.address) {
+      transaction.source != request.source ||
+      transaction.ame_index != request.ame_index ||
+      transaction.address != request.address) {
     set_error("TileLink multibeat Put changed metadata before its final beat");
     write_active_ = false;
     return;
@@ -158,6 +163,7 @@ void TileLinkMemory::observe(const TileLinkA& request, bool d_ready) {
   }
   if (++transaction.beat == transaction.beats) {
     response.opcode = kAccessAck;
+    response.ame_index = transaction.ame_index;
     responses_.push_back(response);
     write_active_ = false;
   }

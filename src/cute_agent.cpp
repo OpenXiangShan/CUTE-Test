@@ -45,7 +45,7 @@ void CuteAgent::drive_inputs() {
 
   dut_->io_matrix_data_in_valid = matrix_pending_ ? 1 : 0;
   if (matrix_pending_) {
-    dut_->io_matrix_data_in_bits_sourceId = matrix_data_.source_id & 0x7f;
+    dut_->io_matrix_data_in_bits_sourceId = matrix_data_.source_id;
     dut_->io_matrix_data_in_bits_channel = matrix_data_.channel & 0x7;
     for (size_t i = 0; i < matrix_data_.data.size(); ++i) {
       dut_->io_matrix_data_in_bits_data_data[i] = matrix_data_.data[i];

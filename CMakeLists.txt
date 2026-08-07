@@ -12,6 +12,13 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(CUTE_BUILD_TESTS "Build GoogleTest based CUTE unit tests" ON)
 option(CUTE_TRACE "Build the Verilator model with VCD tracing" OFF)
 option(CUTE_COVERAGE "Enable Verilator line/toggle/FSM coverage" OFF)
+option(CUTE_RTL_PRINTF "Enable generated RTL printf output" OFF)
+option(CUTE_BUILD_NEMU_GOLDEN_PROVIDER
+  "Build the bundled NEMU direct golden-model shared object" OFF)
+set(CUTE_NEMU_GOLDEN_LIBRARY "" CACHE FILEPATH
+    "Prebuilt direct NEMU golden-model shared object used by smoke tests")
+set(CUTE_NEMU_BUILD_JOBS 8 CACHE STRING
+    "Parallel jobs used when building the bundled NEMU golden provider")
 set(CUTE_RTL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build/rtl" CACHE PATH
     "Directory containing TestTop.sv and the generated split-Verilog files")
 set(CUTE_THREADS 1 CACHE STRING "Number of Verilator model threads")
@@ -38,10 +45,13 @@ set(CUTE_VERILATOR_ARGS
   --bbox-unsup
   --x-assign fast
   --x-initial fast)
-# The white-box tests access selected Verilated internals. Coverage
-# instrumentation keeps that generated hierarchy stable across normal and
-# coverage runs; CUTE_COVERAGE only controls shard collection and reporting.
-set(CUTE_COVERAGE_ARG COVERAGE)
+if(NOT CUTE_RTL_PRINTF)
+  list(APPEND CUTE_VERILATOR_ARGS -DPRINTF_COND=0)
+endif()
+set(CUTE_COVERAGE_ARG)
+if(CUTE_COVERAGE)
+  set(CUTE_COVERAGE_ARG COVERAGE)
+endif()
 if(CUTE_TRACE)
   verilate(cute_model
     PREFIX VTestTop
@@ -67,6 +77,59 @@ target_include_directories(cute_sequence_format
   PUBLIC include
   PRIVATE third_party)
 target_compile_options(cute_sequence_format PRIVATE -Wall -Wextra -Wpedantic)
+
+add_library(cute_nemu_golden_model STATIC src/nemu_golden_model.cpp)
+target_include_directories(cute_nemu_golden_model PUBLIC include)
+target_link_libraries(cute_nemu_golden_model PUBLIC
+  cute_sequence_format
+  ${CMAKE_DL_LIBS})
+target_compile_options(cute_nemu_golden_model PRIVATE -Wall -Wextra -Wpedantic)
+
+add_library(cute_nemu_golden_reference STATIC src/nemu_golden_reference.cpp)
+target_include_directories(cute_nemu_golden_reference PUBLIC include)
+target_link_libraries(cute_nemu_golden_reference PUBLIC
+  cute_nemu_golden_model)
+target_compile_options(cute_nemu_golden_reference PRIVATE
+  -Wall -Wextra -Wpedantic)
+
+set(CUTE_NEMU_GOLDEN_TEST_LIBRARY "${CUTE_NEMU_GOLDEN_LIBRARY}")
+if(CUTE_BUILD_NEMU_GOLDEN_PROVIDER)
+  find_program(CUTE_NEMU_MAKE_EXECUTABLE NAMES gmake make REQUIRED)
+  set(CUTE_NEMU_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/NEMU")
+  set(CUTE_NEMU_GOLDEN_OUTPUT
+      "${CUTE_NEMU_SOURCE_DIR}/build/riscv64-nemu-golden-so")
+  set(CUTE_NEMU_GOLDEN_STAMP
+      "${CMAKE_CURRENT_BINARY_DIR}/nemu-golden-provider.stamp")
+  file(GLOB_RECURSE CUTE_NEMU_GOLDEN_INPUTS CONFIGURE_DEPENDS
+    "${CUTE_NEMU_SOURCE_DIR}/src/*.c"
+    "${CUTE_NEMU_SOURCE_DIR}/src/*.h"
+    "${CUTE_NEMU_SOURCE_DIR}/include/*.h"
+    "${CUTE_NEMU_SOURCE_DIR}/scripts/*.mk")
+  list(APPEND CUTE_NEMU_GOLDEN_INPUTS
+    "${CUTE_NEMU_SOURCE_DIR}/Kconfig"
+    "${CUTE_NEMU_SOURCE_DIR}/Makefile"
+    "${CUTE_NEMU_SOURCE_DIR}/configs/riscv64-matrix-xs-golden_defconfig")
+  add_custom_command(
+    OUTPUT "${CUTE_NEMU_GOLDEN_STAMP}"
+    BYPRODUCTS "${CUTE_NEMU_GOLDEN_OUTPUT}"
+    COMMAND ${CMAKE_COMMAND} -E env
+            "NEMU_HOME=${CUTE_NEMU_SOURCE_DIR}"
+            "CCACHE_DIR=${CMAKE_CURRENT_BINARY_DIR}/nemu-ccache"
+            ${CUTE_NEMU_MAKE_EXECUTABLE}
+            riscv64-matrix-xs-golden_defconfig
+    COMMAND ${CMAKE_COMMAND} -E env
+            "NEMU_HOME=${CUTE_NEMU_SOURCE_DIR}"
+            "CCACHE_DIR=${CMAKE_CURRENT_BINARY_DIR}/nemu-ccache"
+            ${CUTE_NEMU_MAKE_EXECUTABLE} -j${CUTE_NEMU_BUILD_JOBS}
+    COMMAND ${CMAKE_COMMAND} -E touch "${CUTE_NEMU_GOLDEN_STAMP}"
+    DEPENDS ${CUTE_NEMU_GOLDEN_INPUTS}
+    WORKING_DIRECTORY "${CUTE_NEMU_SOURCE_DIR}"
+    COMMENT "Building the bundled direct NEMU golden provider"
+    VERBATIM)
+  add_custom_target(cute_nemu_golden_provider ALL
+    DEPENDS "${CUTE_NEMU_GOLDEN_STAMP}")
+  set(CUTE_NEMU_GOLDEN_TEST_LIBRARY "${CUTE_NEMU_GOLDEN_OUTPUT}")
+endif()
 
 add_library(cute_tilelink_memory STATIC src/tilelink_memory.cpp)
 target_include_directories(cute_tilelink_memory PUBLIC include)
@@ -104,7 +167,9 @@ target_link_libraries(cute_sim PRIVATE cute_verification)
 target_compile_options(cute_sim PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(cute_sequence_runner src/sequence_main.cpp)
-target_link_libraries(cute_sequence_runner PRIVATE cute_verification)
+target_link_libraries(cute_sequence_runner PRIVATE
+  cute_verification
+  cute_nemu_golden_reference)
 target_compile_options(cute_sequence_runner PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(cute_self_tests tests/cute_self_test.cpp)
@@ -130,14 +195,24 @@ add_test(NAME vcs_fsm_exclusion_rtl_checksum
           ${CMAKE_CURRENT_SOURCE_DIR}/vcs/check_fsm_exclusion_rtl.sh
           ${CMAKE_CURRENT_SOURCE_DIR}/vcs/fsm_exclusions.sha256
           ${CUTE_RTL_DIR})
+add_test(NAME no_verilator_whitebox
+  COMMAND bash
+          ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_no_verilator_whitebox.sh
+          ${CMAKE_CURRENT_SOURCE_DIR})
 file(GLOB CUTE_SEQUENCE_CASES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/cases/*.json")
 foreach(CUTE_SEQUENCE_CASE IN LISTS CUTE_SEQUENCE_CASES)
   get_filename_component(CUTE_SEQUENCE_NAME "${CUTE_SEQUENCE_CASE}" NAME_WE)
   string(MAKE_C_IDENTIFIER "${CUTE_SEQUENCE_NAME}" CUTE_SEQUENCE_TEST_NAME)
+  set(CUTE_SEQUENCE_TEST_ARGUMENTS
+      --case "${CUTE_SEQUENCE_CASE}"
+      --coverage-file "coverage.dat.${CUTE_SEQUENCE_TEST_NAME}")
+  if(CUTE_NEMU_GOLDEN_TEST_LIBRARY)
+    list(APPEND CUTE_SEQUENCE_TEST_ARGUMENTS
+         --nemu-golden "${CUTE_NEMU_GOLDEN_TEST_LIBRARY}")
+  endif()
   add_test(NAME "sequence.${CUTE_SEQUENCE_TEST_NAME}"
-    COMMAND cute_sequence_runner --case "${CUTE_SEQUENCE_CASE}"
-            --coverage-file "coverage.dat.${CUTE_SEQUENCE_TEST_NAME}")
+    COMMAND cute_sequence_runner ${CUTE_SEQUENCE_TEST_ARGUMENTS})
 endforeach()
 if(NOT CUTE_COVERAGE)
   # The dependency-free regression duplicates the GoogleTest coverage while
@@ -168,12 +243,40 @@ endif()
 if(CUTE_BUILD_TESTS)
   find_package(GTest QUIET)
   if(GTest_FOUND)
+    add_library(cute_fake_nemu_golden_model SHARED
+      tests/fake_nemu_golden_model.cpp)
+    target_include_directories(cute_fake_nemu_golden_model PRIVATE include)
+    target_compile_options(cute_fake_nemu_golden_model PRIVATE
+      -Wall -Wextra -Wpedantic)
+
+    add_executable(cute_golden_wrapper_tests
+      tests/nemu_golden_model_test.cpp)
+    target_link_libraries(cute_golden_wrapper_tests PRIVATE
+      cute_nemu_golden_reference
+      GTest::gtest_main)
+    target_compile_definitions(cute_golden_wrapper_tests PRIVATE
+      CUTE_TEST_FAKE_GOLDEN_MODEL="$<TARGET_FILE:cute_fake_nemu_golden_model>"
+      CUTE_TEST_CASE_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/cases")
+    target_compile_options(cute_golden_wrapper_tests PRIVATE
+      -Wall -Wextra -Wpedantic)
+    add_dependencies(cute_golden_wrapper_tests cute_fake_nemu_golden_model)
+    if(CUTE_NEMU_GOLDEN_TEST_LIBRARY)
+      target_compile_definitions(cute_golden_wrapper_tests PRIVATE
+        CUTE_TEST_NEMU_GOLDEN_MODEL="${CUTE_NEMU_GOLDEN_TEST_LIBRARY}")
+      if(TARGET cute_nemu_golden_provider)
+        add_dependencies(cute_golden_wrapper_tests cute_nemu_golden_provider)
+      endif()
+    endif()
+
     add_executable(cute_unit_tests
       tests/cute_unit_test.cpp
       tests/cute_test_main.cpp)
     target_link_libraries(cute_unit_tests PRIVATE cute_verification GTest::gtest)
     target_compile_options(cute_unit_tests PRIVATE -Wall -Wextra -Wpedantic)
     include(GoogleTest)
+    gtest_discover_tests(cute_golden_wrapper_tests
+      TEST_PREFIX "gtest.golden."
+      DISCOVERY_TIMEOUT 60)
     gtest_discover_tests(cute_unit_tests
       TEST_PREFIX "gtest."
       DISCOVERY_TIMEOUT 60)

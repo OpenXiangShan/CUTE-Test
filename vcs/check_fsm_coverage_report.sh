@@ -34,9 +34,9 @@ read -r fsm_count transition_total transition_covered < <(
   ' "${module_reports[@]}"
 )
 
-if [[ "$fsm_count" -ne 8 || "$transition_total" -ne 32 ||
+if [[ "$fsm_count" -ne 7 || "$transition_total" -ne 32 ||
       "$transition_covered" -ne 32 ]]; then
-  echo "error: FSM coverage policy mismatch: expected 8 FSMs and 32/32 transitions," >&2
+  echo "error: FSM coverage policy mismatch: expected 7 FSMs and 32/32 transitions," >&2
   echo "       got $fsm_count FSMs and $transition_covered/$transition_total transitions" >&2
   echo "       regenerate and review vcs/fsm_exclusions.el for the current RTL" >&2
   exit 1

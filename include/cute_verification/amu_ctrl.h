@@ -12,7 +12,7 @@ struct AmuCtrl {
 };
 
 struct MatrixData {
-  uint8_t source_id = 0;
+  uint64_t source_id = 0;
   std::array<uint32_t, 16> data{};  // 512-bit MatrixDataBundle.data
   uint8_t channel = 0;
 };

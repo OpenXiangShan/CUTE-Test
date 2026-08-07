@@ -32,12 +32,21 @@ regeneration. The C++ wrapper uses
 the current `TestTop` configuration and its `slave_port_0` as a 32-byte
 TileLink memory port.
 
+The external test top must expose CUTE's TileLink user metadata. In particular,
+`A.user.AmeIndex`, `D.user.AmeIndex`, and the matrix-ingress `sourceId` must
+preserve the complete 64-bit LocalMMU `RequestSourceID`; reducing it to the
+external TileLink source width loses the allocation tag used to retire loader
+requests. Backend-neutral Gets are completed through the matrix ingress using
+that `A.user.AmeIndex`. The matrix channel is recovered from the TLXbar source
+prefix; the current eight-bank TestTop mapping is `7 - (a_source >> 2)`.
+
 The standalone smoke runner is available as `build/cmake/cute_sim`;
 run `cute_sim --help` for cycle, seed and VCD options.
 
-The Verilated model is always instrumented so the generated hierarchy used by
-white-box tests stays stable. Normal tests do not write coverage shards. To
-collect and merge RTL line/toggle/expression/FSM coverage:
+Normal builds do not enable Verilator coverage instrumentation. Tests drive the
+generated model only through `TestTop` ports; they do not depend on or modify
+Verilator-generated internal state. To collect and merge RTL
+line/toggle/expression/FSM coverage:
 
 ```bash
 make CUTE_PATH=/path/to/CUTE coverage
@@ -119,15 +128,13 @@ produces unbalanced pragmas.
 URG also loads [`vcs/fsm_exclusions.el`](vcs/fsm_exclusions.el). The FSM policy
 does not count transitions that require an intermediate runtime reset, active
 states syntactically returning to task initialization even though new tasks are
-accepted only while idle, or `Cute2TL.id_5_0`, which is a combinational source-ID
-priority selector rather than a protocol state machine. Normal task-completion
-transitions back to idle remain covered. VCS Q-2020.03-SP2 does not reject a
-stale EL checksum, so
+accepted only while idle. Normal task-completion transitions back to idle remain
+covered. VCS Q-2020.03-SP2 does not reject a stale EL checksum, so
 [`vcs/fsm_exclusions.sha256`](vcs/fsm_exclusions.sha256) binds the policy to the
-seven generated RTL modules before coverage compilation; regenerate and review
+six generated RTL modules before coverage compilation; regenerate and review
 both files after RTL elaboration. The raw per-case VDBs are
 unchanged because exclusions are applied only while URG builds the report.
-After URG finishes, the runner also requires the eight reviewed FSMs to
+After URG finishes, the runner also requires the seven reviewed FSMs to
 contain exactly 32/32 effective transitions. RTL or policy drift therefore
 fails `vcs-coverage` instead of silently changing the denominator.
 
@@ -233,8 +240,10 @@ cases without a completion condition retain the 128-cycle legacy drain.
 }
 ```
 
-`memory_response_latency` delays each TileLink response by the requested
-number of cycles. It defaults to zero and is useful for creating multiple
+`memory_response_latency` delays each memory response by the requested number
+of cycles. Reads return their 64-byte payload through TestTop's matrix ingress,
+as required by CUTE2TL; writes return a normal TileLink D acknowledgement.
+It defaults to zero and is useful for creating multiple
 outstanding requests so source-ID tables and backpressure paths are exercised.
 `memory_response_source_delay` adds a deterministic delay multiplied by the
 TileLink source ID. With multiple outstanding sources this creates legal
@@ -273,8 +282,8 @@ is convenient for large generated matrices. Pattern expansion is limited to
 ### VCS external-transport stimulus
 
 The normal JSON sequence format remains backward compatible: omitting every
-field in this section produces exactly the former always-ready, normal-D
-memory behavior. The following optional fields add legal, request-derived
+field in this section produces always-ready memory behavior with matrix-ingress
+read data and normal-D write acknowledgements. The following optional fields add legal, request-derived
 external timing for the VCS DPI runner:
 
 ```json
@@ -302,9 +311,9 @@ external timing for the VCS DPI runner:
   cross-source reordering.
 - `transport.matrix_responses` is only valid for a real Get. It suppresses
   that Get's ordinary D response and returns exactly 64 bytes through
-  TestTop's matrix ingress, deriving the matrix source from the accepted
-  external TileLink source. A normal and matrix response rule cannot target
-  the same request.
+  TestTop's matrix ingress. The source is copied from the accepted
+  `A.user.AmeIndex`; the channel is decoded from TLXbar's reversed source
+  prefix. A normal and matrix response rule cannot target the same request.
 - `events.reset` asserts both TestTop reset inputs after the requested number
   of accepted A transfers. Outstanding responses are cancelled by default;
   set `cancel_outstanding_responses` to `false` to retain them.
@@ -316,8 +325,8 @@ external timing for the VCS DPI runner:
 The VCS-only cases that use these external timing controls live in
 `vcs/cases/`, and are included automatically by `make vcs-test` and
 `make vcs-coverage`. They are intentionally outside `cases/`: the local
-Verilator sequence executor preserves its prior deterministic memory model and
-does not silently ignore an external timing contract. Existing JSON cases in
+Verilator sequence executor uses the same backend-neutral matrix-read memory
+model but does not silently ignore a VCS external timing contract. Existing JSON cases in
 `cases/` run unchanged on both runners.
 
 Supported operations are:
@@ -347,6 +356,13 @@ same major interfaces when GoogleTest is unavailable. It is omitted from the
 instrumented CTest pass because those checks duplicate the GoogleTest coverage
 while creating several additional, expensive Verilator contexts.
 
+The C++ regression deliberately has no Verilator white-box path. A CTest guard
+rejects generated internal headers and `rootp`/`__PVT__` access. Internal
+coverage conditions must be reached with legal port-level stimulus; when an
+external completion or memory oracle cannot prove the condition, use a
+read-only VCS bind/hierarchical monitor and a self-checking `coverage_goals`
+entry.
+
 ## Result checking
 
 `CuteEmu::scoreboard()` exposes two extension points. `expect_memory()` checks
@@ -356,3 +372,81 @@ the bytes written by CUTE at a result address. A reference model can implement
 memory adapters, so byte expectations and custom checkers do not depend on the
 simulator. Call `emu.check_results()` after the completion condition; the
 wrapper does not assume a matrix format or a particular numerical tolerance.
+
+### NEMU golden wrapper
+
+The optional `cute_nemu_golden_model` library loads a golden-model shared
+object through the C ABI declared in
+`include/cute_verification/nemu_golden_model_api.h`. The provider receives
+decoded LSU, MMA, mzero, and release parameters and must execute each operation
+synchronously. This is a direct computation path; it does not use NEMU
+reference, differential-testing, or controller modes.
+
+Golden memory accesses use the registered callbacks and preserve the full
+48-bit CUTE address. Only one NEMU model may be initialized in a process because
+the underlying NEMU state is process-global. Raw `amu_ctrl` operations are
+rejected because they do not carry decoded semantic parameters. For `op=3`,
+the wrapper mirrors the task controller's arithmetic decode: raw mzero is
+forwarded to NEMU and unrecognized NopLike task-window stimulus is ignored.
+
+Build the bundled direct provider independently with:
+
+```sh
+make nemu-golden
+```
+
+This selects `riscv64-matrix-xs-golden_defconfig` and writes
+`third_party/NEMU/build/riscv64-nemu-golden-so`. It does not select
+`SHARE_REF` or `SHARE_CTRL`. To build the provider together with the local
+runner and execute both the provider-level and RTL integration smokes, use:
+
+```sh
+make CUTE_PATH=/path/to/CUTE nemu-golden-smoke
+```
+
+Run every backend-neutral JSON case with the NEMU provider enabled with:
+
+```sh
+make CUTE_PATH=/path/to/CUTE nemu-golden-test
+```
+
+The default backend is Verilator. Select the remote VCS runner without changing
+the cases or golden provider with:
+
+```sh
+make CUTE_PATH=/path/to/CUTE BACKEND=vcs nemu-golden-test
+```
+
+The VCS mode builds one DPI-enabled simulator, runs only the backend-neutral
+cases under `cases/`, and passes the same NEMU provider to every simulator
+process. `CUTE_VCS_REMOTE` and `CUTE_VCS_RUN_JOBS` have the same meaning as for
+`vcs-test`; ordinary `vcs-test` runs remain golden-free.
+
+Generated RTL `printf` output is disabled in both Verilator and VCS builds;
+RTL assertions and fatal diagnostics remain enabled. Local Verilator debug
+prints can be restored temporarily with `CUTE_TEST_RTL_PRINTF=ON`.
+
+When CMake is configured with `CUTE_BUILD_NEMU_GOLDEN_PROVIDER=ON` or a
+prebuilt `CUTE_NEMU_GOLDEN_LIBRARY`, every `sequence.*` CTest automatically
+receives `--nemu-golden`. The standalone runner still enables golden checking
+explicitly with that option; without it, existing cases behave as before. For
+example:
+
+```sh
+build/cmake/cute_sequence_runner \
+  --case cases/nemu_golden_smoke.json \
+  --nemu-golden third_party/NEMU/build/riscv64-nemu-golden-so
+```
+
+The runner initializes callback-backed sparse memory from `memory_init`, sends
+the decoded operations to NEMU in sequence order, and turns every golden store
+row into an existing `Scoreboard::expect_memory()` check. Comparison is
+byte-exact, and the runner prints the number of compared store rows. A case
+with no store still executes both models but has no functional result
+observation.
+
+The bundled provider currently implements regular and transposed e8/e16/e32/e64
+LSU, mzero, release, and u8/i8 MMA with an i32 destination. Floating-point MMA
+and e4 LSU report an explicit unsupported-operation error. See
+`NEMU_GOLDEN_ANALYSIS.md` for the latest full-regression classification and
+known DUT/NEMU disagreements.

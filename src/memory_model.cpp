@@ -6,7 +6,12 @@ namespace cute::verification {
 
 MemoryModel::MemoryModel(VTestTop* dut) : dut_(dut) {}
 
-void MemoryModel::clear() { memory_.clear(); }
+void MemoryModel::clear() {
+  memory_.clear();
+  matrix_responses_.clear();
+  matrix_active_ = false;
+  cycle_ = 0;
+}
 
 void MemoryModel::load(uint64_t address, const std::vector<uint8_t>& bytes) {
   memory_.load(address, bytes);
@@ -28,15 +33,40 @@ void MemoryModel::drive_inputs() {
   dut_->slave_port_0_0_d_bits_param = response.param;
   dut_->slave_port_0_0_d_bits_size = response.size;
   dut_->slave_port_0_0_d_bits_source = response.source;
+  dut_->slave_port_0_0_d_bits_user_AmeIndex = response.ame_index;
   dut_->slave_port_0_0_d_bits_sink = response.sink;
   dut_->slave_port_0_0_d_bits_denied = response.denied;
   dut_->slave_port_0_0_d_bits_corrupt = response.corrupt;
   for (size_t index = 0; index < response.data.size(); ++index) {
     dut_->slave_port_0_0_d_bits_data[index] = response.data[index];
   }
+
+  if (!matrix_active_) {
+    for (auto it = matrix_responses_.begin(); it != matrix_responses_.end(); ++it) {
+      if (it->ready_cycle <= cycle_) {
+        matrix_response_ = *it;
+        matrix_responses_.erase(it);
+        matrix_active_ = true;
+        break;
+      }
+    }
+  }
+  if (matrix_active_) {
+    dut_->io_matrix_data_in_valid = 1;
+    dut_->io_matrix_data_in_bits_sourceId = matrix_response_.source;
+    dut_->io_matrix_data_in_bits_channel = matrix_response_.channel;
+    for (size_t index = 0; index < matrix_response_.data.size(); ++index) {
+      dut_->io_matrix_data_in_bits_data_data[index] = matrix_response_.data[index];
+    }
+  }
 }
 
 void MemoryModel::observe_handshakes() {
+  if (matrix_active_ && dut_->io_matrix_data_in_valid &&
+      dut_->io_matrix_data_in_ready) {
+    matrix_active_ = false;
+  }
+
   TileLinkA request;
   request.valid = dut_->slave_port_0_0_a_valid && dut_->slave_port_0_0_a_ready;
   if (request.valid) {
@@ -44,6 +74,8 @@ void MemoryModel::observe_handshakes() {
     request.param = dut_->slave_port_0_0_a_bits_param;
     request.size = dut_->slave_port_0_0_a_bits_size;
     request.source = dut_->slave_port_0_0_a_bits_source;
+    request.ame_index = dut_->slave_port_0_0_a_bits_user_AmeIndex;
+    request.matrix = dut_->slave_port_0_0_a_bits_user_matrix;
     request.address = dut_->slave_port_0_0_a_bits_address;
     request.mask = dut_->slave_port_0_0_a_bits_mask;
     request.corrupt = dut_->slave_port_0_0_a_bits_corrupt;
@@ -51,7 +83,30 @@ void MemoryModel::observe_handshakes() {
       request.data[index] = dut_->slave_port_0_0_a_bits_data[index];
     }
   }
+  if (request.valid && matrix_read_responses_ && request.opcode == 4) {
+    TileLinkResponseOverride suppress;
+    suppress.suppress = true;
+    memory_.set_next_response_override(suppress);
+    schedule_matrix_response(request);
+  }
   memory_.observe(request, dut_->slave_port_0_0_d_ready != 0);
+  ++cycle_;
+}
+
+void MemoryModel::schedule_matrix_response(const TileLinkA& request) {
+  MatrixResponse response;
+  response.ready_cycle = cycle_ + response_latency_ +
+                         request.source * response_source_delay_;
+  response.source = request.ame_index;
+  response.channel = 7 - (request.source >> 2);
+  const std::vector<uint8_t> bytes = memory_.read(request.address, 64);
+  for (size_t word = 0; word < response.data.size(); ++word) {
+    response.data[word] = static_cast<uint32_t>(bytes[word * 4]) |
+        static_cast<uint32_t>(bytes[word * 4 + 1]) << 8 |
+        static_cast<uint32_t>(bytes[word * 4 + 2]) << 16 |
+        static_cast<uint32_t>(bytes[word * 4 + 3]) << 24;
+  }
+  matrix_responses_.push_back(response);
 }
 
 }  // namespace cute::verification

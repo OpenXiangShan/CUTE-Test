@@ -9,6 +9,7 @@ case_path=${2:-}
 vcs_cpp=${CUTE_VCS_CPP:-/usr/bin/g++}
 vcs_jobs=${CUTE_VCS_JOBS:-16}
 vcs_run_jobs=${CUTE_VCS_RUN_JOBS:-8}
+nemu_golden_library=${CUTE_NEMU_GOLDEN_LIBRARY:-}
 vcs_cflags="-std=c++11 -I$project_root/include -I$project_root/third_party"
 coverage_hier="$project_root/vcs/cute_coverage.hier"
 fsm_exclusions="$project_root/vcs/fsm_exclusions.el"
@@ -34,7 +35,7 @@ compile_simv() {
   cmake -E remove_directory "$build_dir/csrc"
   local -a command=(
     vcs -full64 -cpp "$vcs_cpp" -CFLAGS "$vcs_cflags"
-    -sverilog -timescale=1ns/1ps -j "$vcs_jobs"
+    -sverilog -timescale=1ns/1ps +define+PRINTF_COND=0 -j "$vcs_jobs"
   )
   if [[ "$coverage" == on ]]; then
     if [[ ! -f "$coverage_hier" ]]; then
@@ -47,8 +48,11 @@ compile_simv() {
   command+=(-f filelist.f array_ext.v array_0_ext.v
             "$project_root/vcs/vcs_tb.sv" "$project_root/vcs/cute_vcs_dpi.cpp"
             "$project_root/src/sequence_format.cpp" "$project_root/src/scoreboard.cpp"
+            "$project_root/src/nemu_golden_model.cpp"
+            "$project_root/src/nemu_golden_reference.cpp"
             "$project_root/src/tilelink_memory.cpp"
             -top cute_vcs_tb -Mdir="$build_dir/csrc" -o "$build_dir/simv"
+            -LDFLAGS "-ldl"
             -l "$build_dir/compile.log")
 
   (
@@ -69,6 +73,11 @@ run_one() {
   simv_dir=$(dirname "$simv")
   local run_dir="$simv_dir/runs/$case_name"
   local coverage_dir=""
+  local -a run_args=("+CUTE_CASE=$case_file")
+
+  if [[ -n "$nemu_golden_library" ]]; then
+    run_args+=("+CUTE_NEMU_GOLDEN=$nemu_golden_library")
+  fi
 
   if ! mkdir -p "$log_dir" ||
       ! cmake -E remove_directory "$run_dir" ||
@@ -86,7 +95,7 @@ run_one() {
     if ! (
       cd "$run_dir"
       "$simv" -cm line+cond+fsm+tgl -cm_dir "$coverage_dir" \
-        -cm_name "$case_name" "+CUTE_CASE=$case_file"
+        -cm_name "$case_name" "${run_args[@]}"
     ) >"$log_file" 2>&1; then
       echo "error: VCS exited unsuccessfully for $case_name; see $log_file" >&2
       tail -n 80 "$log_file" >&2
@@ -95,7 +104,7 @@ run_one() {
   else
     if ! (
       cd "$run_dir"
-      "$simv" "+CUTE_CASE=$case_file"
+      "$simv" "${run_args[@]}"
     ) >"$log_file" 2>&1; then
       echo "error: VCS exited unsuccessfully for $case_name; see $log_file" >&2
       tail -n 80 "$log_file" >&2
@@ -127,15 +136,17 @@ run_all() {
   local worker_count
   local worker
   local status=0
+  shift 2
+  local -a case_dirs=("$@")
 
   while IFS= read -r -d '' case_file; do
     cases+=("$case_file")
-  done < <(find "$project_root/cases" "$project_root/vcs/cases" \
+  done < <(find "${case_dirs[@]}" \
       -maxdepth 1 -type f -name '*.json' -print0 | sort -z)
 
   case_count=${#cases[@]}
   if [[ "$case_count" -eq 0 ]]; then
-    echo "error: no JSON sequence cases found in $project_root/cases or $project_root/vcs/cases" >&2
+    echo "error: no JSON sequence cases found" >&2
     exit 2
   fi
   if ! [[ "$vcs_run_jobs" =~ ^[1-9][0-9]*$ ]]; then
@@ -186,7 +197,7 @@ case "$mode" in
     build_dir="$project_root/build/vcs/test"
     compile_simv "$build_dir" off
     export CUTE_VCS_LOG_DIR="$build_dir/logs"
-    run_all "$build_dir/simv" ""
+    run_all "$build_dir/simv" "" "$project_root/cases" "$project_root/vcs/cases"
     ;;
   case)
     if [[ -z "$case_path" || ! -f "$case_path" ]]; then
@@ -197,6 +208,16 @@ case "$mode" in
     compile_simv "$build_dir" off
     export CUTE_VCS_LOG_DIR="$build_dir/logs"
     run_one "$build_dir/simv" "" "$(cd "$(dirname "$case_path")" && pwd)/$(basename "$case_path")"
+    ;;
+  nemu-golden)
+    if [[ -z "$nemu_golden_library" || ! -f "$nemu_golden_library" ]]; then
+      echo "error: CUTE_NEMU_GOLDEN_LIBRARY must name an existing provider" >&2
+      exit 2
+    fi
+    build_dir="$project_root/build/vcs/nemu-golden"
+    compile_simv "$build_dir" off
+    export CUTE_VCS_LOG_DIR="$build_dir/logs"
+    run_all "$build_dir/simv" "" "$project_root/cases"
     ;;
   coverage)
     build_dir="$project_root/build/vcs/coverage"
@@ -212,7 +233,8 @@ case "$mode" in
     compile_simv "$build_dir" on "$coverage_rtl_dir"
     export CUTE_VCS_LOG_DIR="$build_dir/logs"
     cmake -E make_directory "$build_dir/vdb"
-    run_all "$build_dir/simv" "$build_dir/template.vdb"
+    run_all "$build_dir/simv" "$build_dir/template.vdb" \
+      "$project_root/cases" "$project_root/vcs/cases"
     coverage_vdbs=()
     while IFS= read -r -d '' coverage_vdb; do
       coverage_vdbs+=("$coverage_vdb")
@@ -228,7 +250,7 @@ case "$mode" in
     echo "VCS coverage report: $build_dir/report/dashboard.html"
     ;;
   *)
-    echo "usage: $0 {build|test|case CASE.json|coverage}" >&2
+    echo "usage: $0 {build|test|case CASE.json|nemu-golden|coverage}" >&2
     exit 2
     ;;
 esac

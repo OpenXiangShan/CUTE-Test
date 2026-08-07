@@ -5,7 +5,6 @@
 //   from an active state to reset/idle are not functional coverage targets.
 // - Task starts are accepted only while idle, so active-to-init transitions
 //   inferred from firtool's redundant last-connect assignments are unreachable.
-// - Cute2TL.id_5_0 is a combinational source-ID priority selector, not an FSM.
 //
 // VCS module/FSM checksums record the RTL used to produce these entries. The
 // runner enforces vcs/fsm_exclusions.sha256 because Q-2020.03-SP2 does not fail
@@ -20,7 +19,7 @@ Transition 'h2->'h0 "2->0"
 Transition 'h2->'h1 "2->1"
 Transition 'h3->'h1 "3->1"
 
-CHECKSUM: "935975172 4249913941"
+CHECKSUM: "15713064 4249913941"
 MODULE: BMemoryLoader
 Fsm memoryload_state "4249913941"
 Transition 'h1->'h0 "1->0"
@@ -38,12 +37,8 @@ Transition 'h2->'h0 "2->0"
 Transition 'h2->'h1 "2->1"
 Transition 'h3->'h1 "3->1"
 
-CHECKSUM: "1169734879 2268510213"
-MODULE: Cute2TL
-Fsm id_5_0 "639298503"
-
-CHECKSUM: "1250653860 4249913941"
-MODULE: AMemoryLoader
+CHECKSUM: "199893729 4249913941"
+MODULE: MultiChannelsABMemLoader_AML_8bank_8req_1resp
 Fsm memoryload_state "4249913941"
 Transition 'h1->'h0 "1->0"
 Transition 'h2->'h0 "2->0"
@@ -60,8 +55,8 @@ Transition 'h2->'h0 "2->0"
 Transition 'h2->'h1 "2->1"
 Transition 'h3->'h1 "3->1"
 
-CHECKSUM: "1031861987 3059988109"
-MODULE: CMemoryLoader
+CHECKSUM: "795452335 3059988109"
+MODULE: MultiChannelsCMemLoader
 Fsm memoryload_state "2528459950"
 Transition 'h1->'h0 "1->0"
 Transition 'h2->'h0 "2->0"

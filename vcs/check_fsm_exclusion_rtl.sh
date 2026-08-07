@@ -8,14 +8,14 @@ if [[ ! -f "$checksum_file" || ! -d "$rtl_dir" ]]; then
   echo "error: FSM exclusion RTL checksum inputs are missing" >&2
   exit 1
 fi
+checksum_file="$(cd -- "$(dirname -- "$checksum_file")" && pwd)/$(basename -- "$checksum_file")"
 expected_files=(
   ADataController.sv
-  AMemoryLoader.sv
   BDataController.sv
   BMemoryLoader.sv
   CDataController.sv
-  CMemoryLoader.sv
-  Cute2TL.sv
+  MultiChannelsABMemLoader_AML_8bank_8req_1resp.sv
+  MultiChannelsCMemLoader.sv
 )
 if ! diff -u \
     <(printf '%s\n' "${expected_files[@]}" | sort) \

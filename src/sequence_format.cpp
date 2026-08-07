@@ -200,7 +200,7 @@ SequenceOperation parse_lsu(const json& value, const std::string& path) {
   operation.stride = optional_unsigned<uint64_t>(value, "stride", path, 32,
                                                   (uint64_t{1} << 48) - 1);
   operation.element_width = optional_unsigned<uint8_t>(value, "element_width", path, 0, 7);
-  return {optional_label(value, path), make_lsu(operation)};
+  return SequenceOperation::from_lsu(optional_label(value, path), operation);
 }
 
 SequenceOperation parse_mma(const json& value, const std::string& path) {
@@ -224,21 +224,21 @@ SequenceOperation parse_mma(const json& value, const std::string& path) {
   operation.is_fp = optional_bool(value, "is_fp", path, false);
   operation.saturate = optional_bool(value, "saturate", path, false);
   operation.rounding_mode = optional_unsigned<uint8_t>(value, "rounding_mode", path, 0, 7);
-  return {optional_label(value, path), make_mma(operation)};
+  return SequenceOperation::from_mma(optional_label(value, path), operation);
 }
 
 SequenceOperation parse_mzero(const json& value, const std::string& path) {
   check_keys(value, path, {"type", "label", "matrix"});
   const uint8_t matrix = static_cast<uint8_t>(
       parse_unsigned(required(value, "matrix", path), path + ".matrix", 15));
-  return {optional_label(value, path), make_mzero(matrix)};
+  return SequenceOperation::from_mzero(optional_label(value, path), matrix);
 }
 
 SequenceOperation parse_release(const json& value, const std::string& path) {
   check_keys(value, path, {"type", "label", "sync_read"});
   const uint8_t sync_read = static_cast<uint8_t>(
       parse_unsigned(required(value, "sync_read", path), path + ".sync_read", 31));
-  return {optional_label(value, path), make_release(sync_read)};
+  return SequenceOperation::from_release(optional_label(value, path), sync_read);
 }
 
 SequenceOperation parse_raw_amu_ctrl(const json& value, const std::string& path) {
@@ -255,7 +255,7 @@ SequenceOperation parse_raw_amu_ctrl(const json& value, const std::string& path)
         parse_unsigned(words[index], path + ".words[" + std::to_string(index) + "]",
                        std::numeric_limits<uint32_t>::max()));
   }
-  return {optional_label(value, path), command};
+  return SequenceOperation::from_raw(optional_label(value, path), command);
 }
 
 SequenceOperation parse_operation(const json& value, const std::string& path) {
@@ -319,6 +319,67 @@ AmuCtrl make_mma(const MmaOperation& operation) {
   set_field(command.data, 46, 4, operation.destination);
   set_field(command.data, 50, 3, operation.rounding_mode);
   return command;
+}
+
+SequenceOperation SequenceOperation::from_lsu(
+    std::string label, const LsuOperation& operation) {
+  SequenceOperation result;
+  result.label = std::move(label);
+  result.kind = SequenceOperationKind::kLsu;
+  result.lsu = operation;
+  return result;
+}
+
+SequenceOperation SequenceOperation::from_mma(
+    std::string label, const MmaOperation& operation) {
+  SequenceOperation result;
+  result.label = std::move(label);
+  result.kind = SequenceOperationKind::kMma;
+  result.mma = operation;
+  return result;
+}
+
+SequenceOperation SequenceOperation::from_mzero(std::string label,
+                                                uint8_t matrix) {
+  SequenceOperation result;
+  result.label = std::move(label);
+  result.kind = SequenceOperationKind::kMzero;
+  result.mzero.matrix = matrix;
+  return result;
+}
+
+SequenceOperation SequenceOperation::from_release(std::string label,
+                                                  uint8_t sync_read) {
+  SequenceOperation result;
+  result.label = std::move(label);
+  result.kind = SequenceOperationKind::kRelease;
+  result.release.sync_read = sync_read;
+  return result;
+}
+
+SequenceOperation SequenceOperation::from_raw(std::string label,
+                                              const AmuCtrl& command) {
+  SequenceOperation result;
+  result.label = std::move(label);
+  result.kind = SequenceOperationKind::kRawAmuCtrl;
+  result.raw_command = command;
+  return result;
+}
+
+AmuCtrl SequenceOperation::encode() const {
+  switch (kind) {
+    case SequenceOperationKind::kLsu:
+      return make_lsu(lsu);
+    case SequenceOperationKind::kMma:
+      return make_mma(mma);
+    case SequenceOperationKind::kMzero:
+      return make_mzero(mzero.matrix);
+    case SequenceOperationKind::kRelease:
+      return make_release(release.sync_read);
+    case SequenceOperationKind::kRawAmuCtrl:
+      return raw_command;
+  }
+  throw std::logic_error("unknown sequence operation kind");
 }
 
 Sequence load_sequence_json(const std::string& file_path) {

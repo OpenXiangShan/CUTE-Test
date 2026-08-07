@@ -8,19 +8,17 @@ awk '
     expected_module["ADataController"] = 1
     expected_module["BDataController"] = 1
     expected_module["CDataController"] = 1
-    expected_module["AMemoryLoader"] = 1
+    expected_module["MultiChannelsABMemLoader_AML_8bank_8req_1resp"] = 1
     expected_module["BMemoryLoader"] = 1
-    expected_module["CMemoryLoader"] = 1
-    expected_module["Cute2TL"] = 1
+    expected_module["MultiChannelsCMemLoader"] = 1
 
     expected_fsm["ADataController/calculate_state"] = 1
     expected_fsm["BDataController/calculate_state"] = 1
     expected_fsm["CDataController/calculate_state"] = 1
-    expected_fsm["AMemoryLoader/memoryload_state"] = 1
+    expected_fsm["MultiChannelsABMemLoader_AML_8bank_8req_1resp/memoryload_state"] = 1
     expected_fsm["BMemoryLoader/memoryload_state"] = 1
-    expected_fsm["CMemoryLoader/memoryload_state"] = 1
-    expected_fsm["CMemoryLoader/memorystore_state"] = 1
-    expected_fsm["Cute2TL/id_5_0"] = 1
+    expected_fsm["MultiChannelsCMemLoader/memoryload_state"] = 1
+    expected_fsm["MultiChannelsCMemLoader/memorystore_state"] = 1
 
     expected["ADataController/calculate_state/1->0"] = 1
     expected["ADataController/calculate_state/2->0"] = 1
@@ -35,12 +33,12 @@ awk '
     expected["CDataController/calculate_state/2->1"] = 1
     expected["CDataController/calculate_state/3->1"] = 1
 
-    expected["AMemoryLoader/memoryload_state/1->0"] = 1
-    expected["AMemoryLoader/memoryload_state/2->0"] = 1
-    expected["AMemoryLoader/memoryload_state/2->1"] = 1
-    expected["AMemoryLoader/memoryload_state/3->0"] = 1
-    expected["AMemoryLoader/memoryload_state/3->1"] = 1
-    expected["AMemoryLoader/memoryload_state/4->1"] = 1
+    expected["MultiChannelsABMemLoader_AML_8bank_8req_1resp/memoryload_state/1->0"] = 1
+    expected["MultiChannelsABMemLoader_AML_8bank_8req_1resp/memoryload_state/2->0"] = 1
+    expected["MultiChannelsABMemLoader_AML_8bank_8req_1resp/memoryload_state/2->1"] = 1
+    expected["MultiChannelsABMemLoader_AML_8bank_8req_1resp/memoryload_state/3->0"] = 1
+    expected["MultiChannelsABMemLoader_AML_8bank_8req_1resp/memoryload_state/3->1"] = 1
+    expected["MultiChannelsABMemLoader_AML_8bank_8req_1resp/memoryload_state/4->1"] = 1
     expected["BMemoryLoader/memoryload_state/1->0"] = 1
     expected["BMemoryLoader/memoryload_state/2->0"] = 1
     expected["BMemoryLoader/memoryload_state/2->1"] = 1
@@ -48,14 +46,14 @@ awk '
     expected["BMemoryLoader/memoryload_state/3->1"] = 1
     expected["BMemoryLoader/memoryload_state/4->1"] = 1
 
-    expected["CMemoryLoader/memoryload_state/1->0"] = 1
-    expected["CMemoryLoader/memoryload_state/2->0"] = 1
-    expected["CMemoryLoader/memoryload_state/2->1"] = 1
-    expected["CMemoryLoader/memoryload_state/3->1"] = 1
-    expected["CMemoryLoader/memorystore_state/1->0"] = 1
-    expected["CMemoryLoader/memorystore_state/2->0"] = 1
-    expected["CMemoryLoader/memorystore_state/2->1"] = 1
-    expected["CMemoryLoader/memorystore_state/3->1"] = 1
+    expected["MultiChannelsCMemLoader/memoryload_state/1->0"] = 1
+    expected["MultiChannelsCMemLoader/memoryload_state/2->0"] = 1
+    expected["MultiChannelsCMemLoader/memoryload_state/2->1"] = 1
+    expected["MultiChannelsCMemLoader/memoryload_state/3->1"] = 1
+    expected["MultiChannelsCMemLoader/memorystore_state/1->0"] = 1
+    expected["MultiChannelsCMemLoader/memorystore_state/2->0"] = 1
+    expected["MultiChannelsCMemLoader/memorystore_state/2->1"] = 1
+    expected["MultiChannelsCMemLoader/memorystore_state/3->1"] = 1
   }
 
   /^CHECKSUM:/ {
@@ -98,8 +96,8 @@ awk '
   }
 
   END {
-    if (checksums != 7) {
-      print "error: expected 7 checksum-bound module blocks, got " checksums > "/dev/stderr"
+    if (checksums != 6) {
+      print "error: expected 6 checksum-bound module blocks, got " checksums > "/dev/stderr"
       failed = 1
     }
     if (transitions != 32) {

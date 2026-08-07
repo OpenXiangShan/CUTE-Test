@@ -41,6 +41,14 @@ struct MmaOperation {
   uint8_t rounding_mode = 0;
 };
 
+struct MzeroOperation {
+  uint8_t matrix = 0;
+};
+
+struct ReleaseOperation {
+  uint8_t sync_read = 0;
+};
+
 AmuCtrl make_release(uint8_t sync_read);
 AmuCtrl make_lsu(const LsuOperation& operation);
 AmuCtrl make_mzero(uint8_t matrix);
@@ -56,9 +64,34 @@ struct SequenceMemoryExpect {
   std::vector<uint8_t> bytes;
 };
 
+enum class SequenceOperationKind {
+  kLsu,
+  kMma,
+  kMzero,
+  kRelease,
+  kRawAmuCtrl,
+};
+
 struct SequenceOperation {
   std::string label;
-  AmuCtrl command;
+  SequenceOperationKind kind = SequenceOperationKind::kRawAmuCtrl;
+  LsuOperation lsu;
+  MmaOperation mma;
+  MzeroOperation mzero;
+  ReleaseOperation release;
+  AmuCtrl raw_command;
+
+  static SequenceOperation from_lsu(std::string label,
+                                    const LsuOperation& operation);
+  static SequenceOperation from_mma(std::string label,
+                                    const MmaOperation& operation);
+  static SequenceOperation from_mzero(std::string label, uint8_t matrix);
+  static SequenceOperation from_release(std::string label,
+                                        uint8_t sync_read);
+  static SequenceOperation from_raw(std::string label,
+                                    const AmuCtrl& command);
+
+  AmuCtrl encode() const;
 };
 
 struct SequenceCompletion {
