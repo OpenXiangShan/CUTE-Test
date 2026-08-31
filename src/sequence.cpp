@@ -1,11 +1,22 @@
 #include "cute_verification/sequence.h"
 
+#include <cstdlib>
+#include <iostream>
 #include <sstream>
 
 #include "cute_verification/cute_emu.h"
 
 namespace cute::verification {
 namespace {
+
+// Debug instrumentation: set CUTE_DEBUG_SEQ=1 in the environment to print a
+// per-event timeline (op send/accept, task_busy transitions, mrelease pulses,
+// release-mask accumulation) during SequenceExecutor::run. Off by default so
+// normal ctest runs are unaffected.
+bool dbg_seq_on() {
+  static const bool on = (std::getenv("CUTE_DEBUG_SEQ") != nullptr);
+  return on;
+}
 
 uint32_t capture_release(CuteEmu& emu) {
   uint32_t mask = emu.agent().observed_mrelease_mask();
@@ -37,6 +48,10 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
       result.cycle_count = emu.cycle_count();
       return result;
     }
+    if (dbg_seq_on()) {
+      std::cerr << "[seq-dbg] cycle " << emu.cycle_count()
+                << " SEND op#" << index << " '" << operation.label << "'\n";
+    }
 
     bool accepted = false;
     for (uint64_t cycle = 0; cycle < sequence.command_timeout; ++cycle) {
@@ -65,12 +80,25 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
       return result;
     }
     ++result.accepted_operations;
+    if (dbg_seq_on()) {
+      std::cerr << "[seq-dbg] cycle " << emu.cycle_count()
+                << " ACCEPTED op#" << index << " '" << operation.label << "'\n";
+    }
   }
 
   if (sequence.completion) {
     const auto& completion = *sequence.completion;
     task_busy_seen = task_busy_seen || !completion.task_idle;
     bool completed = false;
+    if (dbg_seq_on()) {
+      std::cerr << "[seq-dbg] completion wait: want_mask=0x" << std::hex
+                << completion.release_mask << std::dec
+                << " timeout=" << completion.timeout
+                << " task_idle_req=" << completion.task_idle << "\n";
+    }
+    bool dbg_prev_busy = emu.agent().task_busy();
+    uint32_t dbg_prev_mask = result.release_mask;
+    uint64_t dbg_last_print = emu.cycle_count();
     for (uint64_t cycle = 0; !completed && cycle < completion.timeout; ++cycle) {
       emu.cycle();
       result.release_mask |= capture_release(emu);
@@ -82,6 +110,22 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
         return result;
       }
       task_busy_seen = task_busy_seen || emu.agent().task_busy();
+      if (dbg_seq_on()) {
+        const bool cur_busy = emu.agent().task_busy();
+        const bool cur_mrel = emu.agent().mrelease_valid();
+        if (cur_busy != dbg_prev_busy || cur_mrel ||
+            result.release_mask != dbg_prev_mask ||
+            (emu.cycle_count() - dbg_last_print) >= 1000) {
+          std::cerr << "[seq-dbg]   cycle " << emu.cycle_count()
+                    << " task_busy=" << cur_busy
+                    << " mrelease_valid=" << cur_mrel
+                    << " observed=0x" << std::hex << result.release_mask << std::dec
+                    << " want=0x" << std::hex << completion.release_mask << std::dec << "\n";
+          dbg_prev_busy = cur_busy;
+          dbg_prev_mask = result.release_mask;
+          dbg_last_print = emu.cycle_count();
+        }
+      }
       const bool release_seen = (result.release_mask & completion.release_mask) ==
                                 completion.release_mask;
       const bool task_idle = !completion.task_idle ||

@@ -1,5 +1,8 @@
 #include "cute_verification/memory_model.h"
 
+#include <cstdlib>
+#include <iostream>
+
 #include "VTestTop.h"
 
 namespace cute::verification {
@@ -62,8 +65,14 @@ void MemoryModel::drive_inputs() {
 }
 
 void MemoryModel::observe_handshakes() {
+  static const bool dbg = (std::getenv("CUTE_DEBUG_SEQ") != nullptr);
   if (matrix_active_ && dut_->io_matrix_data_in_valid &&
       dut_->io_matrix_data_in_ready) {
+    if (dbg) {
+      std::cerr << "[mem-dbg] cyc " << cycle_
+                << " matrix-data-in ACCEPTED src=0x" << std::hex
+                << dut_->io_matrix_data_in_bits_sourceId << std::dec << '\n';
+    }
     matrix_active_ = false;
   }
 
@@ -82,6 +91,16 @@ void MemoryModel::observe_handshakes() {
     for (size_t index = 0; index < request.data.size(); ++index) {
       request.data[index] = dut_->slave_port_0_0_a_bits_data[index];
     }
+  }
+  if (request.valid && dbg) {
+    const char* op = request.opcode == 4   ? "GET "
+                     : request.opcode == 0 ? "PUTF"
+                     : request.opcode == 1 ? "PUTP"
+                                           : "?   ";
+    std::cerr << "[mem-dbg] cyc " << cycle_ << " A-accept " << op
+              << " addr=0x" << std::hex << request.address << std::dec
+              << " src=" << request.source << " size=" << request.size
+              << " mask=0x" << std::hex << request.mask << std::dec << '\n';
   }
   if (request.valid && matrix_read_responses_ && request.opcode == 4) {
     TileLinkResponseOverride suppress;
