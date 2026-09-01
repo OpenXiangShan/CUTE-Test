@@ -1,10 +1,10 @@
 #include "cute_verification/cute_agent.h"
 
-#include "VTestTop.h"
+#include CUTE_MODEL_HEADER
 
 namespace cute::verification {
 
-CuteAgent::CuteAgent(VTestTop* dut) : dut_(dut) { reset_inputs(); }
+CuteAgent::CuteAgent(CUTE_MODEL_CLASS* dut) : dut_(dut) { reset_inputs(); }
 
 void CuteAgent::reset_inputs() {
   amu_pending_ = false;

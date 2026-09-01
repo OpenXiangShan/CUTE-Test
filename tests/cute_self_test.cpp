@@ -4,7 +4,7 @@
 #include <utility>
 #include <vector>
 
-#include "VTestTop.h"
+#include CUTE_MODEL_HEADER
 #include "cute_verification/cute_emu.h"
 
 namespace cute::verification {

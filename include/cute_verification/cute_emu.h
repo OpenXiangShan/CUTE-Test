@@ -18,7 +18,7 @@
 
 class VerilatedContext;
 class VerilatedVcdC;
-class VTestTop;
+class CUTE_MODEL_CLASS;
 
 namespace cute::verification {
 
@@ -51,7 +51,7 @@ class CuteEmu {
   }
 
   uint64_t cycle_count() const { return cycles_; }
-  VTestTop& dut();
+  CUTE_MODEL_CLASS& dut();
   CuteAgent& agent() { return agent_; }
   MemoryModel& memory() { return memory_; }
   Scoreboard& scoreboard() { return scoreboard_; }
@@ -65,7 +65,7 @@ class CuteEmu {
   uint64_t instance_id_ = 0;
   uint64_t cycles_ = 0;
   std::unique_ptr<VerilatedContext> context_;
-  std::unique_ptr<VTestTop> dut_;
+  std::unique_ptr<CUTE_MODEL_CLASS> dut_;
 #if CUTE_VERIFICATION_TRACE
   std::unique_ptr<VerilatedVcdC> trace_file_;
 #endif

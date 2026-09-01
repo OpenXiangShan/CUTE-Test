@@ -7,7 +7,7 @@
 
 #include <unistd.h>
 
-#include "VTestTop.h"
+#include CUTE_MODEL_HEADER
 #include "verilated.h"
 #if CUTE_VERIFICATION_COVERAGE
 #include "verilated_cov.h"
@@ -25,7 +25,7 @@ CuteEmu::CuteEmu(const EmuConfig& config)
     : config_(config),
       instance_id_(next_instance_id.fetch_add(1)),
       context_(std::make_unique<VerilatedContext>()),
-      dut_(std::make_unique<VTestTop>(context_.get())),
+      dut_(std::make_unique<CUTE_MODEL_CLASS>(context_.get())),
       agent_(dut_.get()),
       memory_(dut_.get()) {
 #if CUTE_VERIFICATION_COVERAGE
@@ -128,7 +128,7 @@ bool CuteEmu::write_coverage(const std::string& path) {
 #endif
 }
 
-VTestTop& CuteEmu::dut() { return *dut_; }
+CUTE_MODEL_CLASS& CuteEmu::dut() { return *dut_; }
 
 void CuteEmu::trace(uint64_t time) {
 #if CUTE_VERIFICATION_TRACE

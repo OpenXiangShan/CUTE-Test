@@ -8,7 +8,7 @@
 
 #include "tilelink_memory.h"
 
-class VTestTop;
+class CUTE_MODEL_CLASS;
 
 namespace cute::verification {
 
@@ -16,7 +16,7 @@ class MemoryModel : public MemoryReader {
  public:
   static constexpr size_t kBeatBytes = TileLinkMemory::kBeatBytes;
 
-  explicit MemoryModel(VTestTop* dut);
+  explicit MemoryModel(CUTE_MODEL_CLASS* dut);
 
   void clear();
   void load(uint64_t address, const std::vector<uint8_t>& bytes);
@@ -48,7 +48,7 @@ class MemoryModel : public MemoryReader {
 
   void schedule_matrix_response(const TileLinkA& request);
 
-  VTestTop* dut_;
+  CUTE_MODEL_CLASS* dut_;
   TileLinkMemory memory_;
   std::deque<MatrixResponse> matrix_responses_;
   MatrixResponse matrix_response_{};

@@ -7,7 +7,7 @@
 
 #include "cute_verification/cute_emu.h"
 #include "cute_verification/sequence.h"
-#include "VTestTop.h"
+#include CUTE_MODEL_HEADER
 
 namespace cute::verification {
 

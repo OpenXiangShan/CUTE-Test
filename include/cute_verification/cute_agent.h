@@ -5,13 +5,13 @@
 
 #include "amu_ctrl.h"
 
-class VTestTop;
+class CUTE_MODEL_CLASS;
 
 namespace cute::verification {
 
 class CuteAgent {
  public:
-  explicit CuteAgent(VTestTop* dut);
+  explicit CuteAgent(CUTE_MODEL_CLASS* dut);
 
   void reset_inputs();
   bool send_amu_ctrl(const AmuCtrl& command);
@@ -29,7 +29,7 @@ class CuteAgent {
   uint32_t observed_mrelease_mask() const { return observed_mrelease_mask_; }
 
  private:
-  VTestTop* dut_;
+  CUTE_MODEL_CLASS* dut_;
   bool amu_pending_ = false;
   AmuCtrl amu_command_{};
   bool matrix_pending_ = false;

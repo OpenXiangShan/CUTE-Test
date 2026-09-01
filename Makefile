@@ -103,6 +103,7 @@ rtl-force: check-cute
 
 configure: rtl
 	cmake -S "$(PROJECT_ROOT)" -B "$(CUTE_TEST_CMAKE_BUILD)" \
+		-DCUTE_TEST_TOP=$(CUTE_TEST_TOP) \
 		-DCUTE_RTL_DIR="$(CUTE_TEST_RTL_DIR)" \
 		-DCUTE_TRACE=$(CUTE_TEST_TRACE) \
 		-DCUTE_COVERAGE=$(CUTE_TEST_COVERAGE) \

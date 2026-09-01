@@ -3,11 +3,11 @@
 #include <cstdlib>
 #include <iostream>
 
-#include "VTestTop.h"
+#include CUTE_MODEL_HEADER
 
 namespace cute::verification {
 
-MemoryModel::MemoryModel(VTestTop* dut) : dut_(dut) {}
+MemoryModel::MemoryModel(CUTE_MODEL_CLASS* dut) : dut_(dut) {}
 
 void MemoryModel::clear() {
   memory_.clear();

@@ -9,6 +9,12 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Which CUTE test top to build against (TestTop = CUTE only; TestTopWithL2 =
+# CUTE + CoupledL2 + downstream CHI). Must match the top elaborated into
+# CUTE_RTL_DIR via `make CUTE_TEST_TOP=<name> rtl`.
+set(CUTE_TEST_TOP "TestTop" CACHE STRING
+    "CUTE test top module name (TestTop or TestTopWithL2)")
+
 option(CUTE_BUILD_TESTS "Build GoogleTest based CUTE unit tests" ON)
 option(CUTE_TRACE "Build the Verilator model with VCD tracing" OFF)
 option(CUTE_COVERAGE "Enable Verilator line/toggle/FSM coverage" OFF)
@@ -20,19 +26,19 @@ set(CUTE_NEMU_GOLDEN_LIBRARY "" CACHE FILEPATH
 set(CUTE_NEMU_BUILD_JOBS 8 CACHE STRING
     "Parallel jobs used when building the bundled NEMU golden provider")
 set(CUTE_RTL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build/rtl" CACHE PATH
-    "Directory containing TestTop.sv and the generated split-Verilog files")
+    "Directory containing ${CUTE_TEST_TOP}.sv and the generated split-Verilog files")
 set(CUTE_THREADS 1 CACHE STRING "Number of Verilator model threads")
 
-if(NOT EXISTS "${CUTE_RTL_DIR}/TestTop.sv")
+if(NOT EXISTS "${CUTE_RTL_DIR}/${CUTE_TEST_TOP}.sv")
   message(FATAL_ERROR
-    "${CUTE_RTL_DIR}/TestTop.sv was not found. Run 'make CUTE_PATH=/path/to/CUTE rtl' first.")
+    "${CUTE_RTL_DIR}/${CUTE_TEST_TOP}.sv was not found. Run 'make CUTE_PATH=/path/to/CUTE CUTE_TEST_TOP=${CUTE_TEST_TOP} rtl' first.")
 endif()
 
 find_package(verilator REQUIRED HINTS "$ENV{VERILATOR_ROOT}")
 
 file(GLOB CUTE_SV_SOURCES CONFIGURE_DEPENDS
   "${CUTE_RTL_DIR}/*.sv")
-list(FILTER CUTE_SV_SOURCES EXCLUDE REGEX ".*TestTop\.sv\.conf$")
+list(FILTER CUTE_SV_SOURCES EXCLUDE REGEX ".*\.sv\.conf$")
 if(NOT CUTE_SV_SOURCES)
   message(FATAL_ERROR "No split-Verilog sources found in ${CUTE_RTL_DIR}")
 endif()
@@ -54,19 +60,19 @@ if(CUTE_COVERAGE)
 endif()
 if(CUTE_TRACE)
   verilate(cute_model
-    PREFIX VTestTop
+    PREFIX V${CUTE_TEST_TOP}
     SOURCES ${CUTE_SV_SOURCES}
     INCLUDE_DIRS "${CUTE_RTL_DIR}"
-    TOP_MODULE TestTop
+    TOP_MODULE ${CUTE_TEST_TOP}
     THREADS ${CUTE_THREADS}
     ${CUTE_COVERAGE_ARG}
     VERILATOR_ARGS ${CUTE_VERILATOR_ARGS} --trace)
 else()
   verilate(cute_model
-    PREFIX VTestTop
+    PREFIX V${CUTE_TEST_TOP}
     SOURCES ${CUTE_SV_SOURCES}
     INCLUDE_DIRS "${CUTE_RTL_DIR}"
-    TOP_MODULE TestTop
+    TOP_MODULE ${CUTE_TEST_TOP}
     THREADS ${CUTE_THREADS}
     ${CUTE_COVERAGE_ARG}
     VERILATOR_ARGS ${CUTE_VERILATOR_ARGS})
@@ -150,7 +156,9 @@ target_link_libraries(cute_verification PUBLIC
   cute_tilelink_memory)
 target_compile_options(cute_verification PRIVATE -Wall -Wextra -Wpedantic)
 target_compile_definitions(cute_verification PUBLIC
-  CUTE_VERIFICATION_DEFAULT_CYCLES=100000)
+  CUTE_VERIFICATION_DEFAULT_CYCLES=100000
+  CUTE_MODEL_CLASS=V${CUTE_TEST_TOP}
+  CUTE_MODEL_HEADER=\"V${CUTE_TEST_TOP}.h\")
 if(CUTE_COVERAGE)
   target_compile_definitions(cute_verification PUBLIC CUTE_VERIFICATION_COVERAGE=1)
 else()
