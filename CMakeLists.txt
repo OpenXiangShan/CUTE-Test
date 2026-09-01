@@ -139,6 +139,15 @@ endif()
 
 add_library(cute_tilelink_memory STATIC src/tilelink_memory.cpp)
 target_include_directories(cute_tilelink_memory PUBLIC include)
+
+# Cycle-driven functional model of the CHI Subordinate Node (memory side) for
+# the NoSnoop subset the L2 issues downstream. Pure logic: no Verilator or DUT
+# dependency, so it builds in every configuration and is self-testable.
+add_library(cute_chi_sn STATIC src/chi_sn_core.cpp)
+target_include_directories(cute_chi_sn PUBLIC include)
+
+add_executable(chi_sn_selftest tests/chi_sn_selftest.cpp)
+target_link_libraries(chi_sn_selftest PRIVATE cute_chi_sn)
 target_compile_options(cute_tilelink_memory PRIVATE -Wall -Wextra -Wpedantic)
 
 add_library(cute_verification STATIC
@@ -186,6 +195,7 @@ target_compile_options(cute_self_tests PRIVATE -Wall -Wextra -Wpedantic)
 
 include(CTest)
 add_test(NAME cute_smoke COMMAND cute_sim --cycles 8)
+add_test(NAME chi_sn_selftest COMMAND chi_sn_selftest)
 add_test(NAME coverage_normalize_policy
   COMMAND ${CMAKE_COMMAND}
           -DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/normalizer-test

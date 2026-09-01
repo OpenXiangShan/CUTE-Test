@@ -1,0 +1,262 @@
+// Standalone self-test for ChiSnCore (no DUT, no GoogleTest dependency).
+//
+// Drives the model through the same per-cycle observe/drive/tick sequence the
+// Verilator binding will use, covering:
+//   1. ReadNoSnp   -> two CompData beats (dataID 0 then 1), bytes intact
+//   2. WriteNoSnpFull -> DBIDResp -> data beats keyed by dbID -> Comp, memory
+//      updated, DBID pool recycled
+//   3. WriteNoSnpPtl  -> only be-enabled bytes land
+//   4. merged CompDBIDResp variant
+//   5. protocol checker: DAT with unknown txnID raises error()
+//   6. read/write interleaved with independent txnIDs (out-of-order keys)
+
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "cute_verification/chi_sn_core.h"
+
+namespace {
+
+int failures = 0;
+
+void expect(bool condition, const std::string& what) {
+  if (!condition) {
+    std::printf("FAIL: %s\n", what.c_str());
+    ++failures;
+  } else {
+    std::printf("ok:   %s\n", what.c_str());
+  }
+}
+
+using cute::verification::ChiDat;
+using cute::verification::ChiReq;
+using cute::verification::ChiRsp;
+using cute::verification::ChiSnCore;
+using cute::verification::kChiComp;
+using cute::verification::kChiCompData;
+using cute::verification::kChiCompDbidResp;
+using cute::verification::kChiDbidResp;
+using cute::verification::kChiReadNoSnp;
+using cute::verification::kChiWriteNoSnpFull;
+using cute::verification::kChiWriteNoSnpPtl;
+
+// Runs cycles until `done` returns true or `limit` cycles pass. Each cycle
+// consumes whatever the model presents (one RSP, one DAT), like a DUT with
+// permanent ready would.
+template <typename Pred>
+void run_cycles(ChiSnCore& sn, Pred done, uint64_t limit = 200) {
+  for (uint64_t i = 0; i < limit && !done(); ++i) {
+    if (sn.rsp_out_valid()) sn.rsp_out_consume();
+    if (sn.dat_out_valid()) sn.dat_out_consume();
+    sn.tick();
+  }
+}
+
+std::vector<uint8_t> ramp(uint8_t begin, size_t count) {
+  std::vector<uint8_t> bytes;
+  for (size_t i = 0; i < count; ++i) bytes.push_back(begin + static_cast<uint8_t>(i));
+  return bytes;
+}
+
+}  // namespace
+
+int main() {
+  // ---- 1. ReadNoSnp returns both beats with the prefilled bytes ----
+  {
+    ChiSnCore sn(/*response_latency=*/4);
+    sn.load(0x1000, ramp(0x10, 64));
+    ChiReq req{kChiReadNoSnp, /*txn_id=*/5, /*size=*/6, /*addr=*/0x1000};
+    sn.on_req_fire(req);
+
+    ChiDat beats[2] = {};
+    bool got_comp = false;
+    run_cycles(sn, [&] {
+      if (sn.dat_out_valid()) {
+        const uint32_t idx = sn.dat_out().data_id;
+        if (idx < 2) beats[idx] = sn.dat_out();
+        sn.dat_out_consume();
+      }
+      if (sn.rsp_out_valid()) {
+        got_comp = got_comp || sn.rsp_out().opcode == kChiCompData;
+        sn.rsp_out_consume();
+      }
+      return beats[0].txn_id != 0 && beats[1].txn_id != 0;
+    });
+
+    expect(beats[0].opcode == kChiCompData && beats[1].opcode == kChiCompData,
+           "read: two CompData beats");
+    expect(beats[0].txn_id == 5 && beats[1].txn_id == 5, "read: txnID echoed");
+    bool bytes_ok = true;
+    for (size_t i = 0; i < 32; ++i) {
+      bytes_ok = bytes_ok && beats[0].data[i] == uint8_t(0x10 + i) &&
+                 beats[1].data[i] == uint8_t(0x30 + i);
+    }
+    expect(bytes_ok, "read: 64B payload matches memory_init");
+    expect(sn.error().empty(), "read: no protocol error");
+    expect(!sn.dat_out_valid(), "read: no extra beats after the line");
+  }
+
+  // ---- 2. WriteNoSnpFull: DBIDResp -> data(dbID) -> Comp, memory updated ----
+  {
+    ChiSnCore sn(4);
+    ChiReq req{kChiWriteNoSnpFull, /*txn_id=*/9, 6, /*addr=*/0x2000};
+    sn.on_req_fire(req);
+
+    uint32_t db_id = 0xFFFFFFFFu;
+    bool got_dbid = false;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid() && sn.rsp_out().opcode == kChiDbidResp) {
+        db_id = sn.rsp_out().db_id;
+        got_dbid = true;
+        sn.rsp_out_consume();
+      }
+      return got_dbid;
+    });
+    expect(got_dbid && sn.rsp_out().txn_id != 0, "write: DBIDResp issued");
+    expect(sn.rsp_out().txn_id == 9, "write: DBIDResp echoes req txnID");
+
+    ChiDat beat{};
+    beat.txn_id = db_id;  // DUT carries the granted dbID after the grant
+    for (uint32_t half = 0; half < 2; ++half) {
+      beat.data_id = half;
+      beat.be = 0xFFFFFFFFu;
+      beat.data = {{}};
+      for (size_t i = 0; i < 32; ++i) beat.data[i] = uint8_t(0xA0 + half * 32 + i);
+      sn.on_dat_fire(beat);
+    }
+
+    bool got_comp = false;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid()) {
+        got_comp = got_comp || sn.rsp_out().opcode == kChiComp;
+        sn.rsp_out_consume();
+      }
+      return got_comp;
+    });
+    expect(got_comp, "write: Comp after all beats");
+
+    const std::vector<uint8_t> back = sn.read(0x2000, 64);
+    bool stored = true;
+    for (size_t i = 0; i < 64; ++i) stored = stored && back[i] == uint8_t(0xA0 + i);
+    expect(stored, "write: 64B landed in memory");
+
+    // DBID recycling: a second write must be granted some dbID again.
+    ChiReq req2{kChiWriteNoSnpFull, 10, 6, 0x2100};
+    sn.on_req_fire(req2);
+    bool got_dbid2 = false;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid() && sn.rsp_out().opcode == kChiDbidResp) {
+        got_dbid2 = true;
+        sn.rsp_out_consume();
+      }
+      return got_dbid2;
+    });
+    expect(got_dbid2, "write: DBID pool recycled for the next write");
+    expect(sn.error().empty(), "write: no protocol error");
+  }
+
+  // ---- 3. WriteNoSnpPtl honours the byte enables ----
+  {
+    ChiSnCore sn(2);
+    sn.load(0x3000, std::vector<uint8_t>(64, 0xEE));
+    ChiReq req{kChiWriteNoSnpPtl, 3, 6, 0x3000};
+    sn.on_req_fire(req);
+    uint32_t db_id = 0;
+    bool got_dbid = false;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid() && sn.rsp_out().opcode == kChiDbidResp) {
+        db_id = sn.rsp_out().db_id;
+        got_dbid = true;
+        sn.rsp_out_consume();
+      }
+      return got_dbid;
+    });
+    ChiDat beat{};
+    beat.txn_id = db_id;
+    beat.data_id = 0;
+    beat.be = 0x0000FFFFu;  // only the first 16 bytes of beat 0
+    for (size_t i = 0; i < 32; ++i) beat.data[i] = 0x11;
+    sn.on_dat_fire(beat);
+    // Second beat with no enables must still count toward completion.
+    ChiDat beat1 = beat;
+    beat1.data_id = 1;
+    beat1.be = 0;
+    sn.on_dat_fire(beat1);
+
+    bool got_comp = false;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid()) {
+        got_comp = got_comp || sn.rsp_out().opcode == kChiComp;
+        sn.rsp_out_consume();
+      }
+      return got_comp;
+    });
+    const std::vector<uint8_t> back = sn.read(0x3000, 64);
+    bool mask_ok = true;
+    for (size_t i = 0; i < 64; ++i) {
+      const uint8_t want = (i < 16) ? 0x11 : 0xEE;
+      mask_ok = mask_ok && back[i] == want;
+    }
+    expect(mask_ok, "partial write: only be-enabled bytes changed");
+  }
+
+  // ---- 4. Merged CompDBIDResp variant ----
+  {
+    ChiSnCore sn(2);
+    sn.set_compdbid_merged(true);
+    ChiReq req{kChiWriteNoSnpFull, 7, 6, 0x4000};
+    sn.on_req_fire(req);
+    bool got_merged = false;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid()) {
+        got_merged = sn.rsp_out().opcode == kChiCompDbidResp;
+        sn.rsp_out_consume();
+      }
+      return got_merged;
+    });
+    expect(got_merged, "merged: single CompDBIDResp (no separate Comp)");
+  }
+
+  // ---- 5. Checker: unknown txnID on DAT is reported ----
+  {
+    ChiSnCore sn(2);
+    ChiDat bogus{};
+    bogus.txn_id = 63;  // never granted
+    bogus.data_id = 0;
+    bogus.be = 0xFFFFFFFFu;
+    sn.on_dat_fire(bogus);
+    expect(!sn.error().empty(), "checker: unknown txnID DAT raises error");
+  }
+
+  // ---- 6. Interleaved independent transactions ----
+  {
+    ChiSnCore sn(3);
+    sn.load(0x5000, ramp(0x00, 64));
+    sn.load(0x6000, ramp(0x40, 64));
+    sn.on_req_fire(ChiReq{kChiReadNoSnp, 100, 6, 0x5000});
+    sn.on_req_fire(ChiReq{kChiReadNoSnp, 200, 6, 0x6000});
+
+    ChiDat beats[2][2] = {};
+    run_cycles(sn, [&] {
+      if (sn.dat_out_valid()) {
+        const ChiDat d = sn.dat_out();
+        if (d.txn_id == 100 && d.data_id < 2) beats[0][d.data_id] = d;
+        if (d.txn_id == 200 && d.data_id < 2) beats[1][d.data_id] = d;
+        sn.dat_out_consume();
+      }
+      return beats[0][1].txn_id != 0 && beats[1][1].txn_id != 0;
+    });
+    bool both_ok = beats[0][0].data[0] == 0x00 && beats[1][0].data[0] == 0x40;
+    expect(both_ok, "interleave: both reads returned their own data");
+    expect(sn.error().empty(), "interleave: no protocol error");
+  }
+
+  if (failures == 0) {
+    std::printf("chi_sn_selftest: ALL PASSED\n");
+    return 0;
+  }
+  std::printf("chi_sn_selftest: %d FAILURE(S)\n", failures);
+  return 1;
+}
