@@ -33,6 +33,25 @@
 
 **下一步**：打开 L2 侧 RTL 调试打印（`LogUtilsOptions` 目前在 TestTopWithL2 里全关）重新精化，抓 store 停滞那一拍的 L2 内部状态（MSHR/GrantBuffer/TL 通道）；必要时开 VCD 波形。
 
+## P0 进展（2026-09-02 晚，双侧打印已开）
+
+开 `YJPDebugEnable`+`YJPCMLDebugEnable`（CUTE 侧）与 `LogUtilsOptions(enableDebug=true)`（L2 侧）重精化后重跑 `int_mma`，时间线定案：
+
+| 时刻 | 事件 |
+|---|---|
+| t≤3515 | L2 回出**最后一个 TL D 响应**（此后 D 通道静默）|
+| t=3757 | CUTE 发出**第 607 个** store WriteRequest（同拍 CUTE2TL A 握手完成）|
+| 之后 | 全链路（TL/CHI）静默至 30000 拍超时 |
+
+账目与判定：
+- CUTE store 共推 **607/1024** line 进 L2（A 握手全部成功）→ **CUTE 是受害者**（推到自己 outstanding 窗口满为止）
+- L2 只消化 **272** 个 MakeUnique（SN 272 个 Comp 全部正确回应，无欠账）
+- D 通道只回了 **64 个**写 AccessAck（+2560 拍读数据 = 2624 总 D）——**64 是个可疑的固定数**
+- **判定：L2 内部推进性死锁**（收下 607 个 Put、消化 272、D 通道停摆），CUTE 侧被反压拖死
+- coupledL2 源码中未发现显式 64 的信用池（grep sinkCredit/credit 无匹配），需波形确认卡死的具体队列/状态
+
+**下一步（已就绪）**：当前 debug 版模型保留在 build-it；用 `CUTE_TEST_TRACE=ON` 重编一次，`wave_begin≈3400 / wave_end≈3800` 圈住停滞区间，VCD 里看 t=3515 前后 L2 的 MSHR/GrantBuffer/TL D 仲裁状态；或接 VCS 出 FSDB 用 Verdi 看。
+
 ## 本轮 SN 模型增量（已自测 18 断言全过）
 
 - 权限/CMO 类 opcode：MakeUnique(0x0C)、CleanShared(0x08)、CleanInvalid(0x09)、MakeInvalid(0x0A) → 回 Comp；PCrdReturn(0x05) 静默接受
