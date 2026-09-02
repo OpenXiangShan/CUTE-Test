@@ -37,6 +37,10 @@ CuteEmu::CuteEmu(const EmuConfig& config)
   dut_->clock = 0;
   dut_->reset = 0;
   dut_->io_ctrl2top_reset = 0;
+#if CUTE_TEST_WITH_L2
+  // Static SN node id for the CHI link; the L2 stamps it into srcID fields.
+  dut_->io_nodeId = 0;
+#endif
   agent_.reset_inputs();
   memory_.drive_inputs();
   dut_->eval();

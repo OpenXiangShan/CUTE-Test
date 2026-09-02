@@ -6,8 +6,12 @@
 #include <string>
 
 #include "cute_agent.h"
-#include "memory_model.h"
 #include "scoreboard.h"
+#if CUTE_TEST_WITH_L2
+#include "chi_sn_model.h"
+#else
+#include "memory_model.h"
+#endif
 
 #ifndef CUTE_VERIFICATION_TRACE
 #define CUTE_VERIFICATION_TRACE 0
@@ -53,7 +57,11 @@ class CuteEmu {
   uint64_t cycle_count() const { return cycles_; }
   CUTE_MODEL_CLASS& dut();
   CuteAgent& agent() { return agent_; }
+#if CUTE_TEST_WITH_L2
+  ChiSnModel& memory() { return memory_; }
+#else
   MemoryModel& memory() { return memory_; }
+#endif
   Scoreboard& scoreboard() { return scoreboard_; }
   ScoreboardReport check_results() const { return scoreboard_.check(memory_); }
   const std::string& error() const { return error_; }
@@ -70,7 +78,11 @@ class CuteEmu {
   std::unique_ptr<VerilatedVcdC> trace_file_;
 #endif
   CuteAgent agent_;
+#if CUTE_TEST_WITH_L2
+  ChiSnModel memory_;
+#else
   MemoryModel memory_;
+#endif
   Scoreboard scoreboard_;
   bool coverage_written_ = false;
   std::string error_;

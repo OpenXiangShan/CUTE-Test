@@ -11,6 +11,36 @@ constexpr uint64_t kDbidPoolSize = 8;
 
 uint64_t line_base(uint64_t address) { return address & ~(kChiLineBytes - 1); }
 
+bool is_read_opcode(uint32_t opcode) {
+  switch (opcode) {
+    case kChiReadShared:
+    case kChiReadClean:
+    case kChiReadOnce:
+    case kChiReadNoSnp:
+    case kChiReadUnique:
+    case kChiReadNotSharedDirty:
+      return true;
+    default:
+      return false;
+  }
+}
+
+bool is_write_opcode(uint32_t opcode) {
+  switch (opcode) {
+    case kChiWriteEvictFull:
+    case kChiWriteCleanFull:
+    case kChiWriteUniquePtl:
+    case kChiWriteUniqueFull:
+    case kChiWriteBackPtl:
+    case kChiWriteBackFull:
+    case kChiWriteNoSnpPtl:
+    case kChiWriteNoSnpFull:
+      return true;
+    default:
+      return false;
+  }
+}
+
 }  // namespace
 
 ChiSnCore::ChiSnCore(uint64_t response_latency)
@@ -45,7 +75,7 @@ void ChiSnCore::on_req_fire(const ChiReq& req) {
     return;
   }
   const uint32_t bytes = 1u << req.size;
-  if (req.opcode == kChiReadNoSnp) {
+  if (is_read_opcode(req.opcode)) {
     PendingRead job;
     job.txn_id = req.txn_id;
     job.addr = req.addr;
@@ -58,7 +88,7 @@ void ChiSnCore::on_req_fire(const ChiReq& req) {
     ++accepted_reads_;
     return;
   }
-  if (req.opcode == kChiWriteNoSnpFull || req.opcode == kChiWriteNoSnpPtl) {
+  if (is_write_opcode(req.opcode)) {
     uint32_t db_id = 0;
     if (!allocate_dbid(&db_id)) {
       fail("CHI SN: DBID pool exhausted");
@@ -69,7 +99,9 @@ void ChiSnCore::on_req_fire(const ChiReq& req) {
     job.db_id = db_id;
     job.addr = req.addr;
     job.beats_expected = bytes / kChiDataBytes;
-    job.partial = req.opcode == kChiWriteNoSnpPtl;
+    job.partial = req.opcode == kChiWriteNoSnpPtl ||
+                  req.opcode == kChiWriteUniquePtl ||
+                  req.opcode == kChiWriteBackPtl;
     job.ready_cycle = cycle_ + response_latency_;
     writes_.push_back(job);
     ++accepted_writes_;

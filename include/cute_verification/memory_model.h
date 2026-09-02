@@ -6,37 +6,38 @@
 #include <string>
 #include <vector>
 
+#include "dut_memory.h"
 #include "tilelink_memory.h"
 
 class CUTE_MODEL_CLASS;
 
 namespace cute::verification {
 
-class MemoryModel : public MemoryReader {
+class MemoryModel : public DutMemoryModel {
  public:
   static constexpr size_t kBeatBytes = TileLinkMemory::kBeatBytes;
 
   explicit MemoryModel(CUTE_MODEL_CLASS* dut);
 
   void clear();
-  void load(uint64_t address, const std::vector<uint8_t>& bytes);
+  void load(uint64_t address, const std::vector<uint8_t>& bytes) override;
   void store(uint64_t address, const std::vector<uint8_t>& bytes);
   std::vector<uint8_t> read(uint64_t address, size_t size) const override;
-  void set_response_latency(uint64_t cycles) {
+  void set_response_latency(uint64_t cycles) override {
     response_latency_ = cycles;
     memory_.set_response_latency(cycles);
   }
-  void set_response_source_delay(uint64_t cycles) {
+  void set_response_source_delay(uint64_t cycles) override {
     response_source_delay_ = cycles;
     memory_.set_response_source_delay(cycles);
   }
-  void set_matrix_read_responses(bool enabled) {
+  void set_matrix_read_responses(bool enabled) override {
     matrix_read_responses_ = enabled;
   }
 
-  void drive_inputs();
-  void observe_handshakes();
-  const std::string& last_error() const { return memory_.last_error(); }
+  void drive_inputs() override;
+  void observe_handshakes() override;
+  const std::string& last_error() const override { return memory_.last_error(); }
 
  private:
   struct MatrixResponse {

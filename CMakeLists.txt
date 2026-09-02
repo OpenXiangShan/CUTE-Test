@@ -15,6 +15,14 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CUTE_TEST_TOP "TestTop" CACHE STRING
     "CUTE test top module name (TestTop or TestTopWithL2)")
 
+# The L2 top exchanges memory traffic over CHI instead of the TileLink slave
+# port, so the harness binds ChiSnModel and the TL-only test programs drop out.
+if(CUTE_TEST_TOP STREQUAL "TestTopWithL2")
+  set(CUTE_WITH_L2 1)
+else()
+  set(CUTE_WITH_L2 0)
+endif()
+
 option(CUTE_BUILD_TESTS "Build GoogleTest based CUTE unit tests" ON)
 option(CUTE_TRACE "Build the Verilator model with VCD tracing" OFF)
 option(CUTE_COVERAGE "Enable Verilator line/toggle/FSM coverage" OFF)
@@ -150,10 +158,18 @@ add_executable(chi_sn_selftest tests/chi_sn_selftest.cpp)
 target_link_libraries(chi_sn_selftest PRIVATE cute_chi_sn)
 target_compile_options(cute_tilelink_memory PRIVATE -Wall -Wextra -Wpedantic)
 
+set(CUTE_DUT_MEMORY_SRCS src/memory_model.cpp)
+set(CUTE_CHI_BINDING_SRCS "")
+if(CUTE_WITH_L2)
+  set(CUTE_DUT_MEMORY_SRCS "")
+  set(CUTE_CHI_BINDING_SRCS src/chi_sn_model.cpp)
+endif()
+
 add_library(cute_verification STATIC
   src/cute_agent.cpp
   src/cute_emu.cpp
-  src/memory_model.cpp
+  ${CUTE_DUT_MEMORY_SRCS}
+  ${CUTE_CHI_BINDING_SRCS}
   src/scoreboard.cpp
   src/sequence.cpp)
 target_include_directories(cute_verification
@@ -162,12 +178,14 @@ target_include_directories(cute_verification
 target_link_libraries(cute_verification PUBLIC
   cute_model
   cute_sequence_format
-  cute_tilelink_memory)
+  cute_tilelink_memory
+  cute_chi_sn)
 target_compile_options(cute_verification PRIVATE -Wall -Wextra -Wpedantic)
 target_compile_definitions(cute_verification PUBLIC
   CUTE_VERIFICATION_DEFAULT_CYCLES=100000
   CUTE_MODEL_CLASS=V${CUTE_TEST_TOP}
-  CUTE_MODEL_HEADER=\"V${CUTE_TEST_TOP}.h\")
+  CUTE_MODEL_HEADER=\"V${CUTE_TEST_TOP}.h\"
+  CUTE_TEST_WITH_L2=${CUTE_WITH_L2})
 if(CUTE_COVERAGE)
   target_compile_definitions(cute_verification PUBLIC CUTE_VERIFICATION_COVERAGE=1)
 else()
@@ -189,9 +207,12 @@ target_link_libraries(cute_sequence_runner PRIVATE
   cute_nemu_golden_reference)
 target_compile_options(cute_sequence_runner PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(cute_self_tests tests/cute_self_test.cpp)
-target_link_libraries(cute_self_tests PRIVATE cute_verification)
-target_compile_options(cute_self_tests PRIVATE -Wall -Wextra -Wpedantic)
+if(NOT CUTE_WITH_L2)
+  # Drives the TileLink slave port directly; N/A for the CHI-based L2 top.
+  add_executable(cute_self_tests tests/cute_self_test.cpp)
+  target_link_libraries(cute_self_tests PRIVATE cute_verification)
+  target_compile_options(cute_self_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 
 include(CTest)
 add_test(NAME cute_smoke COMMAND cute_sim --cycles 8)
@@ -238,9 +259,10 @@ foreach(CUTE_SEQUENCE_CASE IN LISTS CUTE_SEQUENCE_CASES)
   add_test(NAME "sequence.${CUTE_SEQUENCE_TEST_NAME}"
     COMMAND cute_sequence_runner ${CUTE_SEQUENCE_TEST_ARGUMENTS})
 endforeach()
-if(NOT CUTE_COVERAGE)
+if(NOT CUTE_COVERAGE AND NOT CUTE_WITH_L2)
   # The dependency-free regression duplicates the GoogleTest coverage while
   # constructing several extra Verilator contexts, so keep it in normal runs.
+  # TileLink-port specific; not built for the CHI-based L2 top.
   add_test(NAME cute_self_tests COMMAND cute_self_tests)
 endif()
 
@@ -264,7 +286,7 @@ if(CUTE_COVERAGE)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/record_coverage.cmake
     COMMENT "Merging and annotating Verilator coverage")
 endif()
-if(CUTE_BUILD_TESTS)
+if(CUTE_BUILD_TESTS AND NOT CUTE_WITH_L2)
   find_package(GTest QUIET)
   if(GTest_FOUND)
     add_library(cute_fake_nemu_golden_model SHARED

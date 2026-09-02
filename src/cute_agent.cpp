@@ -8,16 +8,18 @@ CuteAgent::CuteAgent(CUTE_MODEL_CLASS* dut) : dut_(dut) { reset_inputs(); }
 
 void CuteAgent::reset_inputs() {
   amu_pending_ = false;
-  matrix_pending_ = false;
   observed_mrelease_mask_ = 0;
   dut_->io_ctrl2top_reset = 0;
   dut_->io_ctrl2top_amuCtrl_valid = 0;
   dut_->io_ctrl2top_amuCtrl_bits_op = 0;
   for (size_t i = 0; i < 5; ++i) dut_->io_ctrl2top_amuCtrl_bits_data[i] = 0;
+#if !CUTE_TEST_WITH_L2
+  matrix_pending_ = false;
   dut_->io_matrix_data_in_valid = 0;
   dut_->io_matrix_data_in_bits_sourceId = 0;
   dut_->io_matrix_data_in_bits_channel = 0;
   for (size_t i = 0; i < 16; ++i) dut_->io_matrix_data_in_bits_data_data[i] = 0;
+#endif
 }
 
 bool CuteAgent::send_amu_ctrl(const AmuCtrl& command) {
@@ -27,12 +29,14 @@ bool CuteAgent::send_amu_ctrl(const AmuCtrl& command) {
   return true;
 }
 
+#if !CUTE_TEST_WITH_L2
 bool CuteAgent::provide_matrix_data(const MatrixData& data) {
   if (matrix_pending_) return false;
   matrix_data_ = data;
   matrix_pending_ = true;
   return true;
 }
+#endif
 
 void CuteAgent::drive_inputs() {
   dut_->io_ctrl2top_amuCtrl_valid = amu_pending_ ? 1 : 0;
@@ -43,6 +47,7 @@ void CuteAgent::drive_inputs() {
     }
   }
 
+#if !CUTE_TEST_WITH_L2
   dut_->io_matrix_data_in_valid = matrix_pending_ ? 1 : 0;
   if (matrix_pending_) {
     dut_->io_matrix_data_in_bits_sourceId = matrix_data_.source_id;
@@ -51,6 +56,7 @@ void CuteAgent::drive_inputs() {
       dut_->io_matrix_data_in_bits_data_data[i] = matrix_data_.data[i];
     }
   }
+#endif
 }
 
 void CuteAgent::observe_handshakes() {
@@ -59,23 +65,29 @@ void CuteAgent::observe_handshakes() {
       dut_->io_ctrl2top_amuCtrl_ready) {
     amu_pending_ = false;
   }
+#if !CUTE_TEST_WITH_L2
   if (matrix_pending_ && dut_->io_matrix_data_in_valid &&
       dut_->io_matrix_data_in_ready) {
     matrix_pending_ = false;
   }
+#endif
 }
 
 bool CuteAgent::amu_ready() const {
   return dut_->io_ctrl2top_amuCtrl_ready != 0;
 }
 
+#if !CUTE_TEST_WITH_L2
 bool CuteAgent::matrix_data_ready() const {
   return dut_->io_matrix_data_in_ready != 0;
 }
+#endif
 
 bool CuteAgent::has_pending_amu_ctrl() const { return amu_pending_; }
 
+#if !CUTE_TEST_WITH_L2
 bool CuteAgent::has_pending_matrix_data() const { return matrix_pending_; }
+#endif
 
 bool CuteAgent::mrelease_valid() const {
   return dut_->io_ctrl2top_mrelease_valid != 0;

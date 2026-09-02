@@ -11,8 +11,22 @@ namespace cute::verification {
 
 // CHI opcodes used on the L2 downstream (SN-facing) link.
 // Values mirror XSAICache xscache/chi/Opcode.scala (Issue Eb encodings).
+// The SN side classifies requests into read-like (CompData back) and
+// write-like (DBIDResp -> data -> Comp) groups; cacheable variants such as
+// ReadNotSharedDirty/WriteBack* behave identically from the SN's viewpoint.
 enum ChiReqOpcode : uint32_t {
+  kChiReadShared = 0x01,
+  kChiReadClean = 0x02,
+  kChiReadOnce = 0x03,
   kChiReadNoSnp = 0x04,
+  kChiReadUnique = 0x07,
+  kChiReadNotSharedDirty = 0x26,
+  kChiWriteEvictFull = 0x15,
+  kChiWriteCleanFull = 0x17,
+  kChiWriteUniquePtl = 0x18,
+  kChiWriteUniqueFull = 0x19,
+  kChiWriteBackPtl = 0x1A,
+  kChiWriteBackFull = 0x1B,
   kChiWriteNoSnpPtl = 0x1C,
   kChiWriteNoSnpFull = 0x1D,
 };
