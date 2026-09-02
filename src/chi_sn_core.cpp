@@ -35,6 +35,38 @@ bool is_write_opcode(uint32_t opcode) {
     case kChiWriteBackFull:
     case kChiWriteNoSnpPtl:
     case kChiWriteNoSnpFull:
+    case kChiWriteEvictOrEvict:
+      return true;
+    default:
+      return false;
+  }
+}
+
+// Permission / CMO requests: the L2 (coupledL2 MSHR TL->CHI mapping) issues
+// these for PutFull/AcquirePerm (MakeUnique) and cache op hints; they are
+// answered with a plain Comp on rx_rsp, no data and no DBID.
+bool is_grant_opcode(uint32_t opcode) {
+  switch (opcode) {
+    case kChiMakeUnique:
+    case kChiCleanShared:
+    case kChiCleanInvalid:
+    case kChiMakeInvalid:
+      return true;
+    default:
+      return false;
+  }
+}
+
+// Write-back class requests are answered with one merged CompDBIDResp per
+// the MSHR response table (Release -> WriteBackFull -> CompDBID); the
+// no-snoop/unique class uses DBIDResp followed by Comp after the data.
+bool is_writeback_opcode(uint32_t opcode) {
+  switch (opcode) {
+    case kChiWriteEvictFull:
+    case kChiWriteCleanFull:
+    case kChiWriteBackPtl:
+    case kChiWriteBackFull:
+    case kChiWriteEvictOrEvict:
       return true;
     default:
       return false;
@@ -75,6 +107,18 @@ void ChiSnCore::on_req_fire(const ChiReq& req) {
     return;
   }
   const uint32_t bytes = 1u << req.size;
+  if (req.opcode == kChiPcrdReturn) {
+    // Credit return carries no response requirement.
+    return;
+  }
+  if (is_grant_opcode(req.opcode)) {
+    PendingGrant grant;
+    grant.txn_id = req.txn_id;
+    grant.ready_cycle = cycle_ + response_latency_;
+    grants_.push_back(grant);
+    ++accepted_writes_;  // counted as state-changing (non-read) traffic
+    return;
+  }
   if (is_read_opcode(req.opcode)) {
     PendingRead job;
     job.txn_id = req.txn_id;
@@ -102,6 +146,7 @@ void ChiSnCore::on_req_fire(const ChiReq& req) {
     job.partial = req.opcode == kChiWriteNoSnpPtl ||
                   req.opcode == kChiWriteUniquePtl ||
                   req.opcode == kChiWriteBackPtl;
+    job.merged = compdbid_merged_ || is_writeback_opcode(req.opcode);
     job.ready_cycle = cycle_ + response_latency_;
     writes_.push_back(job);
     ++accepted_writes_;
@@ -118,7 +163,10 @@ void ChiSnCore::on_dat_fire(const ChiDat& dat) {
   // as long as the dbID matches.
   PendingWrite* job = nullptr;
   for (auto& write : writes_) {
-    if (write.db_id == dat.txn_id && !write.comp_sent) {
+    // Merged grants set comp_sent before the data arrives, so match any
+    // not-yet-complete write on its dbID.
+    if (write.db_id == dat.txn_id &&
+        write.beats_received < write.beats_expected) {
       job = &write;
       break;
     }
@@ -169,8 +217,8 @@ void ChiSnCore::release_dbid(uint32_t db_id) { free_dbids_.push_back(db_id); }
 
 void ChiSnCore::present_next_flits() {
   // One RSP and one DAT flit may be presented per cycle. Write-side grants
-  // (DBIDResp / CompDBIDResp) and completions (Comp) take the RSP slot;
-  // read data takes the DAT slot.
+  // (DBIDResp / CompDBIDResp), write completions (Comp) and permission
+  // grants (Comp) take the RSP slot; read data takes the DAT slot.
   if (!rsp_out_.valid) {
     for (auto& write : writes_) {
       if (write.comp_sent) continue;
@@ -179,7 +227,7 @@ void ChiSnCore::present_next_flits() {
         ChiRsp rsp;
         rsp.txn_id = write.req_txn_id;
         rsp.db_id = write.db_id;
-        if (compdbid_merged_) {
+        if (write.merged) {
           rsp.opcode = kChiCompDbidResp;
           write.comp_sent = true;  // the merged flit is also the completion
         } else {
@@ -189,7 +237,7 @@ void ChiSnCore::present_next_flits() {
         rsp_out_ = {true, rsp};
         break;
       }
-      if (write.data_complete) {
+      if (!write.merged && write.data_complete) {
         ChiRsp rsp;
         rsp.txn_id = write.db_id;
         rsp.db_id = write.db_id;
@@ -199,11 +247,21 @@ void ChiSnCore::present_next_flits() {
         break;
       }
     }
+    if (!rsp_out_.valid && !grants_.empty() &&
+        grants_.front().ready_cycle <= cycle_) {
+      ChiRsp rsp;
+      rsp.txn_id = grants_.front().txn_id;
+      rsp.opcode = kChiComp;
+      rsp_out_ = {true, rsp};
+      grants_.pop_front();
+    }
   }
 
-  // Recycle fully finished writes back into the DBID pool.
+  // Recycle writes whose grant, optional completion and data are all done;
+  // merged grants must survive until the data beats have arrived.
   for (auto it = writes_.begin(); it != writes_.end();) {
-    if (it->dbid_sent && it->comp_sent) {
+    if (it->dbid_sent && it->comp_sent &&
+        it->beats_received >= it->beats_expected) {
       release_dbid(it->db_id);
       it = writes_.erase(it);
     } else {

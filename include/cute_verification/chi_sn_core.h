@@ -19,7 +19,12 @@ enum ChiReqOpcode : uint32_t {
   kChiReadClean = 0x02,
   kChiReadOnce = 0x03,
   kChiReadNoSnp = 0x04,
+  kChiPcrdReturn = 0x05,
   kChiReadUnique = 0x07,
+  kChiCleanShared = 0x08,
+  kChiCleanInvalid = 0x09,
+  kChiMakeInvalid = 0x0A,
+  kChiMakeUnique = 0x0C,
   kChiReadNotSharedDirty = 0x26,
   kChiWriteEvictFull = 0x15,
   kChiWriteCleanFull = 0x17,
@@ -29,6 +34,7 @@ enum ChiReqOpcode : uint32_t {
   kChiWriteBackFull = 0x1B,
   kChiWriteNoSnpPtl = 0x1C,
   kChiWriteNoSnpFull = 0x1D,
+  kChiWriteEvictOrEvict = 0x42,
 };
 
 enum ChiRspOpcode : uint32_t {
@@ -139,10 +145,18 @@ class ChiSnCore {
     uint32_t beats_expected = 0;
     uint32_t beats_received = 0;
     bool partial = false;      // WriteNoSnpPtl honours the DAT be field
+    bool merged = false;       // grant uses CompDBIDResp (write-back class)
     bool dbid_sent = false;
     bool data_complete = false;
     bool comp_sent = false;
     uint64_t ready_cycle = 0;  // earliest cycle the DBIDResp may be sent
+  };
+
+  // Permission / CMO requests (MakeUnique, CleanShared, ...) need a plain
+  // Comp on rx_rsp: no data beats and no DBID grant.
+  struct PendingGrant {
+    uint32_t txn_id = 0;
+    uint64_t ready_cycle = 0;
   };
 
   void fail(const std::string& message);
@@ -155,6 +169,7 @@ class ChiSnCore {
 
   std::deque<PendingRead> reads_;
   std::vector<PendingWrite> writes_;
+  std::deque<PendingGrant> grants_;
   std::vector<uint32_t> free_dbids_;
 
   Flit<ChiRsp> rsp_out_;

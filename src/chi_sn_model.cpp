@@ -44,6 +44,13 @@ void ChiSnModel::drive_inputs() {
     dut_->io_chi_rx_rsp_bits_dbID = rsp.db_id;
     dut_->io_chi_rx_rsp_bits_respErr = 0;
     dut_->io_chi_rx_rsp_bits_resp = 0;
+    static const bool dbg = (std::getenv("CUTE_DEBUG_SEQ") != nullptr);
+    static uint64_t dbg_rsps = 0;
+    if (dbg) {
+      std::fprintf(stderr, "[chi-rx] rsp#%llu op=0x%x txn=%u dbid=%u\n",
+                   static_cast<unsigned long long>(dbg_rsps++), rsp.opcode,
+                   rsp.txn_id, rsp.db_id);
+    }
   }
 
   // rx_dat: CompData beats (256-bit data flits, 8 byte words).
@@ -94,16 +101,29 @@ void ChiSnModel::drive_inputs() {
 }
 
 void ChiSnModel::observe_handshakes() {
+  static const bool dbg = (std::getenv("CUTE_DEBUG_SEQ") != nullptr);
+  static uint64_t dbg_reqs = 0;
   if (dut_->io_chi_tx_req_valid && dut_->io_chi_tx_req_ready) {
     ChiReq req;
     req.opcode = dut_->io_chi_tx_req_bits_opcode;
     req.txn_id = dut_->io_chi_tx_req_bits_txnID;
     req.size = dut_->io_chi_tx_req_bits_size;
     req.addr = dut_->io_chi_tx_req_bits_addr;
+    if (dbg) {
+      std::fprintf(stderr, "[chi-tx] req#%llu op=0x%x txn=%u sz=%u addr=0x%llx\n",
+                   static_cast<unsigned long long>(dbg_reqs++), req.opcode,
+                   req.txn_id, req.size,
+                   static_cast<unsigned long long>(req.addr));
+    }
     core_.on_req_fire(req);
   }
   if (dut_->io_chi_tx_dat_valid && dut_->io_chi_tx_dat_ready) {
     ChiDat dat;
+    if (dbg) {
+      std::fprintf(stderr, "[chi-tx] dat txn=%u dataID=%u\n",
+                   static_cast<uint32_t>(dut_->io_chi_tx_dat_bits_txnID),
+                   static_cast<uint32_t>(dut_->io_chi_tx_dat_bits_dataID));
+    }
     dat.opcode = dut_->io_chi_tx_dat_bits_opcode;
     dat.txn_id = dut_->io_chi_tx_dat_bits_txnID;
     dat.data_id = dut_->io_chi_tx_dat_bits_dataID / 2;

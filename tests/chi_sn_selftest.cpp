@@ -219,6 +219,57 @@ int main() {
     expect(got_merged, "merged: single CompDBIDResp (no separate Comp)");
   }
 
+  // ---- 4b. MakeUnique (permission class) gets a bare Comp, no DBID ----
+  {
+    ChiSnCore sn(2);
+    sn.on_req_fire(ChiReq{cute::verification::kChiMakeUnique,
+                          /*txn_id=*/21, /*size=*/6, /*addr=*/0x4800});
+    bool got_comp = false;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid()) {
+        got_comp = sn.rsp_out().opcode == kChiComp &&
+                   sn.rsp_out().txn_id == 21;
+        sn.rsp_out_consume();
+      }
+      return got_comp;
+    });
+    expect(got_comp, "grant: MakeUnique answered with bare Comp");
+    expect(sn.error().empty(), "grant: no protocol error");
+  }
+
+  // ---- 4c. WriteBackFull defaults to merged CompDBIDResp; data beats
+  //          arriving after the merged grant still land ----
+  {
+    ChiSnCore sn(2);
+    sn.on_req_fire(ChiReq{cute::verification::kChiWriteBackFull,
+                          /*txn_id=*/31, 6, /*addr=*/0x4900});
+    uint32_t db_id = 0xFFFFFFFFu;
+    bool got_merged = false;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid()) {
+        got_merged = sn.rsp_out().opcode == kChiCompDbidResp;
+        db_id = sn.rsp_out().db_id;
+        sn.rsp_out_consume();
+      }
+      return got_merged;
+    });
+    expect(got_merged, "writeback: merged CompDBIDResp by default");
+    ChiDat beat{};
+    beat.txn_id = db_id;
+    beat.data_id = 0;
+    beat.be = 0xFFFFFFFFu;
+    for (size_t i = 0; i < 32; ++i) beat.data[i] = 0x5A;
+    sn.on_dat_fire(beat);
+    ChiDat beat1 = beat;
+    beat1.data_id = 1;
+    sn.on_dat_fire(beat1);
+    const std::vector<uint8_t> back = sn.read(0x4900, 64);
+    bool stored = true;
+    for (size_t i = 0; i < 64; ++i) stored = stored && back[i] == 0x5A;
+    expect(stored, "writeback: data after merged grant lands in memory");
+    expect(sn.error().empty(), "writeback: no unknown-txnID false positive");
+  }
+
   // ---- 5. Checker: unknown txnID on DAT is reported ----
   {
     ChiSnCore sn(2);
