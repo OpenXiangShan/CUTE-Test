@@ -1,5 +1,6 @@
 #include <getopt.h>
 
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <string>
@@ -15,6 +16,23 @@ void print_help(const char* program) {
   std::cout << "Usage: " << program
             << " --case PATH [--coverage-file PATH]"
                " [--nemu-golden PATH]\n";
+}
+
+// Waveform support: dumping requires a trace-enabled build
+// (CUTE_TEST_TRACE=ON) plus CUTE_WAVE_BEGIN in the environment; set
+// CUTE_WAVE_END to stop early and CUTE_WAVE_FILE to rename cute.vcd.
+void apply_wave_config(cute::verification::EmuConfig* config) {
+  const char* begin = std::getenv("CUTE_WAVE_BEGIN");
+  if (begin == nullptr) return;
+  config->wave_begin = std::strtoull(begin, nullptr, 0);
+  const char* end = std::getenv("CUTE_WAVE_END");
+  config->wave_end = end != nullptr ? std::strtoull(end, nullptr, 0)
+                                    : config->max_cycles;
+  if (config->wave_end <= config->wave_begin) config->wave_end = config->max_cycles;
+  const char* file = std::getenv("CUTE_WAVE_FILE");
+  if (file != nullptr && *file != '\0') config->wave_file = file;
+  std::cerr << "wave: " << config->wave_file << " ["
+            << config->wave_begin << ", " << config->wave_end << "]\n";
 }
 
 }  // namespace
@@ -64,6 +82,7 @@ int main(int argc, char** argv) {
 
     cute::verification::EmuConfig config;
     config.coverage_file = coverage_file;
+    apply_wave_config(&config);
     cute::verification::CuteEmu emu(config);
     for (const auto& expectation : sequence.memory_expect) {
       emu.scoreboard().expect_memory(expectation.address, expectation.bytes);
