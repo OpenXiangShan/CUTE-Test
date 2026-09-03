@@ -67,3 +67,54 @@
 | 两边都挂（=老 bug 复现）| 6 | full/lsu_tail/tf32/deep_transpose(BugB)、c_nonzero_tail(BugA)、fp16_m9(BugC) |
 | 老过新挂（=本次新问题）| 26 | 全部含 MMA/store（int/fp8/fp16/bf16/tf32 全系、store overlap、e4_lsu 等）|
 | 老挂新过 | 0 | — |
+
+---
+
+## P0 根因实锤（2026-09-03，VCD 波形分析，脚本直读）
+
+**方法**：放弃 GUI，用 Python 直读 36MB `build-it/intmma.vcd`（`build-it/vcd_lastchange.py` + 窗口时序提取），对 l2 子树 53421 个信号做"最后变化时刻+终值"扫描，再对冻结窗口 #7420–7530 做逐拍事件提取。结论已完全定位到 RTL 行为级。
+
+### 死锁链（VCD 实锤，8 个 slice 同 pattern、依次错开 4 个 VCD 单位）
+
+```
+PutFull(CUTE) → sinkA → putBuf(4项,存写数据) → mainPipe s2(读putBuf数据) → s3(分配MSHR)
+                                        s3 卡死：a_mshrFull=1 → alloc 永不发出、任务不退出 s3
+15/16 MSHR 被占用：各自 MakeUnique 已回 Comp、CompAck 已发(rcompack)，
+                    卡在 pending_grant_valid=1 —— 等 mainPipe 接收 grant 任务
+grant 任务必须过 mainPipe s1→s3 → 管道被 A 任务占住 → 永远进不来
+→ MSHR 不释放 → a_mshrFull 永真 → 死锁闭环
+→ putBuf 填满(4/4) → sinkA.io_a_ready=0 → CUTE store 停滞 → 用例超时
+```
+
+### 关键时间点（slices_0，其余 slice +4 依次）
+
+- #7451 最后一个 grant D 任务（AccessAck）发出
+- #7453–7457 倒数第二个 PutFull 正常分配——**第 15 个 MSHR 被占**，此后 `mshrCount=15`
+- #7459–7461 最后一个 PutFull 挤进 s2（reqArb.block_A 反压晚了 2 拍没拦住）
+- **#7463 该任务到 s3 后 `io_toMSHRCtl_mshr_alloc_s3_valid` 永远不再拉起**（alloc_ptr=b1111 指向唯一空闲的 15 号 MSHR）
+- #7501 putBuf 4/4 满、freeMask=0000、a_ready=0；CHI 侧排空至 #7757（SN 零欠账，排除 SN 模型嫌疑）
+- 终态：8×15=120 个 MSHR 卡在 pending_grant（`state_s_rcompack=1, pending_grant_valid=1, mp_grant_valid=1`），s4/s5 空、s2 空、reqBuf 有重试任务、TXDAT 窗口内全 0
+
+### RTL 定位
+
+1. **`XSAICache/src/main/scala/coupledL2/MSHRCtl.scala:111`**
+   `a_mshrFull = pipeReqCount + mshrCount >= (mshrsAll-1).U` — 最后一个空闲 MSHR 不分配给 A 通道请求（有意设计）
+2. **`XSAICache/src/main/scala/coupledL2/MainPipe.scala:313`**
+   `alloc_s3_valid := task_s3.valid && !mshr_req_s3 && need_mshr_s3` — **a_mshrFull 时该任务无任何退出机制**：不分配、不退回 reqBuf、不放行 s3，整条 mainPipe 被单任务无限期占据
+3. **`RequestArb.scala:158` 的 block_A 反压太晚**：只挡 s1 入口，挡不住已在 s2/s3 里的 A 任务
+
+### 为什么 26+ 个 store 用例全挂 / "64"之谜
+
+写事务前 64 个正常完成；之后 MSHR 占用常态逼近 15/16，CUTE 的 store 是成串突发 Put，必然有 PutFull 恰好在 a_mshrFull 边界挤进管道 → 触发死锁。竞态必然命中，非偶发。
+
+### 修复建议（供 RTL 负责人参考，验证侧不改 RTL）
+
+- 首选：`need_mshr_s3 && a_mshrFull` 时将 s3 任务退回 reqBuf（重试缓冲已存在，`io_toReqBuf_0/1` 端口在）并释放流水级，让 grant 任务过管道释放 MSHR
+- 或：grant/mshr 任务在 mshrCount 高水位时对 sinkA 入口提高仲裁优先级（block_A 更早、更保守）
+- 或：放宽 a_mshrFull（无 pending grant 任务时允许 A 用最后一个 MSHR）
+
+### 复现/查看
+
+- 波形：`build-it/intmma.vcd`（窗口 #6800–8000，病灶 #7420–7530）
+- 脚本：`build-it/vcd_lastchange.py`（全信号终态扫描）、`build-it/lastchange_l2.txt`（l2 子树 53k 信号终态清单）
+- Verdi 复核（可选）：nWave 打开 VCD 后跳 #7463，观察 slices_0 `mainPipe.io_toMSHRCtl_mshr_alloc_s3_valid` 拉低后不再拉起 + `mshrCtl.io_msInfo_*_valid` 15 个为 1
