@@ -7,7 +7,8 @@
 #include <string>
 #include <vector>
 
-namespace cute::verification {
+namespace cute {
+namespace verification {
 
 // CHI opcodes used on the L2 downstream (SN-facing) link.
 // Values mirror XSAICache xscache/chi/Opcode.scala (Issue Eb encodings).
@@ -125,8 +126,15 @@ class ChiSnCore {
  private:
   template <typename T>
   struct Flit {
-    bool valid = false;
-    T bits{};
+    // The two-arg constructor keeps `= {valid, bits}` assignments legal under
+    // the remote VCS host's C++11 gcc 4.8, where NSDMIs make this a
+    // non-aggregate; a brace NSDMI on the dependent type trips the same
+    // compiler, so the default constructor value-initializes instead.
+    Flit() : valid(false), bits() {}
+    Flit(bool is_valid, const T& flit_bits) : valid(is_valid), bits(flit_bits) {}
+
+    bool valid;
+    T bits;
   };
 
   struct PendingRead {
@@ -186,4 +194,5 @@ class ChiSnCore {
   std::string error_;
 };
 
-}  // namespace cute::verification
+}  // namespace verification
+}  // namespace cute

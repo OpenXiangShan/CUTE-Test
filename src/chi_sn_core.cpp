@@ -3,7 +3,8 @@
 #include <algorithm>
 #include <sstream>
 
-namespace cute::verification {
+namespace cute {
+namespace verification {
 
 namespace {
 
@@ -290,4 +291,5 @@ void ChiSnCore::fail(const std::string& message) {
   if (error_.empty()) error_ = message;
 }
 
-}  // namespace cute::verification
+}  // namespace verification
+}  // namespace cute

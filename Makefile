@@ -160,17 +160,17 @@ coverage:
 	cmake --build "$(CUTE_TEST_CMAKE_BUILD)" --target cute_coverage
 
 vcs-build:
-	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" build'"
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_TEST_TOP=\"$(CUTE_TEST_TOP)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" build'"
 
 vcs-test:
-	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" test'"
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_TEST_TOP=\"$(CUTE_TEST_TOP)\" CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" test'"
 
 vcs-case:
 	@test -n "$(strip $(CUTE_VCS_CASE))" || { echo "error: set CUTE_VCS_CASE=cases/name.json" >&2; exit 2; }
-	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" case \"$(abspath $(CUTE_VCS_CASE))\"'"
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_TEST_TOP=\"$(CUTE_TEST_TOP)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" case \"$(abspath $(CUTE_VCS_CASE))\"'"
 
 vcs-coverage:
-	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" coverage'"
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_TEST_TOP=\"$(CUTE_TEST_TOP)\" CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" coverage'"
 
 clean:
 	cmake -E remove_directory "$(CUTE_TEST_BUILD_ROOT)"

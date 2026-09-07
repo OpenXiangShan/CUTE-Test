@@ -2,7 +2,16 @@
 set -euo pipefail
 
 project_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-rtl_dir="$project_root/build/rtl"
+cute_test_top=${CUTE_TEST_TOP:-TestTop}
+if [[ "$cute_test_top" == "TestTopWithL2" ]]; then
+  rtl_dir_default="$project_root/build-it/rtl"
+  vcs_build_root_default="$project_root/build-it/vcs"
+else
+  rtl_dir_default="$project_root/build/rtl"
+  vcs_build_root_default="$project_root/build/vcs"
+fi
+rtl_dir=${CUTE_VCS_RTL_DIR:-$rtl_dir_default}
+vcs_build_root=${CUTE_VCS_BUILD_DIR:-$vcs_build_root_default}
 mode=${1:-coverage}
 case_path=${2:-}
 
@@ -18,8 +27,8 @@ fsm_rtl_check="$project_root/vcs/check_fsm_exclusion_rtl.sh"
 fsm_report_check="$project_root/vcs/check_fsm_coverage_report.sh"
 
 require_rtl() {
-  if [[ ! -f "$rtl_dir/TestTop.sv" || ! -f "$rtl_dir/filelist.f" ]]; then
-    echo "error: generated RTL is missing at $rtl_dir; run make CUTE_PATH=/path/to/CUTE rtl first" >&2
+  if [[ ! -f "$rtl_dir/$cute_test_top.sv" || ! -f "$rtl_dir/filelist.f" ]]; then
+    echo "error: generated RTL for $cute_test_top is missing at $rtl_dir; run make CUTE_PATH=/path/to/CUTE rtl first" >&2
     exit 2
   fi
 }
@@ -29,10 +38,48 @@ compile_simv() {
   local coverage=$2
   local compile_rtl_dir=${3:-$rtl_dir}
 
+  # Testbench + DPI sources are selected by the elaborated top. The L2 DUT
+  # has no TileLink slave port and no matrix side door: its runner talks to
+  # the CHI SN model (ChiSnCore) instead of the TileLink memory.
+  local tb_file tb_top
+  local -a tb_sources=()
+  if [[ "$cute_test_top" == "TestTopWithL2" ]]; then
+    tb_file="$project_root/vcs/vcs_tb_l2.sv"
+    tb_top="cute_vcs_tb_l2"
+    tb_sources=("$project_root/vcs/cute_vcs_dpi_l2.cpp"
+                "$project_root/src/sequence_format.cpp"
+                "$project_root/src/scoreboard.cpp"
+                "$project_root/src/chi_sn_core.cpp")
+  else
+    tb_file="$project_root/vcs/vcs_tb.sv"
+    tb_top="cute_vcs_tb"
+    tb_sources=("$project_root/vcs/cute_vcs_dpi.cpp"
+                "$project_root/src/sequence_format.cpp"
+                "$project_root/src/scoreboard.cpp"
+                "$project_root/src/nemu_golden_model.cpp"
+                "$project_root/src/nemu_golden_reference.cpp"
+                "$project_root/src/tilelink_memory.cpp")
+  fi
+
   mkdir -p "$build_dir"
   # VCS does not track C++ header dependencies in its -Mdir cache. Rebuild the
   # derived C++ objects so header changes cannot leave stale objects at link time.
   cmake -E remove_directory "$build_dir/csrc"
+
+  # Behavioral models for the separated SRAM macros (array.sv instantiates
+  # array_ext, array_N.sv instantiates array_N_ext, ...). VCS resolves nothing
+  # on its own, so every generated *_ext.v must be on the command line; the
+  # plain TestTop only had two while TestTopWithL2 adds the L2 SRAMs.
+  local -a ext_models=()
+  local ext_file
+  while IFS= read -r ext_file; do
+    ext_models+=("$ext_file")
+  done < <(cd "$compile_rtl_dir" && ls array*_ext.v 2>/dev/null | sort)
+  if [[ ${#ext_models[@]} -eq 0 ]]; then
+    echo "error: no array*_ext.v behavioral models found in $compile_rtl_dir" >&2
+    exit 2
+  fi
+
   local -a command=(
     vcs -full64 -cpp "$vcs_cpp" -CFLAGS "$vcs_cflags"
     -sverilog -timescale=1ns/1ps +define+PRINTF_COND=0 -j "$vcs_jobs"
@@ -45,13 +92,9 @@ compile_simv() {
     command+=(-cm line+cond+fsm+tgl -cm_hier "$coverage_hier"
               -cm_dir "$build_dir/template.vdb")
   fi
-  command+=(-f filelist.f array_ext.v array_0_ext.v
-            "$project_root/vcs/vcs_tb.sv" "$project_root/vcs/cute_vcs_dpi.cpp"
-            "$project_root/src/sequence_format.cpp" "$project_root/src/scoreboard.cpp"
-            "$project_root/src/nemu_golden_model.cpp"
-            "$project_root/src/nemu_golden_reference.cpp"
-            "$project_root/src/tilelink_memory.cpp"
-            -top cute_vcs_tb -Mdir="$build_dir/csrc" -o "$build_dir/simv"
+  command+=(-f filelist.f "${ext_models[@]}"
+            "$tb_file" "${tb_sources[@]}"
+            -top "$tb_top" -Mdir="$build_dir/csrc" -o "$build_dir/simv"
             -LDFLAGS "-ldl"
             -l "$build_dir/compile.log")
 
@@ -189,22 +232,38 @@ run_all() {
 
 require_rtl
 
+if [[ "$cute_test_top" == "TestTopWithL2" ]]; then
+  case "$mode" in
+    nemu-golden|coverage)
+      echo "error: mode '$mode' is not supported for CUTE_TEST_TOP=$cute_test_top yet" >&2
+      exit 2
+      ;;
+  esac
+fi
+
 case "$mode" in
   build)
-    compile_simv "$project_root/build/vcs/test" off
+    compile_simv "$vcs_build_root/test" off
     ;;
   test)
-    build_dir="$project_root/build/vcs/test"
+    build_dir="$vcs_build_root/test"
     compile_simv "$build_dir" off
     export CUTE_VCS_LOG_DIR="$build_dir/logs"
-    run_all "$build_dir/simv" "" "$project_root/cases" "$project_root/vcs/cases"
+    # vcs/cases holds TestTop-only transport/matrix-side-door cases; the L2
+    # DUT surface does not implement those features, so its run set is the
+    # shared cases/ directory only.
+    if [[ "$cute_test_top" == "TestTopWithL2" ]]; then
+      run_all "$build_dir/simv" "" "$project_root/cases"
+    else
+      run_all "$build_dir/simv" "" "$project_root/cases" "$project_root/vcs/cases"
+    fi
     ;;
   case)
     if [[ -z "$case_path" || ! -f "$case_path" ]]; then
       echo "error: vcs case requires an existing JSON case path" >&2
       exit 2
     fi
-    build_dir="$project_root/build/vcs/test"
+    build_dir="$vcs_build_root/test"
     compile_simv "$build_dir" off
     export CUTE_VCS_LOG_DIR="$build_dir/logs"
     run_one "$build_dir/simv" "" "$(cd "$(dirname "$case_path")" && pwd)/$(basename "$case_path")"
@@ -214,13 +273,13 @@ case "$mode" in
       echo "error: CUTE_NEMU_GOLDEN_LIBRARY must name an existing provider" >&2
       exit 2
     fi
-    build_dir="$project_root/build/vcs/nemu-golden"
+    build_dir="$vcs_build_root/nemu-golden"
     compile_simv "$build_dir" off
     export CUTE_VCS_LOG_DIR="$build_dir/logs"
     run_all "$build_dir/simv" "" "$project_root/cases"
     ;;
   coverage)
-    build_dir="$project_root/build/vcs/coverage"
+    build_dir="$vcs_build_root/coverage"
     if [[ ! -f "$fsm_exclusions" || ! -f "$fsm_rtl_checksums" ||
           ! -f "$fsm_rtl_check" || ! -f "$fsm_report_check" ]]; then
       echo "error: FSM coverage policy files are missing" >&2
