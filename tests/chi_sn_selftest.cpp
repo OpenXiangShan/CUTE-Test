@@ -60,6 +60,15 @@ std::vector<uint8_t> ramp(uint8_t begin, size_t count) {
   return bytes;
 }
 
+// The check field TXDAT is expected to produce: odd parity per byte.
+uint32_t odd_parity_of(const ChiDat& dat) {
+  uint32_t check = 0;
+  for (size_t i = 0; i < cute::verification::kChiDataBytes; ++i) {
+    if ((__builtin_popcount(dat.data[i]) & 1) == 0) check |= 1u << i;
+  }
+  return check;
+}
+
 }  // namespace
 
 int main() {
@@ -124,6 +133,7 @@ int main() {
       beat.be = 0xFFFFFFFFu;
       beat.data = {{}};
       for (size_t i = 0; i < 32; ++i) beat.data[i] = uint8_t(0xA0 + half * 32 + i);
+      beat.data_check = odd_parity_of(beat);
       sn.on_dat_fire(beat);
     }
 
@@ -178,6 +188,7 @@ int main() {
     beat.data_id = 0;
     beat.be = 0x0000FFFFu;  // only the first 16 bytes of beat 0
     for (size_t i = 0; i < 32; ++i) beat.data[i] = 0x11;
+    beat.data_check = odd_parity_of(beat);
     sn.on_dat_fire(beat);
     // Second beat with no enables must still count toward completion.
     ChiDat beat1 = beat;
@@ -259,6 +270,7 @@ int main() {
     beat.data_id = 0;
     beat.be = 0xFFFFFFFFu;
     for (size_t i = 0; i < 32; ++i) beat.data[i] = 0x5A;
+    beat.data_check = odd_parity_of(beat);
     sn.on_dat_fire(beat);
     ChiDat beat1 = beat;
     beat1.data_id = 1;
@@ -302,6 +314,150 @@ int main() {
     bool both_ok = beats[0][0].data[0] == 0x00 && beats[1][0].data[0] == 0x40;
     expect(both_ok, "interleave: both reads returned their own data");
     expect(sn.error().empty(), "interleave: no protocol error");
+  }
+
+  // ---- 7. Checker: txnID reuse while outstanding is reported ----
+  {
+    ChiSnCore sn(50);  // long latency so the first read stays outstanding
+    sn.on_req_fire(ChiReq{kChiReadNoSnp, /*txn_id=*/77, 6, 0x7000});
+    expect(sn.error().empty(), "txnID reuse: first read accepted");
+    sn.on_req_fire(ChiReq{kChiReadNoSnp, /*txn_id=*/77, 6, 0x7100});
+    expect(sn.error().find("reused") != std::string::npos,
+           "txnID reuse: duplicate reported");
+  }
+
+  // ---- 8. Checker: duplicate DAT beat is reported ----
+  {
+    ChiSnCore sn(2);
+    sn.on_req_fire(ChiReq{kChiWriteNoSnpFull, 11, 6, 0x7200});
+    uint32_t db_id = 0;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid() && sn.rsp_out().opcode == kChiDbidResp) {
+        db_id = sn.rsp_out().db_id;
+        sn.rsp_out_consume();
+        return true;
+      }
+      return false;
+    });
+    ChiDat beat{};
+    beat.txn_id = db_id;
+    beat.data_id = 0;
+    beat.be = 0xFFFFFFFFu;
+    for (size_t i = 0; i < 32; ++i) beat.data[i] = uint8_t(0xC0 + i);
+    beat.data_check = odd_parity_of(beat);
+    sn.on_dat_fire(beat);
+    sn.on_dat_fire(beat);  // same dataID again
+    expect(sn.error().find("duplicate DAT dataID") != std::string::npos,
+           "dup beat: duplicate dataID reported");
+  }
+
+  // ---- 8b. Checker: out-of-order DAT beats are reported ----
+  {
+    ChiSnCore sn(2);
+    sn.on_req_fire(ChiReq{kChiWriteNoSnpFull, 12, 6, 0x7300});
+    uint32_t db_id = 0;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid() && sn.rsp_out().opcode == kChiDbidResp) {
+        db_id = sn.rsp_out().db_id;
+        sn.rsp_out_consume();
+        return true;
+      }
+      return false;
+    });
+    ChiDat beat{};
+    beat.txn_id = db_id;
+    beat.be = 0xFFFFFFFFu;
+    for (size_t i = 0; i < 32; ++i) beat.data[i] = uint8_t(0xD0 + i);
+    beat.data_check = odd_parity_of(beat);
+    beat.data_id = 1;   // second half first ...
+    sn.on_dat_fire(beat);
+    expect(sn.error().empty(), "order: high dataID alone still legal");
+    beat.data_id = 0;   // ... then the first half is out of order
+    sn.on_dat_fire(beat);
+    expect(sn.error().find("out of order") != std::string::npos,
+           "order: descending dataID reported");
+  }
+
+  // ---- 9. Checker: wrong dataCheck parity is reported ----
+  {
+    ChiSnCore sn(2);
+    sn.on_req_fire(ChiReq{kChiWriteNoSnpFull, 13, 6, 0x7400});
+    uint32_t db_id = 0;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid() && sn.rsp_out().opcode == kChiDbidResp) {
+        db_id = sn.rsp_out().db_id;
+        sn.rsp_out_consume();
+        return true;
+      }
+      return false;
+    });
+    ChiDat beat{};
+    beat.txn_id = db_id;
+    beat.data_id = 0;
+    beat.be = 0xFFFFFFFFu;
+    for (size_t i = 0; i < 32; ++i) beat.data[i] = uint8_t(0xE0 + i);
+    beat.data_check = odd_parity_of(beat) ^ 0x1u;  // corrupt byte 0's bit
+    sn.on_dat_fire(beat);
+    expect(sn.error().find("dataCheck parity wrong") != std::string::npos,
+           "parity: corrupted check bit reported");
+  }
+
+  // ---- 10. Checker: CompAck must match a delivered CompData line ----
+  {
+    ChiSnCore sn(2);
+    sn.on_rsp_fire(ChiRsp{cute::verification::kChiCompAck, /*txn_id=*/55, 0});
+    expect(sn.error().find("CompAck") != std::string::npos,
+           "compack: unknown txn reported");
+
+    ChiSnCore sn2(2);
+    sn2.load(0x7500, ramp(0x20, 64));
+    sn2.on_req_fire(ChiReq{kChiReadNoSnp, /*txn_id=*/56, 6, 0x7500});
+    run_cycles(sn2, [&] { return false; }, 20);  // let the line deliver
+    sn2.on_rsp_fire(ChiRsp{cute::verification::kChiCompAck, /*txn_id=*/56, 0});
+    expect(sn2.error().empty(), "compack: ack after delivered line accepted");
+    sn2.on_rsp_fire(ChiRsp{cute::verification::kChiCompAck, /*txn_id=*/56, 0});
+    expect(sn2.error().find("CompAck") != std::string::npos,
+           "compack: double ack reported");
+
+    // The L2 hardwires CompAck txnID=0: those are volume-bounded instead of
+    // key-matched, so any count up to the delivered lines stays legal.
+    // (Fresh instance: error() is sticky after the double-ack above.)
+    ChiSnCore sn3(2);
+    sn3.load(0x7800, ramp(0x60, 64));
+    sn3.on_req_fire(ChiReq{kChiReadNoSnp, /*txn_id=*/57, 6, 0x7800});
+    sn3.on_req_fire(ChiReq{kChiReadNoSnp, /*txn_id=*/58, 6, 0x7840});
+    run_cycles(sn3, [&] { return false; }, 20);  // deliver both lines
+    sn3.on_rsp_fire(ChiRsp{cute::verification::kChiCompAck, 0, 0});
+    sn3.on_rsp_fire(ChiRsp{cute::verification::kChiCompAck, 0, 0});
+    expect(sn3.error().empty(), "compack: two lines, two zero-keyed acks");
+    sn3.on_rsp_fire(ChiRsp{cute::verification::kChiCompAck, 0, 0});
+    expect(sn3.error().find("exceed") != std::string::npos,
+           "compack: zero-keyed ack past volume reported");
+
+    // CompAck also answers permission grants' Comp (MakeUnique & co).
+    ChiSnCore sn4(2);
+    sn4.on_req_fire(ChiReq{cute::verification::kChiMakeUnique,
+                           /*txn_id=*/81, 6, 0x7900});
+    run_cycles(sn4, [&] { return false; }, 20);
+    sn4.on_rsp_fire(ChiRsp{cute::verification::kChiCompAck, 0, 0});
+    expect(sn4.error().empty(), "compack: grant Comp acked within volume");
+  }
+
+  // ---- 11. Watchdog summary names the stuck transactions ----
+  {
+    ChiSnCore sn(50);  // long latency keeps both jobs outstanding
+    const std::string idle = sn.outstanding_summary();
+    expect(idle.find("0 read(s), 0 write(s), 0 grant(s)") != std::string::npos,
+           "summary: idle model reports zero outstanding");
+    sn.on_req_fire(ChiReq{kChiReadNoSnp, /*txn_id=*/91, 6, 0x7600});
+    sn.on_req_fire(ChiReq{kChiWriteNoSnpFull, /*txn_id=*/92, 6, 0x7700});
+    run_cycles(sn, [&] { return false; }, 40);  // writes need beats, read long done?
+    const std::string busy = sn.outstanding_summary();
+    expect(busy.find("read txn 91") != std::string::npos ||
+               busy.find("write txn 92") != std::string::npos,
+           "summary: outstanding transactions listed");
+    expect(busy.find("waiting") != std::string::npos,
+           "summary: wait states named");
   }
 
   if (failures == 0) {

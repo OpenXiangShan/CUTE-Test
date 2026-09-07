@@ -9,6 +9,10 @@ namespace verification {
 namespace {
 
 constexpr uint64_t kDbidPoolSize = 8;
+// txnIDs with delivered CompData kept for CompAck matching. Generous versus
+// the 8-entry DBID pool; a requester that stalls simply stops acking and the
+// deque rotates its old tail out.
+constexpr size_t kCompackTrackLimit = 64;
 
 uint64_t line_base(uint64_t address) { return address & ~(kChiLineBytes - 1); }
 
@@ -112,10 +116,44 @@ void ChiSnCore::on_req_fire(const ChiReq& req) {
     // Credit return carries no response requirement.
     return;
   }
+  // A txnID must stay unique while its transaction is outstanding (reads,
+  // writes pre-recycle, permission grants); reuse would corrupt the DAT
+  // dbID and CompData keying above.
+  for (const auto& read : reads_) {
+    if (read.txn_id == req.txn_id) {
+      std::ostringstream message;
+      message << "CHI SN: txnID " << req.txn_id
+              << " reused while read still outstanding (addr 0x" << std::hex
+              << read.addr << ")";
+      fail(message.str());
+      return;
+    }
+  }
+  for (const auto& write : writes_) {
+    if (write.req_txn_id == req.txn_id) {
+      std::ostringstream message;
+      message << "CHI SN: txnID " << req.txn_id
+              << " reused while write still outstanding (addr 0x" << std::hex
+              << write.addr << ")";
+      fail(message.str());
+      return;
+    }
+  }
+  for (const auto& grant : grants_) {
+    if (grant.txn_id == req.txn_id) {
+      std::ostringstream message;
+      message << "CHI SN: txnID " << req.txn_id
+              << " reused while grant still outstanding";
+      fail(message.str());
+      return;
+    }
+  }
   if (is_grant_opcode(req.opcode)) {
     PendingGrant grant;
     grant.txn_id = req.txn_id;
+    grant.addr = req.addr;
     grant.ready_cycle = cycle_ + response_latency_;
+    grant.fired_cycle = cycle_;
     grants_.push_back(grant);
     ++accepted_writes_;  // counted as state-changing (non-read) traffic
     return;
@@ -127,6 +165,7 @@ void ChiSnCore::on_req_fire(const ChiReq& req) {
     job.total_beats = bytes / kChiDataBytes;
     job.beats_left = job.total_beats;
     job.ready_cycle = cycle_ + response_latency_;
+    job.fired_cycle = cycle_;
     const std::vector<uint8_t> line = read(req.addr, bytes);
     std::copy(line.begin(), line.end(), job.line.begin());
     reads_.push_back(job);
@@ -134,6 +173,15 @@ void ChiSnCore::on_req_fire(const ChiReq& req) {
     return;
   }
   if (is_write_opcode(req.opcode)) {
+    if (bytes < kChiDataBytes) {
+      // beats_expected would be zero: no DAT could ever complete the write,
+      // the DBID would leak and the case would hang without a reason.
+      std::ostringstream message;
+      message << "CHI SN: write size " << req.size
+              << " below one 32B beat is not modelled";
+      fail(message.str());
+      return;
+    }
     uint32_t db_id = 0;
     if (!allocate_dbid(&db_id)) {
       fail("CHI SN: DBID pool exhausted");
@@ -149,6 +197,7 @@ void ChiSnCore::on_req_fire(const ChiReq& req) {
                   req.opcode == kChiWriteBackPtl;
     job.merged = compdbid_merged_ || is_writeback_opcode(req.opcode);
     job.ready_cycle = cycle_ + response_latency_;
+    job.fired_cycle = cycle_;
     writes_.push_back(job);
     ++accepted_writes_;
     return;
@@ -185,6 +234,40 @@ void ChiSnCore::on_dat_fire(const ChiDat& dat) {
     fail(message.str());
     return;
   }
+  // Beats of one write must arrive exactly once each and in ascending
+  // dataID order (the L2 TXDAT emits them streamed in line order).
+  if (job->beats_mask & (1u << dat.data_id)) {
+    std::ostringstream message;
+    message << "CHI SN: duplicate DAT dataID " << dat.data_id
+            << " for dbID " << dat.txn_id;
+    fail(message.str());
+    return;
+  }
+  if (job->beats_received > 0 && dat.data_id <= job->last_data_id) {
+    std::ostringstream message;
+    message << "CHI SN: DAT dataID " << dat.data_id << " after "
+            << job->last_data_id << " (beats out of order, dbID "
+            << dat.txn_id << ")";
+    fail(message.str());
+    return;
+  }
+  // L2Param dataCheck = "oddparity": check bit i complements byte i so the
+  // data+check pair has odd weight -- TXDAT generates it, RXDAT expects it.
+  for (size_t i = 0; i < kChiDataBytes; ++i) {
+    const bool bit_set = ((dat.data_check >> i) & 1u) != 0;
+    const bool want_set = (__builtin_popcount(dat.data[i]) & 1) == 0;
+    if (bit_set != want_set) {
+      std::ostringstream message;
+      message << "CHI SN: DAT dataCheck parity wrong on byte " << i
+              << " (dataID " << dat.data_id << ", dbID " << dat.txn_id
+              << ", data 0x" << std::hex << static_cast<uint32_t>(dat.data[i])
+              << ", check bit " << std::dec << bit_set << ")";
+      fail(message.str());
+      return;
+    }
+  }
+  job->beats_mask |= 1u << dat.data_id;
+  job->last_data_id = dat.data_id;
   const uint64_t beat_addr = line_base(job->addr) + dat.data_id * kChiDataBytes;
   for (size_t i = 0; i < kChiDataBytes; ++i) {
     if (job->partial && ((dat.be >> i) & 1u) == 0) continue;
@@ -195,7 +278,33 @@ void ChiSnCore::on_dat_fire(const ChiDat& dat) {
 }
 
 void ChiSnCore::on_rsp_fire(const ChiRsp& rsp) {
-  if (rsp.opcode == kChiCompAck) ++compack_count_;
+  if (rsp.opcode != kChiCompAck) return;
+  ++compack_count_;
+  // CompAck must reference a read whose CompData was fully delivered, and
+  // each delivered line may be acked exactly once. The L2 TXRSP hardwires
+  // TxnID=0 on CompAck (a NoSnoop-subordinate simplification), so a zero
+  // id cannot be key-matched: fall back to a volume bound instead.
+  if (rsp.txn_id == 0) {
+    if (compack_count_ > delivered_lines_) {
+      std::ostringstream message;
+      message << "CHI SN: " << compack_count_
+              << " CompAcks exceed the " << delivered_lines_
+              << " delivered CompData line(s)";
+      fail(message.str());
+    }
+    return;
+  }
+  for (auto it = compack_pending_.begin(); it != compack_pending_.end(); ++it) {
+    if (*it == rsp.txn_id) {
+      compack_pending_.erase(it);
+      return;
+    }
+  }
+  std::ostringstream message;
+  message << "CHI SN: CompAck for txnID " << rsp.txn_id
+          << " without a fully delivered CompData line (duplicate, unknown "
+             "or stale ack)";
+  fail(message.str());
 }
 
 void ChiSnCore::rsp_out_consume() { rsp_out_.valid = false; }
@@ -255,6 +364,9 @@ void ChiSnCore::present_next_flits() {
       rsp.opcode = kChiComp;
       rsp_out_ = {true, rsp};
       grants_.pop_front();
+      // CompAck answers Comp-class responses generally, not only CompData:
+      // the L2 also acks permission grants (MakeUnique & co).
+      ++delivered_lines_;
     }
   }
 
@@ -282,9 +394,76 @@ void ChiSnCore::present_next_flits() {
       std::copy(job.line.begin() + offset,
                 job.line.begin() + offset + kChiDataBytes, dat.data.begin());
       dat_out_ = {true, dat};
-      if (--job.beats_left == 0) reads_.pop_front();
+      if (--job.beats_left == 0) {
+        compack_pending_.push_back(job.txn_id);
+        if (compack_pending_.size() > kCompackTrackLimit) {
+          compack_pending_.pop_front();
+        }
+        ++delivered_lines_;
+        reads_.pop_front();
+      }
     }
   }
+}
+
+std::string ChiSnCore::outstanding_summary() const {
+  std::ostringstream out;
+  out << "SN outstanding: " << reads_.size() << " read(s), "
+      << writes_.size() << " write(s), " << grants_.size() << " grant(s), "
+      << (compack_pending_.size() >= kCompackTrackLimit ? ">= " : "")
+      << compack_pending_.size() << " unacked CompData line(s)";
+  if (rsp_out_.valid || dat_out_.valid) {
+    out << "; presented and waiting DUT ready:";
+    if (rsp_out_.valid) {
+      out << " RSP op=0x" << std::hex << rsp_out_.bits.opcode << " txn "
+          << rsp_out_.bits.txn_id << std::dec;
+    }
+    if (dat_out_.valid) {
+      out << " CompData txn " << dat_out_.bits.txn_id << " dataID "
+          << dat_out_.bits.data_id;
+    }
+  }
+  // Oldest entries first: the first stuck transaction is usually the story.
+  struct Entry {
+    uint64_t age;
+    std::string line;
+  };
+  std::vector<Entry> entries;
+  for (const auto& read : reads_) {
+    std::ostringstream line;
+    line << "read txn " << read.txn_id << " addr 0x" << std::hex
+         << read.addr << std::dec << " waiting CompData (" << read.beats_left
+         << "/" << read.total_beats << " beats left)";
+    entries.push_back({cycle_ - read.fired_cycle, line.str()});
+  }
+  for (const auto& write : writes_) {
+    std::ostringstream line;
+    line << "write txn " << write.req_txn_id << " (dbID " << write.db_id
+         << ") addr 0x" << std::hex << write.addr << std::dec;
+    if (!write.dbid_sent) {
+      line << " waiting DBIDResp grant";
+    } else {
+      line << " waiting DAT beats (" << write.beats_received << "/"
+           << write.beats_expected;
+      if (!write.comp_sent) line << ", then Comp";
+      line << ")";
+    }
+    entries.push_back({cycle_ - write.fired_cycle, line.str()});
+  }
+  for (const auto& grant : grants_) {
+    std::ostringstream line;
+    line << "grant txn " << grant.txn_id << " addr 0x" << std::hex
+         << grant.addr << std::dec << " waiting Comp";
+    entries.push_back({cycle_ - grant.fired_cycle, line.str()});
+  }
+  std::stable_sort(entries.begin(), entries.end(),
+                   [](const Entry& a, const Entry& b) { return a.age > b.age; });
+  const size_t shown = entries.size() < 4 ? entries.size() : 4;
+  for (size_t i = 0; i < shown; ++i) {
+    out << "; [" << entries[i].age << " cycles] " << entries[i].line;
+  }
+  if (entries.size() > shown) out << "; (+ " << (entries.size() - shown) << " more)";
+  return out.str();
 }
 
 void ChiSnCore::fail(const std::string& message) {

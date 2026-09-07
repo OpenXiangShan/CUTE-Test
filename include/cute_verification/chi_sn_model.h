@@ -37,6 +37,9 @@ class ChiSnModel : public DutMemoryModel {
   void observe_handshakes() override;
 
   const std::string& last_error() const override { return core_.error(); }
+  std::string outstanding_summary() const override {
+    return core_.outstanding_summary();
+  }
 
  private:
   CUTE_MODEL_CLASS* dut_;

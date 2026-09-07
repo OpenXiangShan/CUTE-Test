@@ -140,6 +140,8 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
               << " cycles (observed 0x" << std::hex << result.release_mask
               << ", task busy seen " << std::boolalpha << task_busy_seen
               << ", task busy now " << emu.agent().task_busy() << ')';
+      const std::string outstanding = emu.memory().outstanding_summary();
+      if (!outstanding.empty()) message << " [" << outstanding << ']';
       result.passed = false;
       result.message = message.str();
       result.cycle_count = emu.cycle_count();

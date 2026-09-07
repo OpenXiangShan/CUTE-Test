@@ -128,6 +128,7 @@ void ChiSnModel::observe_handshakes() {
     dat.txn_id = dut_->io_chi_tx_dat_bits_txnID;
     dat.data_id = dut_->io_chi_tx_dat_bits_dataID / 2;
     dat.be = dut_->io_chi_tx_dat_bits_be;
+    dat.data_check = dut_->io_chi_tx_dat_bits_dataCheck;
     for (size_t word = 0; word < 8; ++word) {
       const uint32_t packed = dut_->io_chi_tx_dat_bits_data[word];
       for (size_t b = 0; b < 4; ++b) {

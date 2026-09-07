@@ -294,7 +294,8 @@ module cute_vcs_tb_l2;
     input logic [11:0] tx_rsp_txn,
     input logic tx_dat_valid, input logic [3:0] tx_dat_opcode,
     input logic [11:0] tx_dat_txn, input logic [1:0] tx_dat_dataid,
-    input logic [31:0] tx_dat_be, input logic [255:0] tx_dat_data,
+    input logic [31:0] tx_dat_be, input logic [31:0] tx_dat_check,
+    input logic [255:0] tx_dat_data,
     input logic rx_rsp_ready, input logic rx_dat_ready
   );
   import "DPI-C" function bit cute_vcs_l2_done();
@@ -353,7 +354,8 @@ module cute_vcs_tb_l2;
       io_chi_tx_rsp_bits_txnID,
       io_chi_tx_dat_valid, io_chi_tx_dat_bits_opcode,
       io_chi_tx_dat_bits_txnID, io_chi_tx_dat_bits_dataID,
-      io_chi_tx_dat_bits_be, io_chi_tx_dat_bits_data,
+      io_chi_tx_dat_bits_be, io_chi_tx_dat_bits_dataCheck,
+      io_chi_tx_dat_bits_data,
       io_chi_rx_rsp_ready, io_chi_rx_dat_ready
     );
     if (cute_vcs_l2_done()) begin

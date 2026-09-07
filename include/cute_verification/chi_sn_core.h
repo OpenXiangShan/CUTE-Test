@@ -72,6 +72,7 @@ struct ChiDat {
   uint32_t txn_id = 0;
   uint32_t data_id = 0;  // 0/1: which 32B half of the 64B line
   uint32_t be = 0;       // byte enable, bit i covers data[i]
+  uint32_t data_check = 0;  // odd parity per byte, bit i covers data[i]
   std::array<uint8_t, kChiDataBytes> data{};
 };
 
@@ -118,6 +119,13 @@ class ChiSnCore {
   // Protocol violations observed by the model itself.
   const std::string& error() const { return error_; }
 
+  // Watchdog support: a human-readable snapshot of what the SN is still
+  // holding, oldest transaction first. Appended by the runners to
+  // completion-timeout messages so a stalled case points at the exact
+  // txnID / address / wait-state instead of only a release-mask mismatch.
+  // Non-fatal by design: an old transaction is a symptom, not a verdict.
+  std::string outstanding_summary() const;
+
   // Counters (used by self-test assertions and later checkers).
   uint64_t compack_count() const { return compack_count_; }
   uint64_t accepted_reads() const { return accepted_reads_; }
@@ -144,6 +152,7 @@ class ChiSnCore {
     uint32_t beats_left = 0;      // remaining CompData beats to emit
     std::array<uint8_t, kChiLineBytes> line{};
     uint64_t ready_cycle = 0;
+    uint64_t fired_cycle = 0;     // REQ handshake cycle, for age reporting
   };
 
   struct PendingWrite {
@@ -152,19 +161,24 @@ class ChiSnCore {
     uint64_t addr = 0;
     uint32_t beats_expected = 0;
     uint32_t beats_received = 0;
+    uint32_t beats_mask = 0;   // dataID bits already seen (dup detection)
+    uint32_t last_data_id = 0; // beats must arrive in ascending dataID order
     bool partial = false;      // WriteNoSnpPtl honours the DAT be field
     bool merged = false;       // grant uses CompDBIDResp (write-back class)
     bool dbid_sent = false;
     bool data_complete = false;
     bool comp_sent = false;
     uint64_t ready_cycle = 0;  // earliest cycle the DBIDResp may be sent
+    uint64_t fired_cycle = 0;
   };
 
   // Permission / CMO requests (MakeUnique, CleanShared, ...) need a plain
   // Comp on rx_rsp: no data beats and no DBID grant.
   struct PendingGrant {
     uint32_t txn_id = 0;
+    uint64_t addr = 0;
     uint64_t ready_cycle = 0;
+    uint64_t fired_cycle = 0;
   };
 
   void fail(const std::string& message);
@@ -179,6 +193,14 @@ class ChiSnCore {
   std::vector<PendingWrite> writes_;
   std::deque<PendingGrant> grants_;
   std::vector<uint32_t> free_dbids_;
+
+  // txnIDs whose CompData has been fully delivered and may still be CompAcked.
+  // Bounded so a requester that never acks cannot grow it without limit.
+  std::deque<uint32_t> compack_pending_;
+  // Total delivered Comp-class responses (CompData lines plus permission
+  // grant Comps): the volume bound backing the CompAck check when the
+  // requester keys its acks by a hardwired txnID of 0.
+  uint64_t delivered_lines_ = 0;
 
   Flit<ChiRsp> rsp_out_;
   Flit<ChiDat> dat_out_;

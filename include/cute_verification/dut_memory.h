@@ -34,6 +34,12 @@ class DutMemoryModel : public MemoryReader {
 
   // Non-empty after the model detected a protocol violation.
   virtual const std::string& last_error() const = 0;
+
+  // Watchdog detail for failure messages: what the memory side is still
+  // holding (transactions, addresses, wait states). Empty by default for
+  // models without transaction-level tracking; appended by the runners to
+  // completion-timeout diagnostics.
+  virtual std::string outstanding_summary() const { return std::string(); }
 };
 
 }  // namespace cute::verification

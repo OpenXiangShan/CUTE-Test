@@ -202,6 +202,7 @@ class Runner {
                const svLogicVecVal* tx_dat_txn,
                const svLogicVecVal* tx_dat_dataid,
                const svLogicVecVal* tx_dat_be,
+               const svLogicVecVal* tx_dat_check,
                const svLogicVecVal* tx_dat_data, svLogic rx_rsp_ready,
                svLogic rx_dat_ready) {
     if (done_) return;
@@ -230,6 +231,7 @@ class Runner {
       dat.txn_id = static_cast<uint32_t>(get_vector(tx_dat_txn, 1));
       dat.data_id = static_cast<uint32_t>(get_vector(tx_dat_dataid, 1)) / 2;
       dat.be = static_cast<uint32_t>(get_vector(tx_dat_be, 1));
+      dat.data_check = static_cast<uint32_t>(get_vector(tx_dat_check, 1));
       for (size_t word = 0; word < 8; ++word) {
         const uint32_t packed = static_cast<uint32_t>(
             get_vector(tx_dat_data + word, 1));
@@ -286,7 +288,8 @@ class Runner {
                 << std::dec << completion.timeout << " cycles (observed 0x"
                 << std::hex << release_mask_ << std::dec
                 << ", task busy seen " << std::boolalpha << task_busy_seen_
-                << ", task busy now " << is_one(task_busy) << ")";
+                << ", task busy now " << is_one(task_busy) << ") ["
+                << core_.outstanding_summary() << ']';
         fail(message.str());
       }
       return;
@@ -437,13 +440,13 @@ extern "C" void cute_vcs_l2_observe(
     const svLogicVecVal* tx_rsp_txn, svLogic tx_dat_valid,
     const svLogicVecVal* tx_dat_opcode, const svLogicVecVal* tx_dat_txn,
     const svLogicVecVal* tx_dat_dataid, const svLogicVecVal* tx_dat_be,
-    const svLogicVecVal* tx_dat_data, svLogic rx_rsp_ready,
-    svLogic rx_dat_ready) {
+    const svLogicVecVal* tx_dat_check, const svLogicVecVal* tx_dat_data,
+    svLogic rx_rsp_ready, svLogic rx_dat_ready) {
   runner.observe(amu_ready, mrelease_valid, mrelease, task_busy, tx_req_valid,
                  tx_req_opcode, tx_req_txn, tx_req_size, tx_req_addr,
                  tx_rsp_valid, tx_rsp_opcode, tx_rsp_txn, tx_dat_valid,
                  tx_dat_opcode, tx_dat_txn, tx_dat_dataid, tx_dat_be,
-                 tx_dat_data, rx_rsp_ready, rx_dat_ready);
+                 tx_dat_check, tx_dat_data, rx_rsp_ready, rx_dat_ready);
 }
 
 extern "C" unsigned char cute_vcs_l2_done() { return runner.done() ? 1 : 0; }
