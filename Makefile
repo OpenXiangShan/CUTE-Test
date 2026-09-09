@@ -54,6 +54,7 @@ ifneq ($(strip $(CUTE_PATH_ABS)),)
 CUTE_TEST_GEN_INPUTS := $(shell \
 	find "$(CUTE_PATH_ABS)/src" \
 		"$(CUTE_PATH_ABS)/coupledL2/src" \
+		"$(CUTE_PATH_ABS)/XSAICache/src" \
 		"$(CUTE_PATH_ABS)/rocket-chip/src" \
 		"$(CUTE_PATH_ABS)/utility/src" \
 		-type f -name '*.scala' 2>/dev/null) \
