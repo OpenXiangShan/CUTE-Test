@@ -1,0 +1,3 @@
+$ /nfs/home/xiaokaiyuan/Project/CUTE-Test/build/cmake/cute_sequence_runner --case /nfs/home/xiaokaiyuan/Project/CUTE-Test/repro/sweep/cases/s2_ab_r32.json
+
+sweep-s2_ab-r32: accepted 65 operations in 7637 cycles
