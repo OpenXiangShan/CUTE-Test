@@ -1,0 +1,273 @@
+ssh "xiaokaiyuan@172.28.10.101" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"/nfs/home/xiaokaiyuan/Project/CUTE-Test\" && CUTE_TEST_TOP=\"TestTopWithL2\" \"/nfs/home/xiaokaiyuan/Project/CUTE-Test/vcs/run_vcs.sh\" case \"/nfs/home/xiaokaiyuan/Project/CUTE-Test/repro/repro_matrix_hintqueue_v3.json\"'"
+                         Chronologic VCS (TM)
+       Version Q-2020.03-SP2_Full64 -- Tue Sep 15 11:06:49 2026
+               Copyright (c) 1991-2020 by Synopsys Inc.
+                         ALL RIGHTS RESERVED
+
+This program is proprietary and confidential information of Synopsys Inc.
+and may be used and disclosed only as authorized in a license agreement
+controlling such use and disclosure.
+
+Parsing design file 'Cute2TL.sv'
+Parsing design file 'MMIOBridgeEntry.sv'
+Parsing design file 'MMIOBridgeEntry_2.sv'
+Parsing design file 'MMIOBridgeEntry_4.sv'
+Parsing design file 'MMIOBridgeEntry_8.sv'
+Parsing design file 'FastArbiter.sv'
+Parsing design file 'TwoLevelRRArbiter.sv'
+Parsing design file 'Arbiter16_CHIDAT.sv'
+Parsing design file 'Arbiter16_TLBundleD.sv'
+Parsing design file 'MMIOBridge.sv'
+Parsing design file 'SinkA.sv'
+Parsing design file 'SinkC.sv'
+Parsing design file 'ram_16x77.sv'
+Parsing design file 'Queue16_GrantQueueTask.sv'
+Parsing design file 'ram_data_16x256.sv'
+Parsing design file 'Queue16_GrantQueueData.sv'
+Parsing design file 'GrantBuffer.sv'
+Parsing design file 'ram_16x148.sv'
+Parsing design file 'Queue16_CHIREQ.sv'
+Parsing design file 'TXREQ.sv'
+Parsing design file 'ram_16x78.sv'
+Parsing design file 'Queue16_TaskBundle.sv'
+Parsing design file 'Queue16_DSBeat.sv'
+Parsing design file 'TXDAT.sv'
+Parsing design file 'ram_16x73.sv'
+Parsing design file 'Queue16_CHIRSP.sv'
+Parsing design file 'TXRSP.sv'
+Parsing design file 'ram_2x98.sv'
+Parsing design file 'Queue2_CHISNP.sv'
+Parsing design file 'RXSNP.sv'
+Parsing design file 'RXDAT.sv'
+Parsing design file 'RXRSP.sv'
+Parsing design file 'sram_array_1p64x132m33s1h0l1_l2_tag.sv'
+Parsing design file 'SRAMTemplate.sv'
+Parsing design file 'SplittedSRAM.sv'
+Parsing design file 'sram_array_1p64x72m9s1h0l1_l2_meta.sv'
+Parsing design file 'SRAMTemplate_2.sv'
+Parsing design file 'sram_array_1p64x16m16s1h0l1_l2_repl.sv'
+Parsing design file 'SRAMTemplate_3.sv'
+Parsing design file 'sram_array_1p64x8m1s1h0l1_l2_orgb.sv'
+Parsing design file 'SRAMTemplate_4.sv'
+Parsing design file 'Directory.sv'
+Parsing design file 'sram_array_1p512x128m128s1h0l1_l2_dat.sv'
+Parsing design file 'SRAMTemplate_5.sv'
+Parsing design file 'extern_modules.sv'
+Parsing design file 'GatedSplittedSRAM.sv'
+Parsing design file 'DataStorage.sv'
+Parsing design file 'PutBuffer.sv'
+Parsing design file 'MSHRBuffer.sv'
+Parsing design file 'RequestArb.sv'
+Parsing design file 'ram_16x7.sv'
+Parsing design file 'Queue16_HintQueueEntry.sv'
+Parsing design file 'ram_4x8.sv'
+Parsing design file 'Queue4_HintQueueEntry.sv'
+Parsing design file 'Arbiter3_HintQueueEntry.sv'
+Parsing design file 'CustomL1Hint.sv'
+Parsing design file 'Arbiter3_TaskWithData.sv'
+Parsing design file 'Arbiter3_CHIREQ.sv'
+Parsing design file 'Arbiter3_TaskBundle.sv'
+Parsing design file 'MainPipe.sv'
+Parsing design file 'FastArbiter_4.sv'
+Parsing design file 'TwoLevelRRArbiter_2.sv'
+Parsing design file 'Queue1_ChosenQBundle.sv'
+Parsing design file 'RequestBuffer.sv'
+Parsing design file 'MSHR.sv'
+Parsing design file 'MSHRSelector.sv'
+Parsing design file 'FastArbiter_8.sv'
+Parsing design file 'TwoLevelRRArbiter_4.sv'
+Parsing design file 'FastArbiter_10.sv'
+Parsing design file 'TwoLevelRRArbiter_5.sv'
+Parsing design file 'SourceB.sv'
+Parsing design file 'FastArbiter_12.sv'
+Parsing design file 'TwoLevelRRArbiter_6.sv'
+Parsing design file 'FastArbiter_14.sv'
+Parsing design file 'TwoLevelRRArbiter_7.sv'
+Parsing design file 'MSHRCtl.sv'
+Parsing design file 'Slice.sv'
+Parsing design file 'FastArbiter_114.sv'
+Parsing design file 'FastArbiter_115.sv'
+Parsing design file 'TwoLevelRRArbiter_57.sv'
+Parsing design file 'FastArbiter_117.sv'
+Parsing design file 'ram_142x15.sv'
+Parsing design file 'Queue142_PCrdGranted.sv'
+Parsing design file 'ram_2x15.sv'
+Parsing design file 'Queue2_PCrdGranted.sv'
+Parsing design file 'FastArbiter_118.sv'
+Parsing design file 'TwoLevelRRArbiter_58.sv'
+Parsing design file 'Queue1_CHIRSP.sv'
+Parsing design file 'Pipeline.sv'
+Parsing design file 'Queue1_CHIDAT.sv'
+Parsing design file 'Pipeline_1.sv'
+Parsing design file 'TopDownMonitor.sv'
+Parsing design file 'CoupledL2.sv'
+Parsing design file 'TLXbar.sv'
+Parsing design file 'sram_array_1p32x256m8s1h0l1_cute_abmat.sv'
+Parsing design file 'SRAMTemplate_72.sv'
+Parsing design file 'ABMatrixReg.sv'
+Parsing design file 'ADataController.sv'
+Parsing design file 'ram_128x518.sv'
+Parsing design file 'Queue128_Entry.sv'
+Parsing design file 'ram_2x709.sv'
+Parsing design file 'Queue2_MMURequestIO.sv'
+Parsing design file 'TransAlignPipe.sv'
+Parsing design file 'TransAlignPipe_1.sv'
+Parsing design file 'TransAlignPipe_2.sv'
+Parsing design file 'TransAlignPipe_3.sv'
+Parsing design file 'TransAlignPipe_4.sv'
+Parsing design file 'TransAlignPipe_5.sv'
+Parsing design file 'TransAlignPipe_6.sv'
+Parsing design file 'TransAlignPipe_7.sv'
+Parsing design file 'OOORouter.sv'
+Parsing design file 'MultiChannelsABMemLoader_AML_8bank_8req_1resp.sv'
+Parsing design file 'AML_8bank_8req_1respWrapper_Multi.sv'
+Parsing design file 'BDataController.sv'
+Parsing design file 'BMemoryLoader.sv'
+Parsing design file 'BML_8bank_8req_1resp_legacyWrapper_Legacy.sv'
+Parsing design file 'sram_array_1p128x256m8s1h0l1_cute_cmat.sv'
+Parsing design file 'SRAMTemplate_104.sv'
+Parsing design file 'CMatrixReg.sv'
+Parsing design file 'CDataController.sv'
+Parsing design file 'ram_8x521.sv'
+Parsing design file 'Queue8_FillBundle.sv'
+Parsing design file 'ram_4x512.sv'
+Parsing design file 'Queue4_UInt512.sv'
+Parsing design file 'MultiChannelsCMemLoader.sv'
+Parsing design file 'CML_CLoad_8bank_8req_1resp_CStore_8bank_2req_2respWrapper_Multi.sv'
+Parsing design file 'ram_8x172.sv'
+Parsing design file 'Queue8_DecodedAmuCtrlEntry.sv'
+Parsing design file 'TaskController.sv'
+Parsing design file 'CmpTreeP0.sv'
+Parsing design file 'FReduceMACPipe0.sv'
+Parsing design file 'CmpTreeP1.sv'
+Parsing design file 'FReduceMACPipe1.sv'
+Parsing design file 'FReduceMACPipe2.sv'
+Parsing design file 'FReduceMACPipe3.sv'
+Parsing design file 'CLZ.sv'
+Parsing design file 'FReduceMACPipe4.sv'
+Parsing design file 'FVecDecoder.sv'
+Parsing design file 'FReducePE.sv'
+Parsing design file 'MatrixTE.sv'
+Parsing design file 'LocalMMU.sv'
+Parsing design file 'OmegaSwitch.sv'
+Parsing design file 'OmegaResponseRouter_AML_8bank_8req_1resp_8to1_banks8.sv'
+Parsing design file 'ram_32x577.sv'
+Parsing design file 'Queue32_RoutedResponse.sv'
+Parsing design file 'ResponseChannelBridge_AML_8bank_8req_1resp_8in_1resp_8banks.sv'
+Parsing design file 'Arbiter8_MMUResponseIO.sv'
+Parsing design file 'OmegaResponseRouter_CLoad_8bank_8req_1resp_8to1_banks8.sv'
+Parsing design file 'ResponseChannelBridge_CLoad_8bank_8req_1resp_8in_1resp_8banks.sv'
+Parsing design file 'Arbiter4_MMURequestIO.sv'
+Parsing design file 'OmegaResponseRouter_CStore_8bank_2req_2resp_8to2_banks8.sv'
+Parsing design file 'Queue16_RoutedResponse.sv'
+Parsing design file 'ResponseChannelBridge_CStore_8bank_2req_2resp_8in_2resp_8banks.sv'
+Parsing design file 'CUTEV2Top.sv'
+Parsing design file 'TestTopWithL2.sv'
+Parsing design file 'array.sv'
+Parsing design file 'array_0.sv'
+Parsing design file 'array_1.sv'
+Parsing design file 'array_2.sv'
+Parsing design file 'array_3.sv'
+Parsing design file 'array_4.sv'
+Parsing design file 'array_5.sv'
+Parsing design file './ClockGate.sv'
+Parsing design file 'array_0_ext.v'
+Parsing design file 'array_1_ext.v'
+Parsing design file 'array_2_ext.v'
+Parsing design file 'array_3_ext.v'
+Parsing design file 'array_4_ext.v'
+Parsing design file 'array_5_ext.v'
+Parsing design file 'array_ext.v'
+Parsing design file '/nfs/home/xiaokaiyuan/Project/CUTE-Test/vcs/vcs_tb_l2.sv'
+Top Level Modules:
+       cute_vcs_tb_l2
+TimeScale is 1 ns / 1 ps
+Starting vcs inline pass...
+
+
+Note-[VCS_PARAL] Parallel code-gen enabled
+  VCS is running with parallel code generation(-j)...
+
+69 modules and 0 UDP read.
+recompiling module MSHRBuffer
+recompiling module MMIOBridgeEntry
+recompiling module DataStorage
+recompiling module GrantBuffer
+recompiling module FastArbiter_8
+recompiling module MMIOBridgeEntry_2
+recompiling module Queue2_MMURequestIO
+recompiling module BML_8bank_8req_1resp_legacyWrapper_Legacy
+recompiling module MainPipe
+recompiling module MSHR
+recompiling module TXDAT
+recompiling module Directory
+recompiling module TransAlignPipe_4
+recompiling module MatrixTE
+recompiling module TransAlignPipe_6
+recompiling module CML_CLoad_8bank_8req_1resp_CStore_8bank_2req_2respWrapper_Multi
+recompiling module Queue2_PCrdGranted
+recompiling module TopDownMonitor
+recompiling module TXRSP
+recompiling module CDataController
+recompiling module SRAMTemplate_72
+recompiling module Queue4_UInt512
+recompiling module AML_8bank_8req_1respWrapper_Multi
+recompiling module OmegaResponseRouter_CLoad_8bank_8req_1resp_8to1_banks8
+recompiling module TXREQ
+recompiling module TransAlignPipe_3
+recompiling module SRAMTemplate
+recompiling module TransAlignPipe_7
+recompiling module Queue32_RoutedResponse
+recompiling module SRAMTemplate_104
+recompiling module FReduceMACPipe3
+recompiling module FastArbiter_117
+recompiling module RequestBuffer
+recompiling module FReducePE
+recompiling module TaskController
+recompiling module OOORouter
+recompiling module SinkA
+recompiling module SinkC
+recompiling module TransAlignPipe_5
+recompiling module PutBuffer
+recompiling module FReducePE
+recompiling module Pipeline_1
+recompiling module cute_vcs_tb_l2
+recompiling module TransAlignPipe
+recompiling module TransAlignPipe_1
+recompiling module TLXbar
+recompiling module BDataController
+recompiling module ResponseChannelBridge_AML_8bank_8req_1resp_8in_1resp_8banks
+recompiling module ResponseChannelBridge_CStore_8bank_2req_2resp_8in_2resp_8banks
+recompiling module ResponseChannelBridge_CLoad_8bank_8req_1resp_8in_1resp_8banks
+recompiling module FReduceMACPipe4
+recompiling module TransAlignPipe_2
+recompiling module Arbiter4_MMURequestIO
+recompiling module Cute2TL
+recompiling module Queue32_RoutedResponse
+recompiling module RXRSP
+recompiling module FVecDecoder
+recompiling module Slice
+recompiling module ADataController
+recompiling module Queue8_FillBundle
+recompiling module Arbiter8_MMUResponseIO
+recompiling module MMIOBridge
+recompiling module MMIOBridgeEntry_8
+recompiling module Queue128_Entry
+recompiling module Queue16_RoutedResponse
+recompiling module CUTEV2Top
+recompiling module CMatrixReg
+recompiling module MMIOBridgeEntry_4
+recompiling module Queue142_PCrdGranted
+recompiling module Pipeline
+recompiling module RXDAT
+rm -f _cuarc*.so _csrc*.so pre_vcsobj_*.so share_vcsobj_*.so
+/usr/bin/g++ -w  -pipe -fPIC -std=c++11 -I/nfs/home/xiaokaiyuan/Project/CUTE-Test/include -I/nfs/home/xiaokaiyuan/Project/CUTE-Test/third_party -O -I/nfs/tools/synopsys/vcs/Q-2020.03-SP2/include    -c /nfs/home/xiaokaiyuan/Project/CUTE-Test/vcs/cute_vcs_dpi_l2.cpp
+/usr/bin/g++ -w  -pipe -fPIC -std=c++11 -I/nfs/home/xiaokaiyuan/Project/CUTE-Test/include -I/nfs/home/xiaokaiyuan/Project/CUTE-Test/third_party -O -I/nfs/tools/synopsys/vcs/Q-2020.03-SP2/include    -c /nfs/home/xiaokaiyuan/Project/CUTE-Test/src/sequence_format.cpp
+/usr/bin/g++ -w  -pipe -fPIC -std=c++11 -I/nfs/home/xiaokaiyuan/Project/CUTE-Test/include -I/nfs/home/xiaokaiyuan/Project/CUTE-Test/third_party -O -I/nfs/tools/synopsys/vcs/Q-2020.03-SP2/include    -c /nfs/home/xiaokaiyuan/Project/CUTE-Test/src/scoreboard.cpp
+/usr/bin/g++ -w  -pipe -fPIC -std=c++11 -I/nfs/home/xiaokaiyuan/Project/CUTE-Test/include -I/nfs/home/xiaokaiyuan/Project/CUTE-Test/third_party -O -I/nfs/tools/synopsys/vcs/Q-2020.03-SP2/include    -c /nfs/home/xiaokaiyuan/Project/CUTE-Test/src/chi_sn_core.cpp
+cc1: warning: command line option '-std=c++11' is valid for C++/ObjC++ but not for C [enabled by default]
+if [ -x /nfs/home/xiaokaiyuan/Project/CUTE-Test/build-it/vcs/test/simv ]; then chmod a-x /nfs/home/xiaokaiyuan/Project/CUTE-Test/build-it/vcs/test/simv; fi
+/usr/bin/g++  -o /nfs/home/xiaokaiyuan/Project/CUTE-Test/build-it/vcs/test/simv      -ldl -rdynamic  -Wl,-rpath='$ORIGIN'/simv.daidir -Wl,-rpath=./simv.daidir -Wl,-rpath=/nfs/tools/synopsys/vcs/Q-2020.03-SP2/linux64/lib -L/nfs/tools/synopsys/vcs/Q-2020.03-SP2/linux64/lib  -Wl,-rpath-link=./  /usr/lib64/libnuma.so.1 cute_vcs_dpi_l2.o sequence_format.o scoreboard.o chi_sn_core.o   objs/amcQw_d.o   _31441_archive_1.so _31909_archive_1.so _31910_archive_1.so _31911_archive_1.so _31912_archive_1.so _31913_archive_1.so _31914_archive_1.so _31915_archive_1.so _31916_archive_1.so _31917_archive_1.so _31918_archive_1.so _31919_archive_1.so _31920_archive_1.so _31921_archive_1.so _31922_archive_1.so _31923_archive_1.so  SIM_l.o      rmapats_mop.o rmapats.o rmar.o rmar_nd.o  rmar_llvm_0_1.o rmar_llvm_0_0.o          -lvirsim -lerrorinf -lsnpsmalloc -lvfs    -lvcsnew -lsimprofile -luclinative /nfs/tools/synopsys/vcs/Q-2020.03-SP2/linux64/lib/vcs_tls.o   -Wl,-whole-archive  -lvcsucli    -Wl,-no-whole-archive       ./../simv.daidir/vc_hdrs.o    /nfs/tools/synopsys/vcs/Q-2020.03-SP2/linux64/lib/vcs_save_restore_new.o -ldl  -lc -lm -lpthread -ldl 
+/nfs/home/xiaokaiyuan/Project/CUTE-Test/build-it/vcs/test/simv up to date
+CPU time: 11.052 seconds to compile + 1.053 seconds to elab + 4.469 seconds to link
+repro-matrix-hintqueue-v3: accepted 25 operations in 10486 cycles
