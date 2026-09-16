@@ -24,6 +24,30 @@ uint32_t capture_release(CuteEmu& emu) {
   return mask;
 }
 
+// Completion-class milestone stamp for the progress watchdog: accepted amu
+// commands, mrelease pulses and memory-side completions (see watchdog.h for
+// why request-side churn is excluded).
+uint64_t milestone_stamp(CuteEmu& emu) {
+  return emu.agent().accepted_ctrl_count()
+       + emu.agent().mrelease_pulse_count()
+       + emu.memory().milestone_stamp();
+}
+
+std::string watchdog_message(CuteEmu& emu, uint32_t release_mask) {
+  const ProgressWatchdog& watchdog = emu.watchdog();
+  std::ostringstream message;
+  message << ProgressWatchdog::signature() << " "
+          << watchdog.limit() << " cycles (last progress at cycle "
+          << watchdog.last_progress_cycle() << ", phase " << watchdog.phase()
+          << "), ops accepted " << emu.agent().accepted_ctrl_count()
+          << ", task_busy " << std::boolalpha << emu.agent().task_busy()
+          << std::noboolalpha << ", release_mask 0x" << std::hex
+          << release_mask;
+  const std::string outstanding = emu.memory().outstanding_summary();
+  if (!outstanding.empty()) message << " [" << outstanding << ']';
+  return message.str();
+}
+
 }  // namespace
 
 SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) const {
@@ -36,6 +60,9 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
   }
 
   emu.reset();
+  // The emu may be reused across runs (unit tests); a fresh run starts
+  // unarmed and is armed once the first command is on its way.
+  emu.watchdog().disarm();
   bool task_busy_seen = emu.agent().task_busy();
   for (size_t index = 0; index < sequence.operations.size(); ++index) {
     const auto& operation = sequence.operations[index];
@@ -47,6 +74,10 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
       result.message = step + " could not be queued at cycle " + std::to_string(emu.cycle_count());
       result.cycle_count = emu.cycle_count();
       return result;
+    }
+    if (index == 0) {
+      emu.watchdog().arm(emu.cycle_count(), milestone_stamp(emu));
+      emu.watchdog().set_phase("issue");
     }
     if (dbg_seq_on()) {
       std::cerr << "[seq-dbg] cycle " << emu.cycle_count()
@@ -69,6 +100,12 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
         result.cycle_count = emu.cycle_count();
         return result;
       }
+      if (emu.watchdog().tripped()) {
+        result.passed = false;
+        result.message = watchdog_message(emu, result.release_mask);
+        result.cycle_count = emu.cycle_count();
+        return result;
+      }
     }
     accepted = accepted || !emu.agent().has_pending_amu_ctrl();
     if (!accepted) {
@@ -80,6 +117,9 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
       return result;
     }
     ++result.accepted_operations;
+    // Each accepted op legitimately buys up to kPerOpBudget quiet cycles of
+    // backend compute; keep the trip threshold ahead of that (see watchdog.h).
+    emu.watchdog().note_backlog(result.accepted_operations);
     if (dbg_seq_on()) {
       std::cerr << "[seq-dbg] cycle " << emu.cycle_count()
                 << " ACCEPTED op#" << index << " '" << operation.label << "'\n";
@@ -88,6 +128,7 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
 
   if (sequence.completion) {
     const auto& completion = *sequence.completion;
+    emu.watchdog().set_phase("completion");
     task_busy_seen = task_busy_seen || !completion.task_idle;
     bool completed = false;
     if (dbg_seq_on()) {
@@ -106,6 +147,12 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
         result.passed = false;
         result.message = "completion wait failed at cycle " +
                          std::to_string(emu.cycle_count()) + ": " + emu.error();
+        result.cycle_count = emu.cycle_count();
+        return result;
+      }
+      if (emu.watchdog().tripped()) {
+        result.passed = false;
+        result.message = watchdog_message(emu, result.release_mask);
         result.cycle_count = emu.cycle_count();
         return result;
       }
@@ -147,8 +194,14 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
       result.cycle_count = emu.cycle_count();
       return result;
     }
+    // Completion satisfied: the drain window that follows is expected to be
+    // quiet, so stop watching instead of flagging it as a deadlock.
+    emu.watchdog().disarm();
   }
 
+  // Sequences without a completion block stay armed through drain; drain is
+  // part of their observation window, not expected silence.
+  if (emu.watchdog().armed()) emu.watchdog().set_phase("drain");
   for (uint64_t cycle = 0; cycle < sequence.drain_cycles; ++cycle) {
     result.release_mask |= capture_release(emu);
     emu.cycle();
@@ -156,6 +209,12 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
     if (!emu.error().empty()) {
       result.passed = false;
       result.message = "drain failed at cycle " + std::to_string(emu.cycle_count()) + ": " + emu.error();
+      result.cycle_count = emu.cycle_count();
+      return result;
+    }
+    if (emu.watchdog().tripped()) {
+      result.passed = false;
+      result.message = watchdog_message(emu, result.release_mask);
       result.cycle_count = emu.cycle_count();
       return result;
     }
@@ -168,6 +227,17 @@ SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) con
             << std::hex << *sequence.expect_release_mask << ", observed 0x" << result.release_mask;
     result.passed = false;
     result.message = message.str();
+  }
+  if (emu.watchdog().enabled() && !emu.watchdog().tripped()) {
+    // Calibration hook (see watchdog.h): largest quiet gap between
+    // completion-class milestones; quiet_ holds the trailing gap after
+    // disarm.  Healthy cases must stay well under the limit.
+    uint64_t max_gap = emu.watchdog().max_quiet_cycles();
+    if (emu.watchdog().quiet_cycles() > max_gap) {
+      max_gap = emu.watchdog().quiet_cycles();
+    }
+    std::cerr << "watchdog: max quiet gap " << max_gap
+              << " cycles (limit " << emu.watchdog().limit() << ")\n";
   }
   result.cycle_count = emu.cycle_count();
   return result;

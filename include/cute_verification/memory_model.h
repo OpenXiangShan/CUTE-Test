@@ -38,6 +38,10 @@ class MemoryModel : public DutMemoryModel {
   void drive_inputs() override;
   void observe_handshakes() override;
   const std::string& last_error() const override { return memory_.last_error(); }
+  // D-channel deliveries plus matrix-data beats accepted by the DUT.
+  uint64_t milestone_stamp() const override;
+
+  uint64_t matrix_fire_count() const { return matrix_fire_count_; }
 
  private:
   struct MatrixResponse {
@@ -58,6 +62,7 @@ class MemoryModel : public DutMemoryModel {
   uint64_t cycle_ = 0;
   uint64_t response_latency_ = 0;
   uint64_t response_source_delay_ = 0;
+  uint64_t matrix_fire_count_ = 0;
 };
 
 }  // namespace cute::verification

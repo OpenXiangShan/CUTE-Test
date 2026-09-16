@@ -14,6 +14,11 @@ void MemoryModel::clear() {
   matrix_responses_.clear();
   matrix_active_ = false;
   cycle_ = 0;
+  matrix_fire_count_ = 0;
+}
+
+uint64_t MemoryModel::milestone_stamp() const {
+  return memory_.milestone_stamp() + matrix_fire_count_;
 }
 
 void MemoryModel::load(uint64_t address, const std::vector<uint8_t>& bytes) {
@@ -74,6 +79,7 @@ void MemoryModel::observe_handshakes() {
                 << dut_->io_matrix_data_in_bits_sourceId << std::dec << '\n';
     }
     matrix_active_ = false;
+    ++matrix_fire_count_;
   }
 
   TileLinkA request;

@@ -40,6 +40,12 @@ class DutMemoryModel : public MemoryReader {
   // models without transaction-level tracking; appended by the runners to
   // completion-timeout diagnostics.
   virtual std::string outstanding_summary() const { return std::string(); }
+
+  // Completion-class event total for the progress watchdog (delivered
+  // responses, write beats, matrix data). Monotonically increasing; 0 for
+  // models without tracking. Request-side churn must never be counted here
+  // (see watchdog.h for the churn/completion distinction).
+  virtual uint64_t milestone_stamp() const { return 0; }
 };
 
 }  // namespace cute::verification

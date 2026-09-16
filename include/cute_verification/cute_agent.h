@@ -41,6 +41,13 @@ class CuteAgent {
   bool task_busy() const;
   uint32_t observed_mrelease_mask() const { return observed_mrelease_mask_; }
 
+  // Completion-class counters for the progress watchdog (see watchdog.h):
+  // accepted amu commands and mrelease pulses.  The pulse count differs from
+  // observed_mrelease_mask_: the mask ORs and saturates, so a second pulse
+  // on an already-set bit would look like silence.
+  uint64_t accepted_ctrl_count() const { return accepted_ctrl_count_; }
+  uint64_t mrelease_pulse_count() const { return mrelease_pulse_count_; }
+
  private:
   CUTE_MODEL_CLASS* dut_;
   bool amu_pending_ = false;
@@ -50,6 +57,8 @@ class CuteAgent {
   MatrixData matrix_data_{};
 #endif
   uint32_t observed_mrelease_mask_ = 0;
+  uint64_t accepted_ctrl_count_ = 0;
+  uint64_t mrelease_pulse_count_ = 0;
 };
 
 }  // namespace cute::verification

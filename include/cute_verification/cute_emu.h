@@ -7,6 +7,7 @@
 
 #include "cute_agent.h"
 #include "scoreboard.h"
+#include "watchdog.h"
 #if CUTE_TEST_WITH_L2
 #include "chi_sn_model.h"
 #else
@@ -66,6 +67,11 @@ class CuteEmu {
   ScoreboardReport check_results() const { return scoreboard_.check(memory_); }
   const std::string& error() const { return error_; }
 
+  // Progress watchdog; SequenceExecutor arms it after the first operation is
+  // sent. cycle() feeds it a completion-class milestone stamp every cycle
+  // (see watchdog.h), covering every path that advances the DUT.
+  ProgressWatchdog& watchdog() { return watchdog_; }
+
  private:
   void trace(uint64_t time);
 
@@ -84,6 +90,7 @@ class CuteEmu {
   MemoryModel memory_;
 #endif
   Scoreboard scoreboard_;
+  ProgressWatchdog watchdog_;
   bool coverage_written_ = false;
   std::string error_;
 };

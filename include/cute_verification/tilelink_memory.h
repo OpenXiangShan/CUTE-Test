@@ -74,6 +74,12 @@ class TileLinkMemory : public MemoryReader {
   void observe(const TileLinkA& request, bool d_ready);
   const std::string& last_error() const { return last_error_; }
 
+  // D-channel deliveries (responses the DUT actually took): completion-class
+  // events for the progress watchdog. A-channel acceptance is churn and is
+  // deliberately not counted (see watchdog.h).
+  uint64_t d_fire_count() const { return d_fire_count_; }
+  uint64_t milestone_stamp() const { return d_fire_count_; }
+
  private:
   struct Response {
     uint8_t opcode = 0;
@@ -109,6 +115,7 @@ class TileLinkMemory : public MemoryReader {
   uint64_t cycle_ = 0;
   uint64_t response_latency_ = 0;
   uint64_t response_source_delay_ = 0;
+  uint64_t d_fire_count_ = 0;
   TileLinkResponseOverride next_response_override_{};
   bool has_next_response_override_ = false;
 };

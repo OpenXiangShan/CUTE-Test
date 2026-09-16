@@ -15,6 +15,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <exception>
 #include <sstream>
 #include <string>
@@ -26,6 +27,7 @@
 #include "cute_verification/memory_reader.h"
 #include "cute_verification/sequence_format.h"
 #include "cute_verification/scoreboard.h"
+#include "cute_verification/watchdog.h"
 
 namespace {
 
@@ -42,6 +44,8 @@ constexpr uint64_t kResetCycles = 5;
 constexpr uint64_t kDefaultResponseLatency = 8;
 
 bool is_one(svLogic value) { return value == sv_1; }
+
+using cute::verification::ProgressWatchdog;
 
 uint64_t get_vector(const svLogicVecVal* value, size_t words) {
   uint64_t result = 0;
@@ -209,10 +213,18 @@ class Runner {
     ++cycles_;
     if (is_one(mrelease_valid)) {
       release_mask_ |= static_cast<uint32_t>(get_vector(mrelease, 1));
+      ++mrelease_pulse_count_;
     }
 
     if (phase_ == Phase::kReset) {
-      if (--reset_remaining_ == 0) phase_ = Phase::kIssue;
+      if (--reset_remaining_ == 0) {
+        phase_ = Phase::kIssue;
+        // First op is about to be driven; start watching from here.  The
+        // reset phase itself is expected silence, not a deadlock.
+        watchdog_.arm(cycles_, operation_index_ + mrelease_pulse_count_ +
+                                    core_.milestone_stamp());
+        watchdog_.set_phase("issue");
+      }
       return;
     }
 
@@ -254,12 +266,23 @@ class Runner {
       fail("CHI SN protocol checker: " + core_.error());
       return;
     }
+    // Single feed point for the progress watchdog: before the phase branches
+    // (each of which returns early), after the model has absorbed this
+    // cycle's handshakes.  Stamp = amu accepts + mrelease pulses + SN-side
+    // completions (see watchdog.h for the churn-exclusion rationale).
+    watchdog_.tick(cycles_, operation_index_ + mrelease_pulse_count_ +
+                                core_.milestone_stamp());
+    if (watchdog_.tripped()) {
+      fail(watchdog_message(is_one(task_busy)));
+      return;
+    }
 
     if (phase_ == Phase::kIssue) {
       if (amu_pending_) {
         if (is_one(amu_ready)) {
           amu_pending_ = false;
           ++operation_index_;
+          watchdog_.note_backlog(operation_index_);
           command_wait_ = 0;
           if (operation_index_ == test_.operations.size()) {
             begin_after_issue(task_busy);
@@ -280,6 +303,8 @@ class Runner {
       const bool idle = !completion.task_idle ||
                         (task_busy_seen_ && !is_one(task_busy));
       if (release_seen && idle) {
+        // Completion satisfied: drain is expected silence, stop watching.
+        watchdog_.disarm();
         begin_drain();
       } else if (++completion_wait_ >= completion.timeout) {
         std::ostringstream message;
@@ -320,12 +345,29 @@ class Runner {
     drain_remaining_ = 0;
     cycles_ = 0;
     release_mask_ = 0;
+    mrelease_pulse_count_ = 0;
     task_busy_seen_ = false;
     rsp_out_driven_ = false;
     dat_out_driven_ = false;
+    watchdog_ = ProgressWatchdog();
+    watchdog_.configure(ProgressWatchdog::default_limit_from_env());
     done_ = false;
     passed_ = true;
     message_.clear();
+  }
+
+  // Trip message for the progress watchdog; mirrors the Verilator
+  // SequenceExecutor wording (see sequence.cpp) so tooling greps one pattern.
+  std::string watchdog_message(bool task_busy) {
+    std::ostringstream message;
+    message << ProgressWatchdog::signature() << " "
+            << watchdog_.limit() << " cycles (last progress at cycle "
+            << watchdog_.last_progress_cycle() << ", phase "
+            << watchdog_.phase() << "), ops accepted " << operation_index_
+            << ", task_busy " << std::boolalpha << task_busy << std::noboolalpha
+            << ", release_mask 0x" << std::hex << release_mask_
+            << " [" << core_.outstanding_summary() << ']';
+    return message.str();
   }
 
   void prepare_operation() {
@@ -341,6 +383,7 @@ class Runner {
   void begin_after_issue(svLogic task_busy) {
     if (test_.completion) {
       phase_ = Phase::kCompletion;
+      watchdog_.set_phase("completion");
       task_busy_seen_ = !test_.completion->task_idle || is_one(task_busy);
       completion_wait_ = 0;
     } else {
@@ -350,6 +393,9 @@ class Runner {
 
   void begin_drain() {
     phase_ = Phase::kDrain;
+    // Reached without a completion block: drain is part of the observation
+    // window, so stay armed (with a corrected phase label).
+    if (watchdog_.armed()) watchdog_.set_phase("drain");
     drain_remaining_ = test_.drain_cycles;
     if (drain_remaining_ == 0) finish();
   }
@@ -373,6 +419,17 @@ class Runner {
     done_ = true;
     passed_ = true;
     phase_ = Phase::kDone;
+    if (watchdog_.enabled() && !watchdog_.tripped()) {
+      // Calibration hook (see watchdog.h); quiet_ holds the trailing gap
+      // after disarm, max_quiet_ the largest interior gap.
+      uint64_t max_gap = watchdog_.max_quiet_cycles();
+      if (watchdog_.quiet_cycles() > max_gap) {
+        max_gap = watchdog_.quiet_cycles();
+      }
+      std::fprintf(stderr, "watchdog: max quiet gap %llu cycles (limit %llu)\n",
+                   static_cast<unsigned long long>(max_gap),
+                   static_cast<unsigned long long>(watchdog_.limit()));
+    }
     std::ostringstream message;
     message << test_.name << ": accepted " << operation_index_
             << " operations in " << cycles_ << " cycles";
@@ -399,9 +456,11 @@ class Runner {
   uint64_t drain_remaining_ = 0;
   uint64_t cycles_ = 0;
   uint32_t release_mask_ = 0;
+  uint64_t mrelease_pulse_count_ = 0;
   bool task_busy_seen_ = false;
   bool rsp_out_driven_ = false;
   bool dat_out_driven_ = false;
+  ProgressWatchdog watchdog_;
   bool done_ = false;
   bool passed_ = false;
   std::string message_;

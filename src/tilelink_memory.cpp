@@ -26,6 +26,7 @@ void TileLinkMemory::clear() {
   write_active_ = false;
   last_error_.clear();
   cycle_ = 0;
+  d_fire_count_ = 0;
 }
 
 void TileLinkMemory::clear_responses() {
@@ -96,6 +97,7 @@ void TileLinkMemory::observe(const TileLinkA& request, bool d_ready) {
   if (has_driven_response_ && d_ready) {
     responses_.erase(responses_.begin() + static_cast<std::ptrdiff_t>(driven_response_));
     has_driven_response_ = false;
+    ++d_fire_count_;
   }
   if (!request.valid) return;
 

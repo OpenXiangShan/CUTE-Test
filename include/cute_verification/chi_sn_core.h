@@ -131,6 +131,18 @@ class ChiSnCore {
   uint64_t accepted_reads() const { return accepted_reads_; }
   uint64_t accepted_writes() const { return accepted_writes_; }
 
+  // Completion-class counters for the progress watchdog: rx rsp/dat flits
+  // actually taken by the DUT and accepted TXDAT write beats.  Request-side
+  // counters (accepted_reads/writes) are deliberately excluded -- issuing
+  // requests is churn, not completion (see watchdog.h).
+  uint64_t rsp_consumed_count() const { return rsp_consumed_count_; }
+  uint64_t dat_consumed_count() const { return dat_consumed_count_; }
+  uint64_t dat_tx_fire_count() const { return dat_tx_fire_count_; }
+  uint64_t milestone_stamp() const {
+    return compack_count_ + rsp_consumed_count_ + dat_consumed_count_
+        + dat_tx_fire_count_;
+  }
+
  private:
   template <typename T>
   struct Flit {
@@ -212,6 +224,9 @@ class ChiSnCore {
   uint64_t compack_count_ = 0;
   uint64_t accepted_reads_ = 0;
   uint64_t accepted_writes_ = 0;
+  uint64_t rsp_consumed_count_ = 0;
+  uint64_t dat_consumed_count_ = 0;
+  uint64_t dat_tx_fire_count_ = 0;
 
   std::string error_;
 };

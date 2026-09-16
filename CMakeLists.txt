@@ -214,9 +214,14 @@ if(NOT CUTE_WITH_L2)
   target_compile_options(cute_self_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+add_executable(watchdog_selftest tests/watchdog_selftest.cpp)
+target_link_libraries(watchdog_selftest PRIVATE cute_verification)
+target_compile_options(watchdog_selftest PRIVATE -Wall -Wextra -Wpedantic)
+
 include(CTest)
 add_test(NAME cute_smoke COMMAND cute_sim --cycles 8)
 add_test(NAME chi_sn_selftest COMMAND chi_sn_selftest)
+add_test(NAME watchdog_selftest COMMAND watchdog_selftest)
 add_test(NAME coverage_normalize_policy
   COMMAND ${CMAKE_COMMAND}
           -DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/normalizer-test

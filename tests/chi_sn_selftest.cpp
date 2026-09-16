@@ -105,6 +105,8 @@ int main() {
     expect(bytes_ok, "read: 64B payload matches memory_init");
     expect(sn.error().empty(), "read: no protocol error");
     expect(!sn.dat_out_valid(), "read: no extra beats after the line");
+    expect(sn.dat_consumed_count() == 2,
+           "read: two CompData consumes counted");
   }
 
   // ---- 2. WriteNoSnpFull: DBIDResp -> data(dbID) -> Comp, memory updated ----
@@ -165,6 +167,7 @@ int main() {
     });
     expect(got_dbid2, "write: DBID pool recycled for the next write");
     expect(sn.error().empty(), "write: no protocol error");
+    expect(sn.dat_tx_fire_count() == 2, "write: two DAT fires counted");
   }
 
   // ---- 3. WriteNoSnpPtl honours the byte enables ----
@@ -458,6 +461,76 @@ int main() {
            "summary: outstanding transactions listed");
     expect(busy.find("waiting") != std::string::npos,
            "summary: wait states named");
+  }
+
+  // ---- 12. Watchdog milestone counters (see watchdog.h): request-side churn
+  //          is not a milestone, completions count once, and consuming with
+  //          nothing valid must not count ----
+  {
+    ChiSnCore sn(2);
+    expect(sn.milestone_stamp() == 0, "watchdog: fresh model stamps zero");
+
+    sn.load(0x8000, ramp(0x00, 64));
+    sn.on_req_fire(ChiReq{kChiReadNoSnp, /*txn_id=*/95, 6, 0x8000});
+    expect(sn.milestone_stamp() == 0,
+           "watchdog: tx_req fire is not a milestone");
+
+    // Key the drain on the consume counter, not on idle outputs: with a
+    // nonzero response latency both outputs are idle at cycle 0 and an
+    // idleness predicate would exit before anything is delivered.
+    run_cycles(sn, [&] { return sn.dat_consumed_count() == 2; }, 100);
+    run_cycles(sn, [&] { return false; }, 20);  // drain any trailing RSP
+    const uint64_t after_read = sn.milestone_stamp();
+    expect(sn.dat_consumed_count() == 2,
+           "watchdog: read line delivered as two counted DAT consumes");
+    expect(sn.rsp_consumed_count() == 0,
+           "watchdog: ReadNoSnp delivers data only (no RSP)");
+    expect(after_read == 2, "watchdog: read stamp = the two consumes");
+    expect(sn.dat_tx_fire_count() == 0,
+           "watchdog: no write beats on a read");
+
+    sn.on_req_fire(ChiReq{kChiWriteNoSnpFull, /*txn_id=*/96, 6, 0x8100});
+    expect(sn.milestone_stamp() == after_read,
+           "watchdog: write request alone is not a milestone");
+    uint32_t db_id = 0;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid() && sn.rsp_out().opcode == kChiDbidResp) {
+        db_id = sn.rsp_out().db_id;
+        sn.rsp_out_consume();
+        return true;
+      }
+      return false;
+    });
+    expect(sn.milestone_stamp() > after_read,
+           "watchdog: DBIDResp consume counted");
+
+    ChiDat beat{};
+    beat.txn_id = db_id;
+    beat.be = 0xFFFFFFFFu;
+    beat.data_check = 0;
+    for (size_t i = 0; i < 32; ++i) beat.data[i] = uint8_t(0xF0 + i);
+    beat.data_check = odd_parity_of(beat);
+    const uint64_t before_beats = sn.milestone_stamp();
+    beat.data_id = 0;
+    sn.on_dat_fire(beat);
+    beat.data_id = 1;
+    sn.on_dat_fire(beat);
+    expect(sn.dat_tx_fire_count() == 2,
+           "watchdog: each accepted write beat counted once");
+    expect(sn.milestone_stamp() > before_beats,
+           "watchdog: write beats advance the stamp");
+
+    run_cycles(sn, [&] { return false; }, 50);  // drain the Comp
+    const uint64_t drained = sn.milestone_stamp();
+    expect(drained > sn.dat_tx_fire_count() + sn.dat_consumed_count(),
+           "watchdog: DBIDResp and Comp consumes included in stamp");
+
+    // Consume calls with nothing valid must not move the stamp.
+    sn.rsp_out_consume();
+    sn.dat_out_consume();
+    expect(sn.milestone_stamp() == drained,
+           "watchdog: double consume does not double count");
+    expect(sn.error().empty(), "watchdog: scenario ran clean");
   }
 
   if (failures == 0) {

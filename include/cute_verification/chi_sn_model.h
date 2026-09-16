@@ -40,6 +40,9 @@ class ChiSnModel : public DutMemoryModel {
   std::string outstanding_summary() const override {
     return core_.outstanding_summary();
   }
+  uint64_t milestone_stamp() const override {
+    return core_.milestone_stamp();
+  }
 
  private:
   CUTE_MODEL_CLASS* dut_;

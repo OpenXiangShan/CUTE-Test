@@ -43,6 +43,7 @@ CuteEmu::CuteEmu(const EmuConfig& config)
 #endif
   agent_.reset_inputs();
   memory_.drive_inputs();
+  watchdog_.configure(ProgressWatchdog::default_limit_from_env());
   dut_->eval();
 #if CUTE_VERIFICATION_TRACE
   if (config_.wave_end > config_.wave_begin) {
@@ -99,6 +100,10 @@ void CuteEmu::cycle() {
   dut_->eval();
   trace(cycles_ * 2 + 1);
   ++cycles_;
+
+  watchdog_.tick(cycles_, agent_.accepted_ctrl_count()
+                           + agent_.mrelease_pulse_count()
+                           + memory_.milestone_stamp());
 
   if (memory_.last_error().size() != 0) error_ = memory_.last_error();
 }

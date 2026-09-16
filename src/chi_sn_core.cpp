@@ -275,6 +275,7 @@ void ChiSnCore::on_dat_fire(const ChiDat& dat) {
     line[beat_addr % kChiLineBytes + i] = dat.data[i];
   }
   if (++job->beats_received >= job->beats_expected) job->data_complete = true;
+  ++dat_tx_fire_count_;  // watchdog: an accepted write beat is a completion
 }
 
 void ChiSnCore::on_rsp_fire(const ChiRsp& rsp) {
@@ -307,9 +308,15 @@ void ChiSnCore::on_rsp_fire(const ChiRsp& rsp) {
   fail(message.str());
 }
 
-void ChiSnCore::rsp_out_consume() { rsp_out_.valid = false; }
+void ChiSnCore::rsp_out_consume() {
+  if (rsp_out_.valid) ++rsp_consumed_count_;
+  rsp_out_.valid = false;
+}
 
-void ChiSnCore::dat_out_consume() { dat_out_.valid = false; }
+void ChiSnCore::dat_out_consume() {
+  if (dat_out_.valid) ++dat_consumed_count_;
+  dat_out_.valid = false;
+}
 
 void ChiSnCore::tick() {
   ++cycle_;
