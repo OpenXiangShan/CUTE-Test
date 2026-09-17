@@ -3,13 +3,8 @@ set -euo pipefail
 
 project_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cute_test_top=${CUTE_TEST_TOP:-TestTop}
-if [[ "$cute_test_top" == "TestTopWithL2" ]]; then
-  rtl_dir_default="$project_root/build-it/rtl"
-  vcs_build_root_default="$project_root/build-it/vcs"
-else
-  rtl_dir_default="$project_root/build/rtl"
-  vcs_build_root_default="$project_root/build/vcs"
-fi
+rtl_dir_default="$project_root/build/rtl"
+vcs_build_root_default="$project_root/build/vcs"
 rtl_dir=${CUTE_VCS_RTL_DIR:-$rtl_dir_default}
 vcs_build_root=${CUTE_VCS_BUILD_DIR:-$vcs_build_root_default}
 mode=${1:-coverage}
@@ -28,7 +23,11 @@ fsm_report_check="$project_root/vcs/check_fsm_coverage_report.sh"
 
 require_rtl() {
   if [[ ! -f "$rtl_dir/$cute_test_top.sv" || ! -f "$rtl_dir/filelist.f" ]]; then
-    echo "error: generated RTL for $cute_test_top is missing at $rtl_dir; run make CUTE_PATH=/path/to/CUTE rtl first" >&2
+    echo "error: generated RTL for $cute_test_top is missing at $rtl_dir; run make CUTE_PATH=/path/to/CUTE CUTE_TEST_TOP=$cute_test_top rtl first" >&2
+    exit 2
+  fi
+  if ! grep -Fxq "$cute_test_top.sv" "$rtl_dir/filelist.f"; then
+    echo "error: $rtl_dir/filelist.f does not select $cute_test_top; regenerate RTL with CUTE_TEST_TOP=$cute_test_top" >&2
     exit 2
   fi
 }
