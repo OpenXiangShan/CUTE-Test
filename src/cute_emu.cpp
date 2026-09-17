@@ -40,6 +40,10 @@ CuteEmu::CuteEmu(const EmuConfig& config)
 #if CUTE_TEST_WITH_L2
   // Static SN node id for the CHI link; the L2 stamps it into srcID fields.
   dut_->io_nodeId = 0;
+  // Boundary scoreboard feed: store data resident in the write-back L2 may
+  // never reach the SN memory within the run, so the scoreboard also records
+  // writes observed at the io.l2Write probe (VCS twin: cute_vcs_dpi_l2.cpp).
+  memory_.set_write_observer(&scoreboard_);
 #endif
   agent_.reset_inputs();
   memory_.drive_inputs();
