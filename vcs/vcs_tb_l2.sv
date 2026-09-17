@@ -183,6 +183,143 @@ module cute_vcs_tb_l2;
   wire  io_chi_rx_snp_bits_mpam_mpamNS;
   wire [10:0] io_nodeId;
 
+  wire  io_l2Write_0_valid;
+  wire  io_l2Write_0_ready;
+  wire  io_l2Write_0_fire;
+  wire  io_l2Write_0_isWrite;
+  wire [3:0] io_l2Write_0_opcode;
+  wire [2:0] io_l2Write_0_size;
+  wire [47:0] io_l2Write_0_address;
+  wire  io_l2Write_0_source;
+  wire [4:0] io_l2Write_0_reqSource;
+  wire [63:0] io_l2Write_0_ameIndex;
+  wire [1:0] io_l2Write_0_matrix;
+  wire [31:0] io_l2Write_0_mask;
+  wire [255:0] io_l2Write_0_data;
+  wire  io_l2Write_0_corrupt;
+  wire  io_l2Write_0_first;
+  wire  io_l2Write_0_last;
+  wire [47:0] io_l2Write_0_beatAddress;
+  wire  io_l2Write_1_valid;
+  wire  io_l2Write_1_ready;
+  wire  io_l2Write_1_fire;
+  wire  io_l2Write_1_isWrite;
+  wire [3:0] io_l2Write_1_opcode;
+  wire [2:0] io_l2Write_1_size;
+  wire [47:0] io_l2Write_1_address;
+  wire  io_l2Write_1_source;
+  wire [4:0] io_l2Write_1_reqSource;
+  wire [63:0] io_l2Write_1_ameIndex;
+  wire [1:0] io_l2Write_1_matrix;
+  wire [31:0] io_l2Write_1_mask;
+  wire [255:0] io_l2Write_1_data;
+  wire  io_l2Write_1_corrupt;
+  wire  io_l2Write_1_first;
+  wire  io_l2Write_1_last;
+  wire [47:0] io_l2Write_1_beatAddress;
+  wire  io_l2Write_2_valid;
+  wire  io_l2Write_2_ready;
+  wire  io_l2Write_2_fire;
+  wire  io_l2Write_2_isWrite;
+  wire [3:0] io_l2Write_2_opcode;
+  wire [2:0] io_l2Write_2_size;
+  wire [47:0] io_l2Write_2_address;
+  wire  io_l2Write_2_source;
+  wire [4:0] io_l2Write_2_reqSource;
+  wire [63:0] io_l2Write_2_ameIndex;
+  wire [1:0] io_l2Write_2_matrix;
+  wire [31:0] io_l2Write_2_mask;
+  wire [255:0] io_l2Write_2_data;
+  wire  io_l2Write_2_corrupt;
+  wire  io_l2Write_2_first;
+  wire  io_l2Write_2_last;
+  wire [47:0] io_l2Write_2_beatAddress;
+  wire  io_l2Write_3_valid;
+  wire  io_l2Write_3_ready;
+  wire  io_l2Write_3_fire;
+  wire  io_l2Write_3_isWrite;
+  wire [3:0] io_l2Write_3_opcode;
+  wire [2:0] io_l2Write_3_size;
+  wire [47:0] io_l2Write_3_address;
+  wire  io_l2Write_3_source;
+  wire [4:0] io_l2Write_3_reqSource;
+  wire [63:0] io_l2Write_3_ameIndex;
+  wire [1:0] io_l2Write_3_matrix;
+  wire [31:0] io_l2Write_3_mask;
+  wire [255:0] io_l2Write_3_data;
+  wire  io_l2Write_3_corrupt;
+  wire  io_l2Write_3_first;
+  wire  io_l2Write_3_last;
+  wire [47:0] io_l2Write_3_beatAddress;
+  wire  io_l2Write_4_valid;
+  wire  io_l2Write_4_ready;
+  wire  io_l2Write_4_fire;
+  wire  io_l2Write_4_isWrite;
+  wire [3:0] io_l2Write_4_opcode;
+  wire [2:0] io_l2Write_4_size;
+  wire [47:0] io_l2Write_4_address;
+  wire  io_l2Write_4_source;
+  wire [4:0] io_l2Write_4_reqSource;
+  wire [63:0] io_l2Write_4_ameIndex;
+  wire [1:0] io_l2Write_4_matrix;
+  wire [31:0] io_l2Write_4_mask;
+  wire [255:0] io_l2Write_4_data;
+  wire  io_l2Write_4_corrupt;
+  wire  io_l2Write_4_first;
+  wire  io_l2Write_4_last;
+  wire [47:0] io_l2Write_4_beatAddress;
+  wire  io_l2Write_5_valid;
+  wire  io_l2Write_5_ready;
+  wire  io_l2Write_5_fire;
+  wire  io_l2Write_5_isWrite;
+  wire [3:0] io_l2Write_5_opcode;
+  wire [2:0] io_l2Write_5_size;
+  wire [47:0] io_l2Write_5_address;
+  wire  io_l2Write_5_source;
+  wire [4:0] io_l2Write_5_reqSource;
+  wire [63:0] io_l2Write_5_ameIndex;
+  wire [1:0] io_l2Write_5_matrix;
+  wire [31:0] io_l2Write_5_mask;
+  wire [255:0] io_l2Write_5_data;
+  wire  io_l2Write_5_corrupt;
+  wire  io_l2Write_5_first;
+  wire  io_l2Write_5_last;
+  wire [47:0] io_l2Write_5_beatAddress;
+  wire  io_l2Write_6_valid;
+  wire  io_l2Write_6_ready;
+  wire  io_l2Write_6_fire;
+  wire  io_l2Write_6_isWrite;
+  wire [3:0] io_l2Write_6_opcode;
+  wire [2:0] io_l2Write_6_size;
+  wire [47:0] io_l2Write_6_address;
+  wire  io_l2Write_6_source;
+  wire [4:0] io_l2Write_6_reqSource;
+  wire [63:0] io_l2Write_6_ameIndex;
+  wire [1:0] io_l2Write_6_matrix;
+  wire [31:0] io_l2Write_6_mask;
+  wire [255:0] io_l2Write_6_data;
+  wire  io_l2Write_6_corrupt;
+  wire  io_l2Write_6_first;
+  wire  io_l2Write_6_last;
+  wire [47:0] io_l2Write_6_beatAddress;
+  wire  io_l2Write_7_valid;
+  wire  io_l2Write_7_ready;
+  wire  io_l2Write_7_fire;
+  wire  io_l2Write_7_isWrite;
+  wire [3:0] io_l2Write_7_opcode;
+  wire [2:0] io_l2Write_7_size;
+  wire [47:0] io_l2Write_7_address;
+  wire  io_l2Write_7_source;
+  wire [4:0] io_l2Write_7_reqSource;
+  wire [63:0] io_l2Write_7_ameIndex;
+  wire [1:0] io_l2Write_7_matrix;
+  wire [31:0] io_l2Write_7_mask;
+  wire [255:0] io_l2Write_7_data;
+  wire  io_l2Write_7_corrupt;
+  wire  io_l2Write_7_first;
+  wire  io_l2Write_7_last;
+  wire [47:0] io_l2Write_7_beatAddress;
+
   wire [31:0] mrelease_bits;
 
   // SN never sends snoops / source attributes the model does not use.
@@ -231,6 +368,142 @@ module cute_vcs_tb_l2;
 
 
   TestTopWithL2 dut (
+    .io_l2Write_0_valid(io_l2Write_0_valid),
+    .io_l2Write_0_ready(io_l2Write_0_ready),
+    .io_l2Write_0_fire(io_l2Write_0_fire),
+    .io_l2Write_0_isWrite(io_l2Write_0_isWrite),
+    .io_l2Write_0_opcode(io_l2Write_0_opcode),
+    .io_l2Write_0_size(io_l2Write_0_size),
+    .io_l2Write_0_address(io_l2Write_0_address),
+    .io_l2Write_0_source(io_l2Write_0_source),
+    .io_l2Write_0_reqSource(io_l2Write_0_reqSource),
+    .io_l2Write_0_ameIndex(io_l2Write_0_ameIndex),
+    .io_l2Write_0_matrix(io_l2Write_0_matrix),
+    .io_l2Write_0_mask(io_l2Write_0_mask),
+    .io_l2Write_0_data(io_l2Write_0_data),
+    .io_l2Write_0_corrupt(io_l2Write_0_corrupt),
+    .io_l2Write_0_first(io_l2Write_0_first),
+    .io_l2Write_0_last(io_l2Write_0_last),
+    .io_l2Write_0_beatAddress(io_l2Write_0_beatAddress),
+    .io_l2Write_1_valid(io_l2Write_1_valid),
+    .io_l2Write_1_ready(io_l2Write_1_ready),
+    .io_l2Write_1_fire(io_l2Write_1_fire),
+    .io_l2Write_1_isWrite(io_l2Write_1_isWrite),
+    .io_l2Write_1_opcode(io_l2Write_1_opcode),
+    .io_l2Write_1_size(io_l2Write_1_size),
+    .io_l2Write_1_address(io_l2Write_1_address),
+    .io_l2Write_1_source(io_l2Write_1_source),
+    .io_l2Write_1_reqSource(io_l2Write_1_reqSource),
+    .io_l2Write_1_ameIndex(io_l2Write_1_ameIndex),
+    .io_l2Write_1_matrix(io_l2Write_1_matrix),
+    .io_l2Write_1_mask(io_l2Write_1_mask),
+    .io_l2Write_1_data(io_l2Write_1_data),
+    .io_l2Write_1_corrupt(io_l2Write_1_corrupt),
+    .io_l2Write_1_first(io_l2Write_1_first),
+    .io_l2Write_1_last(io_l2Write_1_last),
+    .io_l2Write_1_beatAddress(io_l2Write_1_beatAddress),
+    .io_l2Write_2_valid(io_l2Write_2_valid),
+    .io_l2Write_2_ready(io_l2Write_2_ready),
+    .io_l2Write_2_fire(io_l2Write_2_fire),
+    .io_l2Write_2_isWrite(io_l2Write_2_isWrite),
+    .io_l2Write_2_opcode(io_l2Write_2_opcode),
+    .io_l2Write_2_size(io_l2Write_2_size),
+    .io_l2Write_2_address(io_l2Write_2_address),
+    .io_l2Write_2_source(io_l2Write_2_source),
+    .io_l2Write_2_reqSource(io_l2Write_2_reqSource),
+    .io_l2Write_2_ameIndex(io_l2Write_2_ameIndex),
+    .io_l2Write_2_matrix(io_l2Write_2_matrix),
+    .io_l2Write_2_mask(io_l2Write_2_mask),
+    .io_l2Write_2_data(io_l2Write_2_data),
+    .io_l2Write_2_corrupt(io_l2Write_2_corrupt),
+    .io_l2Write_2_first(io_l2Write_2_first),
+    .io_l2Write_2_last(io_l2Write_2_last),
+    .io_l2Write_2_beatAddress(io_l2Write_2_beatAddress),
+    .io_l2Write_3_valid(io_l2Write_3_valid),
+    .io_l2Write_3_ready(io_l2Write_3_ready),
+    .io_l2Write_3_fire(io_l2Write_3_fire),
+    .io_l2Write_3_isWrite(io_l2Write_3_isWrite),
+    .io_l2Write_3_opcode(io_l2Write_3_opcode),
+    .io_l2Write_3_size(io_l2Write_3_size),
+    .io_l2Write_3_address(io_l2Write_3_address),
+    .io_l2Write_3_source(io_l2Write_3_source),
+    .io_l2Write_3_reqSource(io_l2Write_3_reqSource),
+    .io_l2Write_3_ameIndex(io_l2Write_3_ameIndex),
+    .io_l2Write_3_matrix(io_l2Write_3_matrix),
+    .io_l2Write_3_mask(io_l2Write_3_mask),
+    .io_l2Write_3_data(io_l2Write_3_data),
+    .io_l2Write_3_corrupt(io_l2Write_3_corrupt),
+    .io_l2Write_3_first(io_l2Write_3_first),
+    .io_l2Write_3_last(io_l2Write_3_last),
+    .io_l2Write_3_beatAddress(io_l2Write_3_beatAddress),
+    .io_l2Write_4_valid(io_l2Write_4_valid),
+    .io_l2Write_4_ready(io_l2Write_4_ready),
+    .io_l2Write_4_fire(io_l2Write_4_fire),
+    .io_l2Write_4_isWrite(io_l2Write_4_isWrite),
+    .io_l2Write_4_opcode(io_l2Write_4_opcode),
+    .io_l2Write_4_size(io_l2Write_4_size),
+    .io_l2Write_4_address(io_l2Write_4_address),
+    .io_l2Write_4_source(io_l2Write_4_source),
+    .io_l2Write_4_reqSource(io_l2Write_4_reqSource),
+    .io_l2Write_4_ameIndex(io_l2Write_4_ameIndex),
+    .io_l2Write_4_matrix(io_l2Write_4_matrix),
+    .io_l2Write_4_mask(io_l2Write_4_mask),
+    .io_l2Write_4_data(io_l2Write_4_data),
+    .io_l2Write_4_corrupt(io_l2Write_4_corrupt),
+    .io_l2Write_4_first(io_l2Write_4_first),
+    .io_l2Write_4_last(io_l2Write_4_last),
+    .io_l2Write_4_beatAddress(io_l2Write_4_beatAddress),
+    .io_l2Write_5_valid(io_l2Write_5_valid),
+    .io_l2Write_5_ready(io_l2Write_5_ready),
+    .io_l2Write_5_fire(io_l2Write_5_fire),
+    .io_l2Write_5_isWrite(io_l2Write_5_isWrite),
+    .io_l2Write_5_opcode(io_l2Write_5_opcode),
+    .io_l2Write_5_size(io_l2Write_5_size),
+    .io_l2Write_5_address(io_l2Write_5_address),
+    .io_l2Write_5_source(io_l2Write_5_source),
+    .io_l2Write_5_reqSource(io_l2Write_5_reqSource),
+    .io_l2Write_5_ameIndex(io_l2Write_5_ameIndex),
+    .io_l2Write_5_matrix(io_l2Write_5_matrix),
+    .io_l2Write_5_mask(io_l2Write_5_mask),
+    .io_l2Write_5_data(io_l2Write_5_data),
+    .io_l2Write_5_corrupt(io_l2Write_5_corrupt),
+    .io_l2Write_5_first(io_l2Write_5_first),
+    .io_l2Write_5_last(io_l2Write_5_last),
+    .io_l2Write_5_beatAddress(io_l2Write_5_beatAddress),
+    .io_l2Write_6_valid(io_l2Write_6_valid),
+    .io_l2Write_6_ready(io_l2Write_6_ready),
+    .io_l2Write_6_fire(io_l2Write_6_fire),
+    .io_l2Write_6_isWrite(io_l2Write_6_isWrite),
+    .io_l2Write_6_opcode(io_l2Write_6_opcode),
+    .io_l2Write_6_size(io_l2Write_6_size),
+    .io_l2Write_6_address(io_l2Write_6_address),
+    .io_l2Write_6_source(io_l2Write_6_source),
+    .io_l2Write_6_reqSource(io_l2Write_6_reqSource),
+    .io_l2Write_6_ameIndex(io_l2Write_6_ameIndex),
+    .io_l2Write_6_matrix(io_l2Write_6_matrix),
+    .io_l2Write_6_mask(io_l2Write_6_mask),
+    .io_l2Write_6_data(io_l2Write_6_data),
+    .io_l2Write_6_corrupt(io_l2Write_6_corrupt),
+    .io_l2Write_6_first(io_l2Write_6_first),
+    .io_l2Write_6_last(io_l2Write_6_last),
+    .io_l2Write_6_beatAddress(io_l2Write_6_beatAddress),
+    .io_l2Write_7_valid(io_l2Write_7_valid),
+    .io_l2Write_7_ready(io_l2Write_7_ready),
+    .io_l2Write_7_fire(io_l2Write_7_fire),
+    .io_l2Write_7_isWrite(io_l2Write_7_isWrite),
+    .io_l2Write_7_opcode(io_l2Write_7_opcode),
+    .io_l2Write_7_size(io_l2Write_7_size),
+    .io_l2Write_7_address(io_l2Write_7_address),
+    .io_l2Write_7_source(io_l2Write_7_source),
+    .io_l2Write_7_reqSource(io_l2Write_7_reqSource),
+    .io_l2Write_7_ameIndex(io_l2Write_7_ameIndex),
+    .io_l2Write_7_matrix(io_l2Write_7_matrix),
+    .io_l2Write_7_mask(io_l2Write_7_mask),
+    .io_l2Write_7_data(io_l2Write_7_data),
+    .io_l2Write_7_corrupt(io_l2Write_7_corrupt),
+    .io_l2Write_7_first(io_l2Write_7_first),
+    .io_l2Write_7_last(io_l2Write_7_last),
+    .io_l2Write_7_beatAddress(io_l2Write_7_beatAddress),
     .*
   );
 
@@ -298,6 +571,11 @@ module cute_vcs_tb_l2;
     input logic [255:0] tx_dat_data,
     input logic rx_rsp_ready, input logic rx_dat_ready
   );
+  import "DPI-C" function void cute_vcs_l2_observe_write(
+    input logic fire, input logic is_write,
+    input logic [47:0] beat_address,
+    input logic [31:0] mask, input logic [255:0] data
+  );
   import "DPI-C" function bit cute_vcs_l2_done();
   import "DPI-C" function bit cute_vcs_l2_passed();
   import "DPI-C" function string cute_vcs_l2_message();
@@ -344,6 +622,22 @@ module cute_vcs_tb_l2;
   // logic advances -- the same pre-edge handshake point the Verilator harness
   // uses while its clock is low.
   always @(posedge clock) begin
+    cute_vcs_l2_observe_write(io_l2Write_0_fire, io_l2Write_0_isWrite,
+      io_l2Write_0_beatAddress, io_l2Write_0_mask, io_l2Write_0_data);
+    cute_vcs_l2_observe_write(io_l2Write_1_fire, io_l2Write_1_isWrite,
+      io_l2Write_1_beatAddress, io_l2Write_1_mask, io_l2Write_1_data);
+    cute_vcs_l2_observe_write(io_l2Write_2_fire, io_l2Write_2_isWrite,
+      io_l2Write_2_beatAddress, io_l2Write_2_mask, io_l2Write_2_data);
+    cute_vcs_l2_observe_write(io_l2Write_3_fire, io_l2Write_3_isWrite,
+      io_l2Write_3_beatAddress, io_l2Write_3_mask, io_l2Write_3_data);
+    cute_vcs_l2_observe_write(io_l2Write_4_fire, io_l2Write_4_isWrite,
+      io_l2Write_4_beatAddress, io_l2Write_4_mask, io_l2Write_4_data);
+    cute_vcs_l2_observe_write(io_l2Write_5_fire, io_l2Write_5_isWrite,
+      io_l2Write_5_beatAddress, io_l2Write_5_mask, io_l2Write_5_data);
+    cute_vcs_l2_observe_write(io_l2Write_6_fire, io_l2Write_6_isWrite,
+      io_l2Write_6_beatAddress, io_l2Write_6_mask, io_l2Write_6_data);
+    cute_vcs_l2_observe_write(io_l2Write_7_fire, io_l2Write_7_isWrite,
+      io_l2Write_7_beatAddress, io_l2Write_7_mask, io_l2Write_7_data);
     cute_vcs_l2_observe(
       io_ctrl2top_amuCtrl_ready, io_ctrl2top_mrelease_valid, mrelease_bits,
       io_verification_task_busy,

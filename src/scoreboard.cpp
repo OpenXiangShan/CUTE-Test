@@ -12,6 +12,15 @@ void Scoreboard::expect_memory(uint64_t address,
   memory_expectations_.push_back({address, std::move(expected)});
 }
 
+void Scoreboard::observe_memory_write(uint64_t address, const uint8_t* data,
+                                      const uint8_t* mask, size_t size) {
+  for (size_t index = 0; index < size; ++index) {
+    if (mask == nullptr || mask[index] != 0) {
+      observed_memory_[address + index] = data[index];
+    }
+  }
+}
+
 void Scoreboard::add_checker(Checker checker) {
   checkers_.push_back(std::move(checker));
 }
@@ -27,14 +36,19 @@ ScoreboardReport Scoreboard::check(const MemoryReader& memory) const {
   std::ostringstream errors;
   for (const auto& expectation : memory_expectations_) {
     const auto actual = memory.read(expectation.address, expectation.expected.size());
-    if (actual == expectation.expected) continue;
+    std::vector<uint8_t> compared = actual;
+    for (size_t index = 0; index < compared.size(); ++index) {
+      const auto observed = observed_memory_.find(expectation.address + index);
+      if (observed != observed_memory_.end()) compared[index] = observed->second;
+    }
+    if (compared == expectation.expected) continue;
     report.passed = false;
     errors << "memory mismatch at 0x" << std::hex << expectation.address;
     for (size_t i = 0; i < expectation.expected.size(); ++i) {
-      if (actual[i] != expectation.expected[i]) {
+      if (compared[i] != expectation.expected[i]) {
         errors << " [byte " << std::dec << i << ": expected 0x"
                << std::hex << static_cast<unsigned>(expectation.expected[i])
-               << ", got 0x" << static_cast<unsigned>(actual[i]) << "]";
+               << ", got 0x" << static_cast<unsigned>(compared[i]) << "]";
         break;
       }
     }
@@ -53,6 +67,7 @@ ScoreboardReport Scoreboard::check(const MemoryReader& memory) const {
 
 void Scoreboard::clear() {
   memory_expectations_.clear();
+  observed_memory_.clear();
   checkers_.clear();
 }
 

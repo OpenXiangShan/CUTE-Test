@@ -329,6 +329,27 @@ class Runner {
   bool passed() const { return passed_; }
   const std::string& message() const { return message_; }
 
+  void observe_write(svLogic fire, svLogic is_write,
+                     const svLogicVecVal* beat_address,
+                     const svLogicVecVal* mask,
+                     const svLogicVecVal* data) {
+    if (!is_one(fire) || !is_one(is_write) || done_) return;
+    const uint64_t address = get_vector(beat_address, 2);
+    const uint32_t mask_bits = static_cast<uint32_t>(get_vector(mask, 1));
+    std::array<uint8_t, 32> bytes{};
+    std::array<uint8_t, 32> byte_mask{};
+    for (size_t word = 0; word < 8; ++word) {
+      const uint32_t packed = static_cast<uint32_t>(get_vector(data + word, 1));
+      for (size_t byte = 0; byte < 4; ++byte) {
+        const size_t index = word * 4 + byte;
+        bytes[index] = static_cast<uint8_t>(packed >> (byte * 8));
+        byte_mask[index] = static_cast<uint8_t>((mask_bits >> index) & 1u);
+      }
+    }
+    scoreboard_.observe_memory_write(address, bytes.data(), byte_mask.data(),
+                                     bytes.size());
+  }
+
  private:
   enum class Phase { kReset, kIssue, kCompletion, kDrain, kDone };
 
@@ -509,6 +530,11 @@ extern "C" void cute_vcs_l2_observe(
 }
 
 extern "C" unsigned char cute_vcs_l2_done() { return runner.done() ? 1 : 0; }
+extern "C" void cute_vcs_l2_observe_write(
+    svLogic fire, svLogic is_write, const svLogicVecVal* beat_address,
+    const svLogicVecVal* mask, const svLogicVecVal* data) {
+  runner.observe_write(fire, is_write, beat_address, mask, data);
+}
 extern "C" unsigned char cute_vcs_l2_passed() {
   return runner.passed() ? 1 : 0;
 }
