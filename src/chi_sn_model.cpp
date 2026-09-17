@@ -2,15 +2,46 @@
 
 #if CUTE_TEST_WITH_L2
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 
 #include CUTE_MODEL_HEADER
 
+#include "cute_verification/scoreboard.h"
+
 namespace cute::verification {
+
+namespace {
+
+// One fired A-channel write beat is 32 bytes (256-bit post-width-conversion
+// data, 32-bit mask); byte lane i covers beatAddress + i when mask(i) is set.
+// Same shape as the VCS DPI cute_vcs_l2_observe_write path.
+template <typename DataWords>
+void feed_write_observer(Scoreboard* observer, uint64_t address,
+                         uint32_t mask_bits, const DataWords& data) {
+  std::array<uint8_t, 32> bytes{};
+  std::array<uint8_t, 32> byte_mask{};
+  for (size_t word = 0; word < 8; ++word) {
+    const uint32_t packed = static_cast<uint32_t>(data[word]);
+    for (size_t byte = 0; byte < 4; ++byte) {
+      const size_t index = word * 4 + byte;
+      bytes[index] = static_cast<uint8_t>(packed >> (byte * 8));
+      byte_mask[index] = static_cast<uint8_t>((mask_bits >> index) & 1u);
+    }
+  }
+  observer->observe_memory_write(address, bytes.data(), byte_mask.data(),
+                                 bytes.size());
+}
+
+}  // namespace
 
 ChiSnModel::ChiSnModel(CUTE_MODEL_CLASS* dut)
     : dut_(dut), core_(/*response_latency=*/8) {}
+
+void ChiSnModel::set_write_observer(Scoreboard* observer) {
+  write_observer_ = observer;
+}
 
 void ChiSnModel::load(uint64_t address, const std::vector<uint8_t>& bytes) {
   core_.load(address, bytes);
@@ -148,6 +179,26 @@ void ChiSnModel::observe_handshakes() {
   }
   if (dut_->io_chi_rx_dat_valid && dut_->io_chi_rx_dat_ready) {
     core_.dat_out_consume();
+  }
+  // CUTE->L2 boundary write beats (io.l2Write probe, one Vec entry per CUTE
+  // bank). Verilator flattens the Vec into per-bank port names, hence the
+  // macro unrolling; sampling fire && isWrite mirrors the probe contract.
+  if (write_observer_ != nullptr) {
+#define CUTE_L2W_BEAT(bank)                                              \
+  if (dut_->io_l2Write_##bank##_fire && dut_->io_l2Write_##bank##_isWrite) { \
+    feed_write_observer(write_observer_, dut_->io_l2Write_##bank##_beatAddress, \
+                        dut_->io_l2Write_##bank##_mask,                   \
+                        dut_->io_l2Write_##bank##_data);                  \
+  }
+    CUTE_L2W_BEAT(0)
+    CUTE_L2W_BEAT(1)
+    CUTE_L2W_BEAT(2)
+    CUTE_L2W_BEAT(3)
+    CUTE_L2W_BEAT(4)
+    CUTE_L2W_BEAT(5)
+    CUTE_L2W_BEAT(6)
+    CUTE_L2W_BEAT(7)
+#undef CUTE_L2W_BEAT
   }
   core_.tick();
 }
