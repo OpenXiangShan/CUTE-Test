@@ -2,3 +2,6 @@
 *.vcd
 coverage.dat*
 /build-it/
+/out/
+__pycache__/
+*.pyc
