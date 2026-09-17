@@ -334,6 +334,27 @@ TEST(CuteWrapper, ScoreboardCanCheckExpectedMemory) {
   EXPECT_TRUE(report.passed) << report.message;
 }
 
+TEST(CuteWrapper, ScoreboardUsesObservedMaskedWrites) {
+  class Memory final : public MemoryReader {
+   public:
+    std::vector<uint8_t> read(uint64_t, size_t size) const override {
+      return std::vector<uint8_t>(size, 0);
+    }
+  } memory;
+  Scoreboard scoreboard;
+  scoreboard.expect_memory(0x200, {0x11, 0x22, 0x33, 0x44});
+  const uint8_t data[] = {0x11, 0xaa, 0x33, 0xbb};
+  const uint8_t mask[] = {1, 0, 1, 0};
+  scoreboard.observe_memory_write(0x200, data, mask, sizeof(data));
+  // Unobserved bytes still come from the backend memory and must mismatch.
+  EXPECT_FALSE(scoreboard.check(memory).passed);
+
+  const uint8_t tail[] = {0x22, 0x44};
+  const uint8_t tail_mask[] = {1, 1};
+  scoreboard.observe_memory_write(0x201, tail, tail_mask, sizeof(tail));
+  EXPECT_TRUE(scoreboard.check(memory).passed);
+}
+
 TEST(CuteWrapper, ScoreboardChecksVcsTileLinkMemoryAdapter) {
   TileLinkMemory memory;
   memory.load(0x240, {0xde, 0xad});
