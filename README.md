@@ -87,9 +87,21 @@ make vcs-test
 make vcs-coverage
 ```
 
-`vcs-test` compiles `TestTop` in 64-bit VCS and runs every discovered JSON
-sequence test point in `cases/` and `vcs/cases/`. `vcs-coverage` repeats that full regression
-with VCS line, condition, toggle, and FSM coverage enabled, then invokes URG.
+To run the CUTE + L2 top, select it consistently for RTL generation and the
+VCS regression.
+
+```bash
+make CUTE_PATH=/path/to/CUTE CUTE_TEST_TOP=TestTopWithL2 rtl
+make CUTE_TEST_TOP=TestTopWithL2 vcs-test
+```
+
+The L2 regression runs the backend-neutral cases in `cases/`. VCS coverage and
+the NEMU golden mode are not supported for `TestTopWithL2` yet.
+
+By default, `vcs-test` compiles `TestTop` in 64-bit VCS and runs every
+discovered JSON sequence test point in `cases/` and `vcs/cases/`.
+`vcs-coverage` repeats that full regression with VCS line, condition, toggle,
+and FSM coverage enabled, then invokes URG.
 Per-test simulator logs are kept under `build/vcs/{test,coverage}/logs/`; a
 VCS `$fatal`, an unsuccessful simulator invocation, or a missing test
 completion result fails the make target.

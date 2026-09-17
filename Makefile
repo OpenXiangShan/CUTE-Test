@@ -63,7 +63,10 @@ CUTE_TEST_GEN_INPUTS := $(shell \
 	$(wildcard $(CUTE_PATH_ABS)/.mill-version)
 endif
 
-.PHONY: check-cute rtl rtl-force configure build test coverage nemu-golden nemu-golden-smoke nemu-golden-test vcs-build vcs-test vcs-case vcs-coverage clean help
+.PHONY: init check-cute rtl rtl-force configure build test coverage nemu-golden nemu-golden-smoke nemu-golden-test vcs-build vcs-test vcs-case vcs-coverage clean help
+
+init:
+	git submodule update --init --recursive
 
 check-cute:
 	@test -n "$(strip $(CUTE_PATH))" || { \
@@ -178,6 +181,7 @@ clean:
 
 help:
 	@echo "cute-test targets:"
+	@echo "  make init                              Initialize and update all Git submodules"
 	@echo "  make CUTE_PATH=/path/to/CUTE build     Generate RTL and build runners"
 	@echo "  make CUTE_PATH=/path/to/CUTE test      Build and run all tests (default)"
 	@echo "  make CUTE_PATH=/path/to/CUTE test CUTE_TEST_RTL_PRINTF=ON  Show RTL printf output"
@@ -187,6 +191,7 @@ help:
 	@echo "  make CUTE_PATH=/path/to/CUTE nemu-golden-test   Compare every local JSON case with NEMU/Verilator"
 	@echo "  make CUTE_PATH=/path/to/CUTE BACKEND=vcs nemu-golden-test  Use VCS instead"
 	@echo "  make vcs-test                         Run every JSON test point in remote VCS"
+	@echo "  make CUTE_TEST_TOP=TestTopWithL2 vcs-test  Run shared JSON cases with CUTE + L2"
 	@echo "  make CUTE_VCS_RUN_JOBS=8 vcs-coverage Run remote VCS coverage in parallel"
 	@echo "  make CUTE_VCS_CASE=cases/name.json vcs-case  Run one JSON point in remote VCS"
 	@echo "  make CUTE_PATH=/path/to/CUTE rtl-force Force TestTop RTL regeneration"
