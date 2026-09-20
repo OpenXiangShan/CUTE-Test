@@ -50,6 +50,15 @@ ifneq ($(origin CXX_COMPILER), undefined)
 CMAKE_CXX_COMPILER_ARG := -DCMAKE_CXX_COMPILER=$(CXX_COMPILER)
 endif
 
+CUTE_TEST_CMAKE_CONFIG_ID := $(shell \
+	printf '%s\n' \
+		'$(CUTE_TEST_TOP)|$(CUTE_TEST_RTL_DIR)|$(CUTE_TEST_TRACE)|$(CUTE_TEST_COVERAGE)|$(CUTE_TEST_RTL_PRINTF)|$(CUTE_TEST_THREADS)|$(CUTE_TEST_BUILD_TESTS)|$(CUTE_BUILD_NEMU_GOLDEN_PROVIDER)|$(CMAKE_CXX_COMPILER_ARG)' \
+		| cksum | awk '{print $$1}')
+CUTE_TEST_CMAKE_STAMP := $(CUTE_TEST_CMAKE_BUILD)/.configured-$(CUTE_TEST_CMAKE_CONFIG_ID)
+CUTE_TEST_CMAKE_INPUTS := \
+	$(PROJECT_ROOT)/CMakeLists.txt \
+	$(wildcard $(PROJECT_ROOT)/cmake/*.cmake)
+
 ifneq ($(strip $(CUTE_PATH_ABS)),)
 CUTE_TEST_GEN_INPUTS := $(shell \
 	find "$(CUTE_PATH_ABS)/src" \
@@ -105,7 +114,9 @@ rtl: $(CUTE_TEST_RTL_STAMP)
 rtl-force: check-cute
 	$(MAKE) --no-print-directory -B CUTE_PATH="$(CUTE_PATH_ABS)" rtl
 
-configure: rtl
+$(CUTE_TEST_CMAKE_STAMP): $(CUTE_TEST_RTL_STAMP) $(CUTE_TEST_CMAKE_INPUTS)
+	@rm -f "$(CUTE_TEST_CMAKE_BUILD)"/.configured-*
+	@mkdir -p "$(CUTE_TEST_CMAKE_BUILD)"
 	cmake -S "$(PROJECT_ROOT)" -B "$(CUTE_TEST_CMAKE_BUILD)" \
 		-DCUTE_TEST_TOP=$(CUTE_TEST_TOP) \
 		-DCUTE_RTL_DIR="$(CUTE_TEST_RTL_DIR)" \
@@ -116,6 +127,9 @@ configure: rtl
 		-DCUTE_BUILD_TESTS=$(CUTE_TEST_BUILD_TESTS) \
 		-DCUTE_BUILD_NEMU_GOLDEN_PROVIDER=$(CUTE_BUILD_NEMU_GOLDEN_PROVIDER) \
 		$(CMAKE_CXX_COMPILER_ARG)
+	@touch "$@"
+
+configure: $(CUTE_TEST_CMAKE_STAMP)
 
 build: configure
 	cmake --build "$(CUTE_TEST_CMAKE_BUILD)" --parallel $(CUTE_TEST_JOBS)
