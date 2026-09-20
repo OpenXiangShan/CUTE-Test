@@ -248,6 +248,21 @@ class Runner {
     TileLinkA request = decode_request(
         a_valid, a_opcode, a_param, a_size, a_source, a_address, a_mask,
         a_data, a_corrupt, a_ame_index, a_matrix);
+    if (request.valid && request.opcode <= 1) {
+      for (size_t byte = 0; byte < TileLinkMemory::kBeatBytes; ++byte) {
+        if (request.opcode == 1 && ((request.mask >> byte) & 1u) == 0) {
+          continue;
+        }
+        if ((a_data[byte / 4].bval & (0xffu << ((byte % 4) * 8))) != 0) {
+          std::ostringstream message;
+          message << "TileLink Put has unknown data at base 0x" << std::hex
+                  << request.address << std::dec << " (beat byte " << byte
+                  << ")";
+          fail_locked(message.str());
+          return;
+        }
+      }
+    }
     if (request.valid && request.opcode == 4) {
       TileLinkResponseOverride suppress;
       suppress.suppress = true;

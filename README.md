@@ -428,7 +428,8 @@ make CUTE_PATH=/path/to/CUTE nemu-ctrl-smoke
 `third_party/NEMU/build/riscv64-nemu-interpreter-so`. The smoke assembles
 `workloads/nemu_ctrl_smoke.S` into a raw binary at `0x80000000` and runs
 `cute_nemu_ctrl_runner`. It loads both A and B before multiplying, then checks
-the DUT's C writeback against NEMU.
+the DUT's C writeback against NEMU. VCS also rejects unknown bits in accepted
+TileLink writes instead of interpreting them as ones.
 
 To drive an arbitrary raw guest image (still loaded at `0x80000000`):
 
