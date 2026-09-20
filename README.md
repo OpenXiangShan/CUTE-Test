@@ -414,6 +414,11 @@ that operation from NEMU PMEM into the TestTop memory model. `nemu-ctrl-run`
 rejects `TestTopWithL2`: updating its backing memory without a coherent L2
 invalidation could leave stale cache lines visible to CUTE.
 
+Matrix stores are not copied because their destination must be produced by the
+DUT. After NEMU completes the corresponding store, the runner compares the DUT
+writeback bytes against NEMU's bytes for every affected row; a mismatch reports
+the address and both byte values and fails the run.
+
 ```sh
 make nemu-ctrl
 make CUTE_PATH=/path/to/CUTE nemu-ctrl-smoke
@@ -422,7 +427,8 @@ make CUTE_PATH=/path/to/CUTE nemu-ctrl-smoke
 `make nemu-ctrl` selects `riscv64-matrix-xs-ctrl_defconfig` and writes
 `third_party/NEMU/build/riscv64-nemu-interpreter-so`. The smoke assembles
 `workloads/nemu_ctrl_smoke.S` into a raw binary at `0x80000000` and runs
-`cute_nemu_ctrl_runner`. It loads both A and B before multiplying.
+`cute_nemu_ctrl_runner`. It loads both A and B before multiplying, then checks
+the DUT's C writeback against NEMU.
 
 To drive an arbitrary raw guest image (still loaded at `0x80000000`):
 

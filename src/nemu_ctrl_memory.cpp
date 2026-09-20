@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <limits>
+#include <sstream>
 
 #include "cute_verification/nemu_ctrl_model.h"
 
@@ -78,6 +79,33 @@ bool snapshot_nemu_load_memory(NemuCtrlModel& model,
   for (size_t index = 0; index < rows->size(); ++index) {
     NemuCtrlMemoryRow& row = (*rows)[index];
     if (!model.read_memory(row.address, row.bytes.size(), &row.bytes, error)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool compare_nemu_memory_rows(NemuCtrlModel& model,
+                              const std::vector<NemuCtrlMemoryRow>& rows,
+                              const MemoryReader& dut_memory,
+                              std::string* error) {
+  for (size_t row_index = 0; row_index < rows.size(); ++row_index) {
+    const NemuCtrlMemoryRow& row = rows[row_index];
+    std::vector<uint8_t> expected;
+    if (!model.read_memory(row.address, row.bytes.size(), &expected, error)) {
+      return false;
+    }
+    const std::vector<uint8_t> actual =
+        dut_memory.read(row.address, row.bytes.size());
+    for (size_t byte = 0; byte < expected.size(); ++byte) {
+      if (expected[byte] == actual[byte]) continue;
+      std::ostringstream message;
+      message << "matrix store mismatch at 0x" << std::hex
+              << (row.address + byte) << ": NEMU=0x"
+              << static_cast<unsigned>(expected[byte]) << " DUT=0x"
+              << static_cast<unsigned>(actual[byte]) << std::dec
+              << " (row " << row_index << ", byte " << byte << ')';
+      if (error != nullptr) *error = message.str();
       return false;
     }
   }

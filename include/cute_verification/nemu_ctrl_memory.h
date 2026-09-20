@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "nemu_ctrl_event.h"
+#include "memory_reader.h"
 
 namespace cute {
 namespace verification {
@@ -29,6 +30,13 @@ bool snapshot_nemu_load_memory(NemuCtrlModel& model,
                                const NemuCtrlEvent& event,
                                std::vector<NemuCtrlMemoryRow>* rows,
                                std::string* error);
+
+// Compare the current NEMU bytes in the described rows with the DUT memory
+// model. This is used after NEMU has completed the corresponding matrix store.
+bool compare_nemu_memory_rows(NemuCtrlModel& model,
+                              const std::vector<NemuCtrlMemoryRow>& rows,
+                              const MemoryReader& dut_memory,
+                              std::string* error);
 
 }  // namespace verification
 }  // namespace cute

@@ -88,6 +88,15 @@ bool sync_nemu_load_memory(CuteEmu& emu, NemuCtrlModel& model,
   return true;
 }
 
+bool compare_nemu_stores(CuteEmu& emu, NemuCtrlModel& model,
+                         const std::vector<std::vector<NemuCtrlMemoryRow>>& stores,
+                         std::string* error) {
+  for (const auto& rows : stores) {
+    if (!compare_nemu_memory_rows(model, rows, emu.memory(), error)) return false;
+  }
+  return true;
+}
+
 bool wait_amu_accept(CuteEmu& emu, uint64_t timeout, uint32_t* release_mask,
                      std::string* error) {
   for (uint64_t cycle = 0; cycle < timeout; ++cycle) {
@@ -181,6 +190,7 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
   emu.memory().load(config.load_addr, config.image);
   emu.reset();
   emu.watchdog().disarm();
+  std::vector<std::vector<NemuCtrlMemoryRow>> pending_stores;
   if (!model.initialize(&error)) {
     result.message = error;
     return result;
@@ -204,6 +214,14 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
     if (!pack_nemu_ctrl_event(event, &command, &error)) {
       result.message = error;
       return;
+    }
+    if (event.op == 1 && event.sat != 0) {
+      std::vector<NemuCtrlMemoryRow> rows;
+      if (!describe_nemu_matrix_rows(event, &rows, &error)) {
+        result.message = error;
+        return;
+      }
+      pending_stores.push_back(std::move(rows));
     }
     const uint64_t pulse_start = emu.agent().mrelease_pulse_count();
     if (!emu.agent().send_amu_ctrl(command)) {
@@ -272,6 +290,13 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
       } else if (result.passed) {
         result.message = "ok";
       }
+      if (!compare_nemu_stores(emu, model, pending_stores, &error)) {
+        result.message = error;
+        result.cycle_count = emu.cycle_count();
+        result.nemu_status = model.status();
+        return result;
+      }
+      pending_stores.clear();
       std::cerr << kNemuCtrlColor << "[nemu-ctrl] NEMU halted status="
                 << result.nemu_status
                 << " after " << result.accepted_operations
