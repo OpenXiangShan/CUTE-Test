@@ -34,9 +34,23 @@ CUTE_TEST_BUILD_TESTS ?= ON
 CUTE_BUILD_NEMU_GOLDEN_PROVIDER ?= OFF
 BACKEND ?= verilator
 
-NEMU_GOLDEN_DIR := $(PROJECT_ROOT)/third_party/NEMU
-NEMU_GOLDEN_BUILD_JOBS ?= 8
-NEMU_GOLDEN_CCACHE_DIR ?= $(CUTE_TEST_BUILD_ROOT)/nemu-ccache
+NEMU_DIR := $(PROJECT_ROOT)/third_party/NEMU
+NEMU_GOLDEN_DIR := $(NEMU_DIR)
+NEMU_CTRL_DIR := $(NEMU_DIR)
+NEMU_BUILD_JOBS ?= 8
+NEMU_GOLDEN_BUILD_JOBS ?= $(NEMU_BUILD_JOBS)
+NEMU_CTRL_BUILD_JOBS ?= $(NEMU_BUILD_JOBS)
+NEMU_CCACHE_DIR ?= $(CUTE_TEST_BUILD_ROOT)/nemu-ccache
+NEMU_GOLDEN_CCACHE_DIR ?= $(NEMU_CCACHE_DIR)
+NEMU_CTRL_CCACHE_DIR ?= $(NEMU_CCACHE_DIR)
+NEMU_CTRL_WORKLOAD ?= $(PROJECT_ROOT)/workloads/nemu_ctrl_smoke.bin
+NEMU_CTRL_COMMAND_TIMEOUT ?= 4096
+NEMU_CTRL_RELEASE_TIMEOUT ?= 10000
+NEMU_CTRL_SO ?= $(NEMU_CTRL_DIR)/build/riscv64-nemu-interpreter-so
+NEMU_CTRL_DEFCONFIG := $(NEMU_CTRL_DIR)/configs/riscv64-matrix-xs-ctrl_defconfig
+NEMU_GOLDEN_SO ?= $(NEMU_GOLDEN_DIR)/build/riscv64-nemu-golden-so
+NEMU_GOLDEN_DEFCONFIG := $(NEMU_GOLDEN_DIR)/configs/riscv64-matrix-xs-golden_defconfig
+NEMU_ACTIVE_CONFIG := $(CUTE_TEST_BUILD_ROOT)/.nemu-active-config
 
 # VCS runs on the shared remote EDA host. VCS itself is not required locally.
 # Use USER explicitly because some containerized environments cannot resolve
@@ -72,7 +86,11 @@ CUTE_TEST_GEN_INPUTS := $(shell \
 	$(wildcard $(CUTE_PATH_ABS)/.mill-version)
 endif
 
-.PHONY: init check-cute rtl rtl-force configure build test coverage nemu-golden nemu-golden-smoke nemu-golden-test vcs-build vcs-test vcs-case vcs-coverage clean help
+.PHONY: init check-cute rtl rtl-force configure build test coverage \
+	nemu-golden nemu-golden-smoke nemu-golden-smoke-run \
+	nemu-golden-test nemu-golden-test-run \
+	nemu-ctrl nemu-ctrl-workload nemu-ctrl-run nemu-ctrl-smoke \
+	vcs-build vcs-test vcs-case vcs-coverage clean help
 
 init:
 	git submodule update --init --recursive
@@ -138,31 +156,89 @@ test: build
 	ctest --test-dir "$(CUTE_TEST_CMAKE_BUILD)" --output-on-failure \
 		--parallel $(CUTE_TEST_RUN_JOBS)
 
+# NEMU golden/ctrl share one build tree; only re-run defconfig when the active
+# config changes or the defconfig file itself is newer.
+define nemu-ensure-config
+	@mkdir -p "$(CUTE_TEST_BUILD_ROOT)"
+	@if [ "$$(cat "$(NEMU_ACTIVE_CONFIG)" 2>/dev/null)" != "$(1)" ] || \
+		[ ! -f "$(NEMU_ACTIVE_CONFIG)" ] || \
+		[ "$(2)" -nt "$(NEMU_ACTIVE_CONFIG)" ]; then \
+		env NEMU_HOME="$(3)" CCACHE_DIR="$(4)" \
+			$(MAKE) -C "$(3)" $(5); \
+		printf '%s\n' "$(1)" > "$(NEMU_ACTIVE_CONFIG)"; \
+	fi
+endef
+
 nemu-golden:
-	env NEMU_HOME="$(NEMU_GOLDEN_DIR)" \
-		CCACHE_DIR="$(NEMU_GOLDEN_CCACHE_DIR)" \
-		$(MAKE) -C "$(NEMU_GOLDEN_DIR)" riscv64-matrix-xs-golden_defconfig
+	$(call nemu-ensure-config,golden,$(NEMU_GOLDEN_DEFCONFIG),$(NEMU_GOLDEN_DIR),$(NEMU_GOLDEN_CCACHE_DIR),riscv64-matrix-xs-golden_defconfig)
 	env NEMU_HOME="$(NEMU_GOLDEN_DIR)" \
 		CCACHE_DIR="$(NEMU_GOLDEN_CCACHE_DIR)" \
 		$(MAKE) -C "$(NEMU_GOLDEN_DIR)" -j$(NEMU_GOLDEN_BUILD_JOBS)
 
-nemu-golden-smoke: CUTE_BUILD_NEMU_GOLDEN_PROVIDER := ON
-nemu-golden-smoke: nemu-golden configure
+nemu-ctrl:
+	$(call nemu-ensure-config,ctrl,$(NEMU_CTRL_DEFCONFIG),$(NEMU_CTRL_DIR),$(NEMU_CTRL_CCACHE_DIR),riscv64-matrix-xs-ctrl_defconfig)
+	env NEMU_HOME="$(NEMU_CTRL_DIR)" \
+		CCACHE_DIR="$(NEMU_CTRL_CCACHE_DIR)" \
+		$(MAKE) -C "$(NEMU_CTRL_DIR)" -j$(NEMU_CTRL_BUILD_JOBS)
+
+nemu-ctrl-workload:
+	$(MAKE) -C "$(PROJECT_ROOT)/workloads" all
+
+# Drive DUT from a SHARE_CTRL NEMU guest image.
+# Default workload is workloads/nemu_ctrl_smoke.bin; override with
+#   make CUTE_PATH=... NEMU_CTRL_WORKLOAD=/path/to.bin nemu-ctrl-run
+ifeq ($(CUTE_TEST_TOP),TestTopWithL2)
+nemu-ctrl-run:
+	@echo "error: nemu-ctrl-run does not support TestTopWithL2; use CUTE_TEST_TOP=TestTop" >&2
+	@exit 2
+else
+nemu-ctrl-run: nemu-ctrl $(CUTE_TEST_CMAKE_STAMP)
+	@test -f "$(NEMU_CTRL_WORKLOAD)" || { \
+		echo "error: workload not found: $(NEMU_CTRL_WORKLOAD)" >&2; \
+		echo "  build the default smoke with 'make nemu-ctrl-workload', or set NEMU_CTRL_WORKLOAD=" >&2; \
+		exit 2; \
+	}
+	@test -f "$(NEMU_CTRL_SO)" || { \
+		echo "error: NEMU ctrl SO not found: $(NEMU_CTRL_SO) (run 'make nemu-ctrl' first)" >&2; \
+		exit 2; \
+	}
+	cmake --build "$(CUTE_TEST_CMAKE_BUILD)" --parallel $(CUTE_TEST_JOBS) \
+		--target cute_nemu_ctrl_runner
+	"$(CUTE_TEST_CMAKE_BUILD)/cute_nemu_ctrl_runner" \
+		--nemu-ctrl "$(NEMU_CTRL_SO)" \
+		--workload "$(abspath $(NEMU_CTRL_WORKLOAD))" \
+		--command-timeout "$(NEMU_CTRL_COMMAND_TIMEOUT)" \
+		--release-timeout "$(NEMU_CTRL_RELEASE_TIMEOUT)"
+endif
+
+nemu-ctrl-smoke: nemu-ctrl-workload
+	$(MAKE) --no-print-directory CUTE_PATH="$(CUTE_PATH)" \
+		NEMU_CTRL_WORKLOAD="$(PROJECT_ROOT)/workloads/nemu_ctrl_smoke.bin" \
+		nemu-ctrl-run
+
+nemu-golden-smoke:
+	$(MAKE) --no-print-directory CUTE_PATH="$(CUTE_PATH)" \
+		CUTE_BUILD_NEMU_GOLDEN_PROVIDER=ON nemu-golden-smoke-run
+
+nemu-golden-smoke-run: nemu-golden $(CUTE_TEST_CMAKE_STAMP)
 	cmake --build "$(CUTE_TEST_CMAKE_BUILD)" --parallel $(CUTE_TEST_JOBS) \
 		--target cute_sequence_runner cute_golden_wrapper_tests
 	ctest --test-dir "$(CUTE_TEST_CMAKE_BUILD)" --output-on-failure \
 		-R '^(sequence\.nemu_golden_smoke|gtest\.golden\.NemuGoldenReference\.GeneratesIntegerStoreExpectationsWithRealNemu)$$'
 
 ifeq ($(BACKEND),verilator)
-nemu-golden-test: CUTE_BUILD_NEMU_GOLDEN_PROVIDER := ON
-nemu-golden-test: nemu-golden configure
+nemu-golden-test:
+	$(MAKE) --no-print-directory CUTE_PATH="$(CUTE_PATH)" \
+		CUTE_BUILD_NEMU_GOLDEN_PROVIDER=ON nemu-golden-test-run
+
+nemu-golden-test-run: nemu-golden $(CUTE_TEST_CMAKE_STAMP)
 	cmake --build "$(CUTE_TEST_CMAKE_BUILD)" --parallel $(CUTE_TEST_JOBS) \
 		--target cute_sequence_runner
 	ctest --test-dir "$(CUTE_TEST_CMAKE_BUILD)" --output-on-failure \
 		--parallel $(CUTE_TEST_RUN_JOBS) -R '^sequence\.'
 else ifeq ($(BACKEND),vcs)
 nemu-golden-test: nemu-golden rtl
-	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" CUTE_NEMU_GOLDEN_LIBRARY=\"$(NEMU_GOLDEN_DIR)/build/riscv64-nemu-golden-so\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" nemu-golden'"
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" CUTE_NEMU_GOLDEN_LIBRARY=\"$(NEMU_GOLDEN_SO)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" nemu-golden'"
 else
 nemu-golden-test:
 	@echo "error: BACKEND must be 'verilator' or 'vcs' (got '$(BACKEND)')" >&2
@@ -204,6 +280,9 @@ help:
 	@echo "  make CUTE_PATH=/path/to/CUTE nemu-golden-smoke  Run its integration smoke test"
 	@echo "  make CUTE_PATH=/path/to/CUTE nemu-golden-test   Compare every local JSON case with NEMU/Verilator"
 	@echo "  make CUTE_PATH=/path/to/CUTE BACKEND=vcs nemu-golden-test  Use VCS instead"
+	@echo "  make nemu-ctrl                        Build CONFIG_SHARE_CTRL NEMU shared library"
+	@echo "  make CUTE_PATH=/path/to/CUTE nemu-ctrl-smoke  Drive DUT with the in-repo smoke .bin"
+	@echo "  make CUTE_PATH=/path/to/CUTE NEMU_CTRL_WORKLOAD=path/to.bin nemu-ctrl-run  Custom workload"
 	@echo "  make vcs-test                         Run every JSON test point in remote VCS"
 	@echo "  make CUTE_TEST_TOP=TestTopWithL2 vcs-test  Run shared JSON cases with CUTE + L2"
 	@echo "  make CUTE_VCS_RUN_JOBS=8 vcs-coverage Run remote VCS coverage in parallel"

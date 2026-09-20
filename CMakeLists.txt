@@ -106,6 +106,23 @@ target_link_libraries(cute_nemu_golden_reference PUBLIC
 target_compile_options(cute_nemu_golden_reference PRIVATE
   -Wall -Wextra -Wpedantic)
 
+add_library(cute_nemu_ctrl_model STATIC
+  src/nemu_ctrl_model.cpp
+  src/nemu_ctrl_pack.cpp)
+target_include_directories(cute_nemu_ctrl_model PUBLIC include)
+target_link_libraries(cute_nemu_ctrl_model PUBLIC
+  cute_sequence_format
+  ${CMAKE_DL_LIBS})
+target_compile_options(cute_nemu_ctrl_model PRIVATE -Wall -Wextra -Wpedantic)
+
+add_library(cute_nemu_ctrl_runner_lib STATIC src/nemu_ctrl_runner.cpp)
+target_include_directories(cute_nemu_ctrl_runner_lib PUBLIC include)
+target_link_libraries(cute_nemu_ctrl_runner_lib PUBLIC
+  cute_nemu_ctrl_model
+  cute_verification)
+target_compile_options(cute_nemu_ctrl_runner_lib PRIVATE
+  -Wall -Wextra -Wpedantic)
+
 set(CUTE_NEMU_GOLDEN_TEST_LIBRARY "${CUTE_NEMU_GOLDEN_LIBRARY}")
 if(CUTE_BUILD_NEMU_GOLDEN_PROVIDER)
   find_program(CUTE_NEMU_MAKE_EXECUTABLE NAMES gmake make REQUIRED)
@@ -206,6 +223,11 @@ target_link_libraries(cute_sequence_runner PRIVATE
   cute_verification
   cute_nemu_golden_reference)
 target_compile_options(cute_sequence_runner PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(cute_nemu_ctrl_runner src/nemu_ctrl_main.cpp)
+target_link_libraries(cute_nemu_ctrl_runner PRIVATE
+  cute_nemu_ctrl_runner_lib)
+target_compile_options(cute_nemu_ctrl_runner PRIVATE -Wall -Wextra -Wpedantic)
 
 if(NOT CUTE_WITH_L2)
   # Drives the TileLink slave port directly; N/A for the CHI-based L2 top.

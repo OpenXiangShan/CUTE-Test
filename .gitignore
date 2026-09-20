@@ -5,3 +5,6 @@ coverage.dat*
 /out/
 __pycache__/
 *.pyc
+workloads/*.o
+workloads/*.elf
+workloads/*.bin

@@ -401,6 +401,34 @@ rejected because they do not carry decoded semantic parameters. For `op=3`,
 the wrapper mirrors the task controller's arithmetic decode: raw mzero is
 forwarded to NEMU and unrecognized NopLike task-window stimulus is ignored.
 
+### NEMU ctrl stimulus (`nemu-ctrl`)
+
+An alternate stimulus path loads a `CONFIG_SHARE_CTRL` NEMU shared library,
+runs a guest **workload image**, and turns each AMU control
+callback into DUT `AmuCtrl` traffic. Success requires a clean NEMU halt
+(`ctrl_status==6`) and accepted callback commands. On each guest `mrelease`,
+the host waits for the DUT `mrelease` bit and calls `ctrl_mtok_advance`.
+
+```sh
+make nemu-ctrl
+make CUTE_PATH=/path/to/CUTE nemu-ctrl-smoke
+```
+
+`make nemu-ctrl` selects `riscv64-matrix-xs-ctrl_defconfig` and writes
+`third_party/NEMU/build/riscv64-nemu-interpreter-so`. The smoke assembles
+`workloads/nemu_ctrl_smoke.S` into a raw binary at `0x80000000` and runs
+`cute_nemu_ctrl_runner`.
+
+To drive an arbitrary raw guest image (still loaded at `0x80000000`):
+
+```sh
+make CUTE_PATH=/path/to/CUTE NEMU_CTRL_WORKLOAD=/path/to/workload.bin nemu-ctrl-run
+```
+
+The Verilator runner allows up to 4096 DUT cycles for one AMU command by default.
+Override this per run with `NEMU_CTRL_COMMAND_TIMEOUT`; use
+`NEMU_CTRL_RELEASE_TIMEOUT` for the DUT `mrelease` wait.
+
 Build the bundled direct provider independently with:
 
 ```sh

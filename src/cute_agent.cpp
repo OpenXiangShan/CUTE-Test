@@ -9,6 +9,7 @@ CuteAgent::CuteAgent(CUTE_MODEL_CLASS* dut) : dut_(dut) { reset_inputs(); }
 void CuteAgent::reset_inputs() {
   amu_pending_ = false;
   observed_mrelease_mask_ = 0;
+  last_mrelease_mask_ = 0;
   accepted_ctrl_count_ = 0;
   mrelease_pulse_count_ = 0;
   dut_->io_ctrl2top_reset = 0;
@@ -63,7 +64,8 @@ void CuteAgent::drive_inputs() {
 
 void CuteAgent::observe_handshakes() {
   if (mrelease_valid()) {
-    observed_mrelease_mask_ |= mrelease_mask();
+    last_mrelease_mask_ = mrelease_mask();
+    observed_mrelease_mask_ |= last_mrelease_mask_;
     ++mrelease_pulse_count_;
   }
   if (amu_pending_ && dut_->io_ctrl2top_amuCtrl_valid &&
