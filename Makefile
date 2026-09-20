@@ -33,6 +33,7 @@ CUTE_TEST_THREADS ?= 1
 CUTE_TEST_BUILD_TESTS ?= ON
 CUTE_BUILD_NEMU_GOLDEN_PROVIDER ?= OFF
 BACKEND ?= verilator
+BACKEND_VCS ?= 0
 
 NEMU_DIR := $(PROJECT_ROOT)/third_party/NEMU
 NEMU_GOLDEN_DIR := $(NEMU_DIR)
@@ -47,6 +48,11 @@ NEMU_CTRL_WORKLOAD ?= $(PROJECT_ROOT)/workloads/nemu_ctrl_smoke.bin
 NEMU_CTRL_COMMAND_TIMEOUT ?= 4096
 NEMU_CTRL_RELEASE_TIMEOUT ?= 10000
 NEMU_CTRL_SO ?= $(NEMU_CTRL_DIR)/build/riscv64-nemu-interpreter-so
+NEMU_CTRL_VCS_TOOLSET ?= devtoolset-11
+NEMU_CTRL_VCS_BUILD_DIR ?= $(NEMU_CTRL_DIR)/build/vcs-ctrl-$(NEMU_CTRL_VCS_TOOLSET)
+NEMU_CTRL_VCS_SO ?= $(NEMU_CTRL_VCS_BUILD_DIR)/riscv64-nemu-interpreter-so
+NEMU_CTRL_VCS_TOOLS_DIR ?= $(NEMU_CTRL_DIR)/build/vcs-tools-$(NEMU_CTRL_VCS_TOOLSET)
+NEMU_CTRL_VCS_FIXDEP ?= $(NEMU_CTRL_VCS_TOOLS_DIR)/fixdep/fixdep
 NEMU_CTRL_DEFCONFIG := $(NEMU_CTRL_DIR)/configs/riscv64-matrix-xs-ctrl_defconfig
 NEMU_GOLDEN_SO ?= $(NEMU_GOLDEN_DIR)/build/riscv64-nemu-golden-so
 NEMU_GOLDEN_DEFCONFIG := $(NEMU_GOLDEN_DIR)/configs/riscv64-matrix-xs-golden_defconfig
@@ -192,6 +198,16 @@ nemu-ctrl-run:
 	@echo "error: nemu-ctrl-run does not support TestTopWithL2; use CUTE_TEST_TOP=TestTop" >&2
 	@exit 2
 else
+ifeq ($(BACKEND_VCS),1)
+nemu-ctrl-run: rtl
+	$(call nemu-ensure-config,ctrl,$(NEMU_CTRL_DEFCONFIG),$(NEMU_CTRL_DIR),$(NEMU_CTRL_CCACHE_DIR),riscv64-matrix-xs-ctrl_defconfig)
+	@test -f "$(NEMU_CTRL_WORKLOAD)" || { \
+		echo "error: workload not found: $(NEMU_CTRL_WORKLOAD)" >&2; \
+		echo "  build the default smoke with 'make nemu-ctrl-workload', or set NEMU_CTRL_WORKLOAD=" >&2; \
+		exit 2; \
+	}
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && scl enable \"$(NEMU_CTRL_VCS_TOOLSET)\" -- env NEMU_HOME=\"$(NEMU_CTRL_DIR)\" $(MAKE) -C \"$(NEMU_CTRL_DIR)/tools/fixdep\" BUILD_DIR=\"$(NEMU_CTRL_VCS_TOOLS_DIR)/fixdep\" && scl enable \"$(NEMU_CTRL_VCS_TOOLSET)\" -- env NEMU_HOME=\"$(NEMU_CTRL_DIR)\" CCACHE_DIR=\"$(NEMU_CTRL_CCACHE_DIR)-vcs\" $(MAKE) -C \"$(NEMU_CTRL_DIR)\" BUILD_DIR=\"$(NEMU_CTRL_VCS_BUILD_DIR)\" FIXDEP=\"$(NEMU_CTRL_VCS_FIXDEP)\" -j$(NEMU_CTRL_BUILD_JOBS) && CUTE_TEST_TOP=\"$(CUTE_TEST_TOP)\" CUTE_NEMU_CTRL_LIBRARY=\"$(NEMU_CTRL_VCS_SO)\" CUTE_NEMU_CTRL_WORKLOAD=\"$(abspath $(NEMU_CTRL_WORKLOAD))\" CUTE_NEMU_CTRL_COMMAND_TIMEOUT=\"$(NEMU_CTRL_COMMAND_TIMEOUT)\" CUTE_NEMU_CTRL_RELEASE_TIMEOUT=\"$(NEMU_CTRL_RELEASE_TIMEOUT)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" nemu-ctrl'"
+else
 nemu-ctrl-run: nemu-ctrl $(CUTE_TEST_CMAKE_STAMP)
 	@test -f "$(NEMU_CTRL_WORKLOAD)" || { \
 		echo "error: workload not found: $(NEMU_CTRL_WORKLOAD)" >&2; \
@@ -209,6 +225,7 @@ nemu-ctrl-run: nemu-ctrl $(CUTE_TEST_CMAKE_STAMP)
 		--workload "$(abspath $(NEMU_CTRL_WORKLOAD))" \
 		--command-timeout "$(NEMU_CTRL_COMMAND_TIMEOUT)" \
 		--release-timeout "$(NEMU_CTRL_RELEASE_TIMEOUT)"
+endif
 endif
 
 nemu-ctrl-smoke: nemu-ctrl-workload
@@ -283,6 +300,7 @@ help:
 	@echo "  make nemu-ctrl                        Build CONFIG_SHARE_CTRL NEMU shared library"
 	@echo "  make CUTE_PATH=/path/to/CUTE nemu-ctrl-smoke  Drive DUT with the in-repo smoke .bin"
 	@echo "  make CUTE_PATH=/path/to/CUTE NEMU_CTRL_WORKLOAD=path/to.bin nemu-ctrl-run  Custom workload"
+	@echo "  make CUTE_PATH=/path/to/CUTE BACKEND_VCS=1 nemu-ctrl-run  Use remote VCS"
 	@echo "  make vcs-test                         Run every JSON test point in remote VCS"
 	@echo "  make CUTE_TEST_TOP=TestTopWithL2 vcs-test  Run shared JSON cases with CUTE + L2"
 	@echo "  make CUTE_VCS_RUN_JOBS=8 vcs-coverage Run remote VCS coverage in parallel"

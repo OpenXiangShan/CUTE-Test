@@ -436,9 +436,29 @@ To drive an arbitrary raw guest image (still loaded at `0x80000000`):
 make CUTE_PATH=/path/to/CUTE NEMU_CTRL_WORKLOAD=/path/to/workload.bin nemu-ctrl-run
 ```
 
+The default backend is Verilator. Select the existing remote VCS flow without
+changing the make target by setting `BACKEND_VCS=1`:
+
+```sh
+make CUTE_PATH=/path/to/CUTE BACKEND_VCS=1 \
+  NEMU_CTRL_WORKLOAD=/path/to/workload.bin nemu-ctrl-run
+```
+
+The VCS path builds its NEMU shared library and `fixdep` helper in separate,
+toolset-named remote-compatible directories with `devtoolset-11` (GCC 11.2,
+the closest toolset available on the VCS host to the local GCC 13 toolchain).
+This keeps the local Verilator NEMU build untouched and avoids requiring a
+newer glibc on the VCS host. Override `NEMU_CTRL_VCS_TOOLSET` if the remote
+toolset changes.
+
 The Verilator runner allows up to 4096 DUT cycles for one AMU command by default.
 Override this per run with `NEMU_CTRL_COMMAND_TIMEOUT`; use
 `NEMU_CTRL_RELEASE_TIMEOUT` for the DUT `mrelease` wait.
+The VCS runner executes NEMU on a host thread and pauses simulation time
+between callbacks, so guest scalar/vector work does not consume DUT cycles.
+It builds its NEMU shared library in
+`third_party/NEMU/build/vcs-ctrl-devtoolset-11`; the Verilator library in the
+normal NEMU build directory is left unchanged.
 
 Build the bundled direct provider independently with:
 
