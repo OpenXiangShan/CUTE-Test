@@ -4,6 +4,7 @@
 #include <sstream>
 #include <utility>
 
+#include "cute_verification/nemu_ctrl_memory.h"
 #include "cute_verification/nemu_ctrl_pack.h"
 
 namespace cute {
@@ -77,6 +78,16 @@ uint64_t milestone_stamp(CuteEmu& emu) {
          emu.memory().milestone_stamp();
 }
 
+bool sync_nemu_load_memory(CuteEmu& emu, NemuCtrlModel& model,
+                           const NemuCtrlEvent& event, std::string* error) {
+  std::vector<NemuCtrlMemoryRow> rows;
+  if (!snapshot_nemu_load_memory(model, event, &rows, error)) return false;
+  for (const auto& row : rows) {
+    emu.memory().load(row.address, row.bytes);
+  }
+  return true;
+}
+
 bool wait_amu_accept(CuteEmu& emu, uint64_t timeout, uint32_t* release_mask,
                      std::string* error) {
   for (uint64_t cycle = 0; cycle < timeout; ++cycle) {
@@ -148,6 +159,16 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
   NemuCtrlRunResult result;
   std::string error;
 
+#if CUTE_TEST_WITH_L2
+  (void)emu;
+  (void)model;
+  (void)config;
+  result.message =
+      "nemu-ctrl-run does not support TestTopWithL2 because NEMU memory "
+      "updates are not coherent with L2; use CUTE_TEST_TOP=TestTop";
+  return result;
+#endif
+
   std::cerr << kNemuCtrlColor
             << "[nemu-ctrl] start Verilator drive: image_bytes="
             << config.image.size() << " load_addr=0x" << std::hex
@@ -173,6 +194,11 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
     if (!result.message.empty()) return;
 
     log_amu_dispatch(emu.cycle_count(), result.accepted_operations, event);
+
+    if (!sync_nemu_load_memory(emu, model, event, &error)) {
+      result.message = error;
+      return;
+    }
 
     AmuCtrl command;
     if (!pack_nemu_ctrl_event(event, &command, &error)) {

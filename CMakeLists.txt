@@ -108,6 +108,7 @@ target_compile_options(cute_nemu_golden_reference PRIVATE
 
 add_library(cute_nemu_ctrl_model STATIC
   src/nemu_ctrl_model.cpp
+  src/nemu_ctrl_memory.cpp
   src/nemu_ctrl_pack.cpp)
 target_include_directories(cute_nemu_ctrl_model PUBLIC include)
 target_link_libraries(cute_nemu_ctrl_model PUBLIC
@@ -316,6 +317,23 @@ endif()
 if(CUTE_BUILD_TESTS AND NOT CUTE_WITH_L2)
   find_package(GTest QUIET)
   if(GTest_FOUND)
+    add_library(cute_fake_nemu_ctrl_model SHARED
+      tests/fake_nemu_ctrl_model.cpp)
+    target_include_directories(cute_fake_nemu_ctrl_model PRIVATE include)
+    target_compile_options(cute_fake_nemu_ctrl_model PRIVATE
+      -Wall -Wextra -Wpedantic)
+
+    add_executable(cute_nemu_ctrl_runner_tests
+      tests/nemu_ctrl_runner_test.cpp)
+    target_link_libraries(cute_nemu_ctrl_runner_tests PRIVATE
+      cute_nemu_ctrl_runner_lib
+      GTest::gtest_main)
+    target_compile_definitions(cute_nemu_ctrl_runner_tests PRIVATE
+      CUTE_TEST_FAKE_CTRL_MODEL="$<TARGET_FILE:cute_fake_nemu_ctrl_model>")
+    target_compile_options(cute_nemu_ctrl_runner_tests PRIVATE
+      -Wall -Wextra -Wpedantic)
+    add_dependencies(cute_nemu_ctrl_runner_tests cute_fake_nemu_ctrl_model)
+
     add_library(cute_fake_nemu_golden_model SHARED
       tests/fake_nemu_golden_model.cpp)
     target_include_directories(cute_fake_nemu_golden_model PRIVATE include)
@@ -349,6 +367,9 @@ if(CUTE_BUILD_TESTS AND NOT CUTE_WITH_L2)
     include(GoogleTest)
     gtest_discover_tests(cute_golden_wrapper_tests
       TEST_PREFIX "gtest.golden."
+      DISCOVERY_TIMEOUT 60)
+    gtest_discover_tests(cute_nemu_ctrl_runner_tests
+      TEST_PREFIX "gtest.nemu_ctrl."
       DISCOVERY_TIMEOUT 60)
     gtest_discover_tests(cute_unit_tests
       TEST_PREFIX "gtest."

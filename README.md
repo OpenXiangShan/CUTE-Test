@@ -409,6 +409,11 @@ callback into DUT `AmuCtrl` traffic. Success requires a clean NEMU halt
 (`ctrl_status==6`) and accepted callback commands. On each guest `mrelease`,
 the host waits for the DUT `mrelease` bit and calls `ctrl_mtok_advance`.
 
+Before dispatching each matrix load, the runner copies the rows touched by
+that operation from NEMU PMEM into the TestTop memory model. `nemu-ctrl-run`
+rejects `TestTopWithL2`: updating its backing memory without a coherent L2
+invalidation could leave stale cache lines visible to CUTE.
+
 ```sh
 make nemu-ctrl
 make CUTE_PATH=/path/to/CUTE nemu-ctrl-smoke
@@ -417,7 +422,7 @@ make CUTE_PATH=/path/to/CUTE nemu-ctrl-smoke
 `make nemu-ctrl` selects `riscv64-matrix-xs-ctrl_defconfig` and writes
 `third_party/NEMU/build/riscv64-nemu-interpreter-so`. The smoke assembles
 `workloads/nemu_ctrl_smoke.S` into a raw binary at `0x80000000` and runs
-`cute_nemu_ctrl_runner`.
+`cute_nemu_ctrl_runner`. It loads both A and B before multiplying.
 
 To drive an arbitrary raw guest image (still loaded at `0x80000000`):
 
