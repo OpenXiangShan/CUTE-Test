@@ -9,6 +9,9 @@
 //   4. merged CompDBIDResp variant
 //   5. protocol checker: DAT with unknown txnID raises error()
 //   6. read/write interleaved with independent txnIDs (out-of-order keys)
+//   7. protocol checker: txnID reuse while a read is outstanding
+//   8. TxnID reuse after the DBID grant is legal (CHI frees the TxnID there)
+//   9. DBID pool exhaustion defers the grant instead of failing the case
 
 #include <cstdint>
 #include <cstdio>
@@ -327,6 +330,80 @@ int main() {
     sn.on_req_fire(ChiReq{kChiReadNoSnp, /*txn_id=*/77, 6, 0x7100});
     expect(sn.error().find("reused") != std::string::npos,
            "txnID reuse: duplicate reported");
+  }
+
+  // ---- 8. TxnID reuse after the DBID grant is legal (CHI frees the TxnID
+  //          at DBIDResp; beats and Comp stay keyed by the DBID) ----
+  {
+    ChiSnCore sn(4);
+    sn.on_req_fire(ChiReq{kChiWriteNoSnpFull, /*txn_id=*/81, 6, 0x7200});
+    bool got_dbid = false;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid() && sn.rsp_out().opcode == kChiDbidResp) {
+        got_dbid = true;
+        sn.rsp_out_consume();
+      }
+      return got_dbid;
+    });
+    expect(got_dbid, "grant-reuse: DBIDResp delivered");
+    // The write still owes both data beats, yet the requester may already
+    // reuse the TxnID.
+    sn.on_req_fire(ChiReq{kChiReadNoSnp, /*txn_id=*/81, 6, 0x7000});
+    expect(sn.error().empty(), "grant-reuse: TxnID reusable after grant");
+  }
+
+  // ---- 9. DBID pool exhaustion defers the grant instead of failing ----
+  {
+    ChiSnCore sn(4);
+    // kDbidPoolSize (8) writes hold every DBID; no beats, so none recycles.
+    std::vector<uint32_t> db_ids;
+    for (uint32_t i = 0; i < 8; ++i) {
+      sn.on_req_fire(ChiReq{kChiWriteNoSnpFull, /*txn_id=*/300 + i, 6,
+                            /*addr=*/0x8000 + i * 0x40});
+    }
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid() && sn.rsp_out().opcode == kChiDbidResp) {
+        db_ids.push_back(sn.rsp_out().db_id);
+        sn.rsp_out_consume();
+      }
+      return db_ids.size() == 8;
+    });
+    expect(db_ids.size() == 8, "pool: burst granted 8 DBIDs");
+    expect(sn.error().empty(), "pool: 8 concurrent writes accepted");
+
+    // The 9th write finds no DBID: the grant must defer, not fail.
+    sn.on_req_fire(ChiReq{kChiWriteNoSnpFull, /*txn_id=*/400, 6, 0x9000});
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid()) sn.rsp_out_consume();
+      return false;  // only advance cycles; nothing should be presented
+    }, 8);
+    expect(sn.error().empty(), "pool: exhausted pool defers instead of fail");
+
+    // Completing write #0 recycles its DBID; the deferred grant appears.
+    ChiDat beat{};
+    beat.txn_id = db_ids[0];
+    beat.be = 0xFFFFFFFFu;
+    beat.data = {{}};
+    for (size_t i = 0; i < 32; ++i) beat.data[i] = uint8_t(0xC0 + i);
+    beat.data_check = odd_parity_of(beat);
+    beat.data_id = 0;
+    sn.on_dat_fire(beat);
+    beat.data_id = 1;
+    for (size_t i = 0; i < 32; ++i) beat.data[i] = uint8_t(0xE0 + i);
+    beat.data_check = odd_parity_of(beat);
+    sn.on_dat_fire(beat);
+    bool deferred_granted = false;
+    run_cycles(sn, [&] {
+      if (sn.rsp_out_valid()) {
+        deferred_granted = deferred_granted ||
+                           (sn.rsp_out().opcode == kChiDbidResp &&
+                            sn.rsp_out().txn_id == 400);
+        sn.rsp_out_consume();
+      }
+      return deferred_granted;
+    });
+    expect(deferred_granted, "pool: deferred write granted after a recycle");
+    expect(sn.error().empty(), "pool: deferral ran clean");
   }
 
   // ---- 8. Checker: duplicate DAT beat is reported ----
