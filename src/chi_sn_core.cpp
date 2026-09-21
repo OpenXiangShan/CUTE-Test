@@ -117,8 +117,11 @@ void ChiSnCore::on_req_fire(const ChiReq& req) {
     return;
   }
   // A txnID must stay unique while its transaction is outstanding (reads,
-  // writes pre-recycle, permission grants); reuse would corrupt the DAT
-  // dbID and CompData keying above.
+  // permission grants, and writes until the DBID grant is delivered); reuse
+  // would corrupt the CompData and pre-grant keying above. For writes the
+  // CHI rule ends at the grant: after DBIDResp / CompDBIDResp the requester
+  // may reuse the TxnID, and the remaining beats and Comp are keyed by the
+  // granted DBID alone.
   for (const auto& read : reads_) {
     if (read.txn_id == req.txn_id) {
       std::ostringstream message;
@@ -130,11 +133,12 @@ void ChiSnCore::on_req_fire(const ChiReq& req) {
     }
   }
   for (const auto& write : writes_) {
+    if (write.dbid_delivered) continue;
     if (write.req_txn_id == req.txn_id) {
       std::ostringstream message;
       message << "CHI SN: txnID " << req.txn_id
-              << " reused while write still outstanding (addr 0x" << std::hex
-              << write.addr << ")";
+              << " reused while write grant undelivered (addr 0x" << std::hex
+              << write.addr << std::dec << ")";
       fail(message.str());
       return;
     }
@@ -182,14 +186,15 @@ void ChiSnCore::on_req_fire(const ChiReq& req) {
       fail(message.str());
       return;
     }
+    // A full DBID pool defers the grant instead of failing the case: a real
+    // SN withholds DBIDResp until a DBID recycles, back-pressuring the
+    // requester. The grant loop below retries the allocation.
     uint32_t db_id = 0;
-    if (!allocate_dbid(&db_id)) {
-      fail("CHI SN: DBID pool exhausted");
-      return;
-    }
+    const bool dbid_assigned = allocate_dbid(&db_id);
     PendingWrite job;
     job.req_txn_id = req.txn_id;
     job.db_id = db_id;
+    job.dbid_assigned = dbid_assigned;
     job.addr = req.addr;
     job.beats_expected = bytes / kChiDataBytes;
     job.partial = req.opcode == kChiWriteNoSnpPtl ||
@@ -214,8 +219,9 @@ void ChiSnCore::on_dat_fire(const ChiDat& dat) {
   PendingWrite* job = nullptr;
   for (auto& write : writes_) {
     // Merged grants set comp_sent before the data arrives, so match any
-    // not-yet-complete write on its dbID.
-    if (write.db_id == dat.txn_id &&
+    // not-yet-complete write on its dbID. Unassigned writes (grant deferred
+    // on an empty pool) have no valid dbID to match yet.
+    if (write.dbid_assigned && write.db_id == dat.txn_id &&
         write.beats_received < write.beats_expected) {
       job = &write;
       break;
@@ -309,7 +315,21 @@ void ChiSnCore::on_rsp_fire(const ChiRsp& rsp) {
 }
 
 void ChiSnCore::rsp_out_consume() {
-  if (rsp_out_.valid) ++rsp_consumed_count_;
+  if (rsp_out_.valid) {
+    ++rsp_consumed_count_;
+    // Receiving DBIDResp / CompDBIDResp releases the requester's TxnID
+    // (CHI): the remaining beats and the Comp are keyed by the granted
+    // DBID alone, so the write leaves the TxnID uniqueness set here.
+    if (rsp_out_.bits.opcode == kChiDbidResp ||
+        rsp_out_.bits.opcode == kChiCompDbidResp) {
+      for (auto& write : writes_) {
+        if (write.dbid_assigned && write.db_id == rsp_out_.bits.db_id) {
+          write.dbid_delivered = true;
+          break;
+        }
+      }
+    }
+  }
   rsp_out_.valid = false;
 }
 
@@ -341,6 +361,13 @@ void ChiSnCore::present_next_flits() {
       if (write.comp_sent) continue;
       if (!write.dbid_sent) {
         if (write.ready_cycle > cycle_) continue;
+        if (!write.dbid_assigned) {
+          // Grant deferred on an empty pool: retry once a DBID recycles.
+          uint32_t db_id = 0;
+          if (!allocate_dbid(&db_id)) continue;
+          write.db_id = db_id;
+          write.dbid_assigned = true;
+        }
         ChiRsp rsp;
         rsp.txn_id = write.req_txn_id;
         rsp.db_id = write.db_id;
@@ -445,9 +472,12 @@ std::string ChiSnCore::outstanding_summary() const {
   }
   for (const auto& write : writes_) {
     std::ostringstream line;
-    line << "write txn " << write.req_txn_id << " (dbID " << write.db_id
-         << ") addr 0x" << std::hex << write.addr << std::dec;
-    if (!write.dbid_sent) {
+    line << "write txn " << write.req_txn_id;
+    if (write.dbid_assigned) line << " (dbID " << write.db_id << ")";
+    line << " addr 0x" << std::hex << write.addr << std::dec;
+    if (!write.dbid_assigned) {
+      line << " waiting DBID (pool empty)";
+    } else if (!write.dbid_sent) {
       line << " waiting DBIDResp grant";
     } else {
       line << " waiting DAT beats (" << write.beats_received << "/"

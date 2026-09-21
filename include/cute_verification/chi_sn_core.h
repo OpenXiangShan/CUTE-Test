@@ -177,7 +177,9 @@ class ChiSnCore {
     uint32_t last_data_id = 0; // beats must arrive in ascending dataID order
     bool partial = false;      // WriteNoSnpPtl honours the DAT be field
     bool merged = false;       // grant uses CompDBIDResp (write-back class)
+    bool dbid_assigned = false;   // a DBID was taken from the pool
     bool dbid_sent = false;
+    bool dbid_delivered = false;  // grant flit consumed by the requester
     bool data_complete = false;
     bool comp_sent = false;
     uint64_t ready_cycle = 0;  // earliest cycle the DBIDResp may be sent
