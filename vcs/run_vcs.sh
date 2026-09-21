@@ -14,6 +14,8 @@ vcs_cpp=${CUTE_VCS_CPP:-/usr/bin/g++}
 vcs_jobs=${CUTE_VCS_JOBS:-16}
 vcs_run_jobs=${CUTE_VCS_RUN_JOBS:-8}
 nemu_golden_library=${CUTE_NEMU_GOLDEN_LIBRARY:-}
+nemu_ctrl_library=${CUTE_NEMU_CTRL_LIBRARY:-}
+nemu_ctrl_workload=${CUTE_NEMU_CTRL_WORKLOAD:-}
 vcs_cflags="-std=c++11 -I$project_root/include -I$project_root/third_party"
 coverage_hier="$project_root/vcs/cute_coverage.hier"
 fsm_exclusions="$project_root/vcs/fsm_exclusions.el"
@@ -36,6 +38,13 @@ compile_simv() {
   local build_dir=$1
   local coverage=$2
   local compile_rtl_dir=${3:-$rtl_dir}
+  local runner=${4:-sequence}
+  local compile_cflags="$vcs_cflags"
+  local link_flags="-ldl"
+  if [[ "$runner" == "nemu-ctrl" ]]; then
+    compile_cflags="$compile_cflags -pthread"
+    link_flags="$link_flags -pthread"
+  fi
 
   # Testbench + DPI sources are selected by the elaborated top. The L2 DUT
   # has no TileLink slave port and no matrix side door: its runner talks to
@@ -52,12 +61,21 @@ compile_simv() {
   else
     tb_file="$project_root/vcs/vcs_tb.sv"
     tb_top="cute_vcs_tb"
-    tb_sources=("$project_root/vcs/cute_vcs_dpi.cpp"
-                "$project_root/src/sequence_format.cpp"
-                "$project_root/src/scoreboard.cpp"
-                "$project_root/src/nemu_golden_model.cpp"
-                "$project_root/src/nemu_golden_reference.cpp"
-                "$project_root/src/tilelink_memory.cpp")
+    if [[ "$runner" == "nemu-ctrl" ]]; then
+      tb_sources=("$project_root/vcs/cute_vcs_nemu_ctrl_dpi.cpp"
+                  "$project_root/src/nemu_ctrl_model.cpp"
+                  "$project_root/src/nemu_ctrl_memory.cpp"
+                  "$project_root/src/nemu_ctrl_pack.cpp"
+                  "$project_root/src/sequence_format.cpp"
+                  "$project_root/src/tilelink_memory.cpp")
+    else
+      tb_sources=("$project_root/vcs/cute_vcs_dpi.cpp"
+                  "$project_root/src/sequence_format.cpp"
+                  "$project_root/src/scoreboard.cpp"
+                  "$project_root/src/nemu_golden_model.cpp"
+                  "$project_root/src/nemu_golden_reference.cpp"
+                  "$project_root/src/tilelink_memory.cpp")
+    fi
   fi
 
   mkdir -p "$build_dir"
@@ -80,9 +98,12 @@ compile_simv() {
   fi
 
   local -a command=(
-    vcs -full64 -cpp "$vcs_cpp" -CFLAGS "$vcs_cflags"
+    vcs -full64 -cpp "$vcs_cpp" -CFLAGS "$compile_cflags"
     -sverilog -timescale=1ns/1ps +define+PRINTF_COND=0 -j "$vcs_jobs"
   )
+  if [[ "$runner" == "nemu-ctrl" ]]; then
+    command+=(+define+CUTE_NEMU_CTRL)
+  fi
   if [[ "$coverage" == on ]]; then
     if [[ ! -f "$coverage_hier" ]]; then
       echo "error: coverage hierarchy file is missing: $coverage_hier" >&2
@@ -94,7 +115,7 @@ compile_simv() {
   command+=(-f filelist.f "${ext_models[@]}"
             "$tb_file" "${tb_sources[@]}"
             -top "$tb_top" -Mdir="$build_dir/csrc" -o "$build_dir/simv"
-            -LDFLAGS "-ldl"
+            -LDFLAGS "$link_flags"
             -l "$build_dir/compile.log")
 
   (
@@ -233,7 +254,7 @@ require_rtl
 
 if [[ "$cute_test_top" == "TestTopWithL2" ]]; then
   case "$mode" in
-    nemu-golden|coverage)
+    nemu-golden|nemu-ctrl|coverage)
       echo "error: mode '$mode' is not supported for CUTE_TEST_TOP=$cute_test_top yet" >&2
       exit 2
       ;;
@@ -277,6 +298,37 @@ case "$mode" in
     export CUTE_VCS_LOG_DIR="$build_dir/logs"
     run_all "$build_dir/simv" "" "$project_root/cases"
     ;;
+  nemu-ctrl)
+    if [[ -z "$nemu_ctrl_library" || ! -f "$nemu_ctrl_library" ]]; then
+      echo "error: CUTE_NEMU_CTRL_LIBRARY must name an existing provider" >&2
+      exit 2
+    fi
+    if [[ -z "$nemu_ctrl_workload" || ! -f "$nemu_ctrl_workload" ]]; then
+      echo "error: CUTE_NEMU_CTRL_WORKLOAD must name an existing image" >&2
+      exit 2
+    fi
+    build_dir="$vcs_build_root/nemu-ctrl"
+    compile_simv "$build_dir" off "$rtl_dir" nemu-ctrl
+    log_file="$build_dir/nemu-ctrl.log"
+    # Use a fresh directory per invocation. On NFS, an unlinked log still held
+    # by a previous simulator becomes a .nfs* file and prevents remove_directory.
+    run_dir="$build_dir/run-$$"
+    cmake -E make_directory "$run_dir"
+    (
+      cd "$run_dir"
+      "$build_dir/simv" \
+        "+CUTE_NEMU_CTRL=$nemu_ctrl_library" \
+        "+CUTE_WORKLOAD=$nemu_ctrl_workload"
+    ) 2>&1 | tee "$log_file"
+    if grep -q 'Fatal:' "$log_file"; then
+      echo "error: VCS NEMU ctrl run failed; see $log_file" >&2
+      exit 1
+    fi
+    if ! grep -m 1 'nemu-ctrl: ok; accepted ' "$log_file"; then
+      echo "error: VCS NEMU ctrl run produced no completion result; see $log_file" >&2
+      exit 1
+    fi
+    ;;
   coverage)
     build_dir="$vcs_build_root/coverage"
     if [[ ! -f "$fsm_exclusions" || ! -f "$fsm_rtl_checksums" ||
@@ -308,7 +360,7 @@ case "$mode" in
     echo "VCS coverage report: $build_dir/report/dashboard.html"
     ;;
   *)
-    echo "usage: $0 {build|test|case CASE.json|nemu-golden|coverage}" >&2
+    echo "usage: $0 {build|test|case CASE.json|nemu-golden|nemu-ctrl|coverage}" >&2
     exit 2
     ;;
 esac

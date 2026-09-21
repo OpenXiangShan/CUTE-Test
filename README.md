@@ -401,6 +401,66 @@ rejected because they do not carry decoded semantic parameters. For `op=3`,
 the wrapper mirrors the task controller's arithmetic decode: raw mzero is
 forwarded to NEMU and unrecognized NopLike task-window stimulus is ignored.
 
+### NEMU ctrl stimulus (`nemu-ctrl`)
+
+An alternate stimulus path loads a `CONFIG_SHARE_CTRL` NEMU shared library,
+runs a guest **workload image**, and turns each AMU control
+callback into DUT `AmuCtrl` traffic. Success requires a clean NEMU halt
+(`ctrl_status==6`) and accepted callback commands. On each guest `mrelease`,
+the host waits for the DUT `mrelease` bit and calls `ctrl_mtok_advance`.
+
+Before dispatching each matrix load, the runner copies the rows touched by
+that operation from NEMU PMEM into the TestTop memory model. `nemu-ctrl-run`
+rejects `TestTopWithL2`: updating its backing memory without a coherent L2
+invalidation could leave stale cache lines visible to CUTE.
+
+Matrix stores are not copied because their destination must be produced by the
+DUT. After NEMU completes the corresponding store, the runner compares the DUT
+writeback bytes against NEMU's bytes for every affected row; a mismatch reports
+the address and both byte values and fails the run.
+
+```sh
+make nemu-ctrl
+make CUTE_PATH=/path/to/CUTE nemu-ctrl-smoke
+```
+
+`make nemu-ctrl` selects `riscv64-matrix-xs-ctrl_defconfig` and writes
+`third_party/NEMU/build/riscv64-nemu-interpreter-so`. The smoke assembles
+`workloads/nemu_ctrl_smoke.S` into a raw binary at `0x80000000` and runs
+`cute_nemu_ctrl_runner`. It loads both A and B before multiplying, then checks
+the DUT's C writeback against NEMU. VCS also rejects unknown bits in accepted
+TileLink writes instead of interpreting them as ones.
+
+To drive an arbitrary raw guest image (still loaded at `0x80000000`):
+
+```sh
+make CUTE_PATH=/path/to/CUTE NEMU_CTRL_WORKLOAD=/path/to/workload.bin nemu-ctrl-run
+```
+
+The default backend is Verilator. Select the existing remote VCS flow without
+changing the make target by setting `BACKEND_VCS=1`:
+
+```sh
+make CUTE_PATH=/path/to/CUTE BACKEND_VCS=1 \
+  NEMU_CTRL_WORKLOAD=/path/to/workload.bin nemu-ctrl-run
+```
+
+The VCS path builds its NEMU shared library and `fixdep` helper in separate,
+toolset-named remote-compatible directories with `devtoolset-11` (GCC 11.2,
+the closest toolset available on the VCS host to the local GCC 13 toolchain).
+This keeps the local Verilator NEMU build untouched and avoids requiring a
+newer glibc on the VCS host. Override `NEMU_CTRL_VCS_TOOLSET` if the remote
+toolset changes.
+
+The Verilator runner allows up to 4096 DUT cycles for one AMU command by default.
+Override this per run with `NEMU_CTRL_COMMAND_TIMEOUT`; use
+`NEMU_CTRL_RELEASE_TIMEOUT` for the DUT `mrelease` wait.
+The VCS runner executes NEMU on a host thread and pauses simulation time
+between callbacks, so guest scalar/vector work does not consume DUT cycles.
+It builds its NEMU shared library in
+`third_party/NEMU/build/vcs-ctrl-devtoolset-11`; the Verilator library in the
+normal NEMU build directory is left unchanged.
+
 Build the bundled direct provider independently with:
 
 ```sh

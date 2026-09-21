@@ -185,12 +185,21 @@ module cute_vcs_tb;
 
   initial begin
     clock = 1'b0;
+`ifdef CUTE_NEMU_CTRL
+    if (!$value$plusargs("CUTE_WORKLOAD=%s", case_path)) begin
+      $fatal(1, "CUTE_WORKLOAD plusarg is required");
+    end
+    if (!$value$plusargs("CUTE_NEMU_CTRL=%s", nemu_golden_path)) begin
+      $fatal(1, "CUTE_NEMU_CTRL plusarg is required");
+    end
+`else
     if (!$value$plusargs("CUTE_CASE=%s", case_path)) begin
       $fatal(1, "CUTE_CASE plusarg is required");
     end
     if (!$value$plusargs("CUTE_NEMU_GOLDEN=%s", nemu_golden_path)) begin
       nemu_golden_path = "";
     end
+`endif
     cute_vcs_init(case_path, nemu_golden_path);
     cute_vcs_drive(
       reset, io_ctrl2top_reset, io_ctrl2top_amuCtrl_valid,
