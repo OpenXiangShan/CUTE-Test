@@ -47,6 +47,8 @@ NEMU_CTRL_CCACHE_DIR ?= $(NEMU_CCACHE_DIR)
 NEMU_CTRL_WORKLOAD ?= $(PROJECT_ROOT)/workloads/nemu_ctrl_smoke.bin
 NEMU_CTRL_COMMAND_TIMEOUT ?= 4096
 NEMU_CTRL_RELEASE_TIMEOUT ?= 10000
+NEMU_CTRL_LOG ?=
+NEMU_CTRL_LOG_ARG := $(if $(strip $(NEMU_CTRL_LOG)),--log "$(abspath $(NEMU_CTRL_LOG))")
 NEMU_CTRL_SO ?= $(NEMU_CTRL_DIR)/build/riscv64-nemu-interpreter-so
 NEMU_CTRL_VCS_TOOLSET ?= devtoolset-11
 NEMU_CTRL_VCS_BUILD_DIR ?= $(NEMU_CTRL_DIR)/build/vcs-ctrl-$(NEMU_CTRL_VCS_TOOLSET)
@@ -224,7 +226,8 @@ nemu-ctrl-run: nemu-ctrl $(CUTE_TEST_CMAKE_STAMP)
 		--nemu-ctrl "$(NEMU_CTRL_SO)" \
 		--workload "$(abspath $(NEMU_CTRL_WORKLOAD))" \
 		--command-timeout "$(NEMU_CTRL_COMMAND_TIMEOUT)" \
-		--release-timeout "$(NEMU_CTRL_RELEASE_TIMEOUT)"
+		--release-timeout "$(NEMU_CTRL_RELEASE_TIMEOUT)" \
+		$(NEMU_CTRL_LOG_ARG)
 endif
 endif
 

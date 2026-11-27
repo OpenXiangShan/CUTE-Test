@@ -18,7 +18,8 @@ void usage(const char* argv0) {
   std::cerr
       << "usage: " << argv0
       << " --nemu-ctrl PATH --workload PATH [--load-addr ADDR]\n"
-      << "                 [--command-timeout N] [--release-timeout N]\n";
+      << "                 [--command-timeout N] [--release-timeout N]\n"
+      << "                 [--log PATH]\n";
 }
 
 bool parse_u64(const char* text, uint64_t* out) {
@@ -68,12 +69,13 @@ int main(int argc, char** argv) {
       {"load-addr", required_argument, nullptr, 'a'},
       {"command-timeout", required_argument, nullptr, 't'},
       {"release-timeout", required_argument, nullptr, 'r'},
+      {"log", required_argument, nullptr, 'l'},
       {"help", no_argument, nullptr, 'h'},
       {nullptr, 0, nullptr, 0},
   };
 
   int opt = 0;
-  while ((opt = getopt_long(argc, argv, "c:w:a:t:r:h", kOptions, nullptr)) !=
+  while ((opt = getopt_long(argc, argv, "c:w:a:t:r:l:h", kOptions, nullptr)) !=
          -1) {
     switch (opt) {
       case 'c':
@@ -99,6 +101,9 @@ int main(int argc, char** argv) {
           std::cerr << "invalid --release-timeout\n";
           return 2;
         }
+        break;
+      case 'l':
+        config.log_path = optarg;
         break;
       case 'h':
         usage(argv[0]);

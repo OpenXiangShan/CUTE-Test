@@ -1,6 +1,8 @@
 #include "cute_verification/nemu_ctrl_runner.h"
 
 #include <iostream>
+#include <fstream>
+#include <iomanip>
 #include <sstream>
 #include <utility>
 
@@ -27,6 +29,89 @@ const char* amu_op_name(uint8_t op) {
     default:
       return "unknown";
   }
+}
+
+void log_event(std::ostream& out, uint64_t cycle, uint64_t index,
+               const NemuCtrlEvent& event,
+               const std::vector<NemuCtrlMemoryRow>& rows) {
+  out << "AMU event #" << index << " at cycle " << cycle << ": op="
+      << amu_op_name(event.op) << " pc=0x" << std::hex << event.pc
+      << std::dec << " md=" << unsigned(event.md) << " ms1="
+      << unsigned(event.ms1) << " ms2=" << unsigned(event.ms2) << " m="
+      << event.mtilem << " n=" << event.mtilen << " k=" << event.mtilek
+      << " typed=" << unsigned(event.typed) << " types1="
+      << unsigned(event.types1) << " types2=" << unsigned(event.types2)
+      << " isfp=" << unsigned(event.isfp) << " sat=" << unsigned(event.sat)
+      << " rm=" << unsigned(event.rm) << " base=0x" << std::hex << event.base
+      << " stride=0x" << event.stride << std::dec << '\n';
+  for (const auto& row : rows) {
+    out << "  NEMU row address=0x" << std::hex << row.address << std::dec
+        << " bytes=" << row.bytes.size() << ':';
+    for (uint8_t byte : row.bytes)
+      out << ' ' << std::hex << std::setfill('0') << std::setw(2)
+          << unsigned(byte);
+    out << std::setfill(' ') << std::dec << '\n';
+  }
+}
+
+void log_store(std::ostream& out, uint64_t cycle,
+               const std::vector<NemuCtrlMemoryRow>& rows,
+               NemuCtrlModel& model, const MemoryReader& dut_memory) {
+  std::vector<std::vector<uint8_t>> expected_rows;
+  std::vector<std::vector<uint8_t>> actual_rows;
+  bool identical = true;
+  for (const auto& row : rows) {
+    std::vector<uint8_t> expected;
+    std::string error;
+    model.read_memory(row.address, row.bytes.size(), &expected, &error);
+    expected_rows.push_back(std::move(expected));
+    actual_rows.push_back(dut_memory.read(row.address, row.bytes.size()));
+    if (expected_rows.back() != actual_rows.back()) identical = false;
+  }
+
+  out << "MStore verification snapshot at cycle " << cycle << "\n";
+  auto print_rows = [&out](const char* title,
+                           const std::vector<std::vector<uint8_t>>& data) {
+    out << title << '\n';
+    for (const auto& row : data) {
+      for (size_t offset = 0; offset < row.size(); offset += 4) {
+        uint32_t value = 0;
+        for (size_t byte = 0; byte < 4 && offset + byte < row.size(); ++byte)
+          value |= static_cast<uint32_t>(row[offset + byte]) << (byte * 8);
+        out << std::hex << std::setfill('0') << std::setw(8) << value << ' ';
+      }
+      out << std::setfill(' ') << std::dec << '\n';
+    }
+  };
+  if (identical) {
+    print_rows("------ Result ------", expected_rows);
+  } else {
+    print_rows("------ DUT Result ------", actual_rows);
+    print_rows("------ REF Result ------", expected_rows);
+  }
+  out << '\n';
+}
+
+void log_dut_store(std::ostream& out, uint64_t cycle, uint64_t index,
+                   const std::vector<NemuCtrlMemoryRow>& rows,
+                   const MemoryReader& dut_memory) {
+  out << "MMA DUT writeback #" << index << " at cycle " << cycle << '\n';
+  if (!rows.empty()) {
+    out << "  DUT row address=0x" << std::hex << rows.front().address
+        << std::dec << ':' << '\n';
+  }
+  for (const auto& row : rows) {
+    const std::vector<uint8_t> actual =
+        dut_memory.read(row.address, row.bytes.size());
+    for (size_t offset = 0; offset < actual.size(); offset += 4) {
+      uint32_t value = 0;
+      for (size_t byte = 0; byte < 4 && offset + byte < actual.size(); ++byte)
+        value |= static_cast<uint32_t>(actual[offset + byte]) << (byte * 8);
+      out << std::hex << std::setfill('0') << std::setw(8) << value << ' ';
+    }
+    out << std::setfill(' ') << std::dec << '\n';
+  }
+  out << '\n';
 }
 
 void log_amu_dispatch(uint64_t cycle, uint64_t index, const NemuCtrlEvent& event) {
@@ -158,6 +243,14 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
                                 const NemuCtrlRunConfig& config) {
   NemuCtrlRunResult result;
   std::string error;
+  std::ofstream log;
+  if (!config.log_path.empty()) {
+    log.open(config.log_path, std::ios::out | std::ios::trunc);
+    if (!log) {
+      result.message = "failed to open NEMU ctrl log: " + config.log_path;
+      return result;
+    }
+  }
 
 #if CUTE_TEST_WITH_L2
   (void)emu;
@@ -193,6 +286,10 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
 
   auto check_stores = [&]() {
     for (const auto& rows : pending_stores) {
+      if (log.is_open()) {
+        log_store(log, emu.cycle_count(), rows, model, emu.memory());
+        log.flush();
+      }
       if (!compare_nemu_memory_rows(model, rows, emu.memory(), &error)) {
         result.message = error;
         return false;
@@ -214,6 +311,15 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
     if (!sync_nemu_load_memory(emu, model, event, &error)) {
       result.message = error;
       return;
+    }
+    if (log) {
+      std::vector<NemuCtrlMemoryRow> rows;
+      if (!snapshot_nemu_load_memory(model, event, &rows, &error)) {
+        result.message = error;
+        return;
+      }
+      log_event(log, emu.cycle_count(), result.accepted_operations, event, rows);
+      log.flush();
     }
 
     AmuCtrl command;
@@ -287,6 +393,19 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
       if (!completed) {
         result.message = "matrix store did not complete within timeout";
         return;
+      }
+      if (log.is_open()) {
+        std::vector<NemuCtrlMemoryRow> rows;
+        if (!describe_nemu_matrix_rows(event, &rows, &error)) {
+          result.message = error;
+          return;
+        }
+        log_dut_store(log, emu.cycle_count(), result.accepted_operations - 1,
+                      rows, emu.memory());
+        log << "Store #" << result.accepted_operations - 1 << " pc=0x"
+            << std::hex << event.pc << " base=0x" << event.base
+            << std::dec << " completed; awaiting NEMU store writeback\n";
+        log.flush();
       }
     }
     emu.watchdog().disarm();
