@@ -88,15 +88,6 @@ bool sync_nemu_load_memory(CuteEmu& emu, NemuCtrlModel& model,
   return true;
 }
 
-bool compare_nemu_stores(CuteEmu& emu, NemuCtrlModel& model,
-                         const std::vector<std::vector<NemuCtrlMemoryRow>>& stores,
-                         std::string* error) {
-  for (const auto& rows : stores) {
-    if (!compare_nemu_memory_rows(model, rows, emu.memory(), error)) return false;
-  }
-  return true;
-}
-
 bool wait_amu_accept(CuteEmu& emu, uint64_t timeout, uint32_t* release_mask,
                      std::string* error) {
   for (uint64_t cycle = 0; cycle < timeout; ++cycle) {
@@ -200,8 +191,23 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
     return result;
   }
 
+  auto check_stores = [&]() {
+    for (const auto& rows : pending_stores) {
+      if (!compare_nemu_memory_rows(model, rows, emu.memory(), &error)) {
+        result.message = error;
+        return false;
+      }
+    }
+    pending_stores.clear();
+    return true;
+  };
+
   auto on_event = [&](const NemuCtrlEvent& event) {
     if (!result.message.empty()) return;
+
+    // The preceding NEMU store has now returned from its callback and
+    // written PMEM. Check before another AMU command can overwrite it.
+    if (!check_stores()) return;
 
     log_amu_dispatch(emu.cycle_count(), result.accepted_operations, event);
 
@@ -260,6 +266,29 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
                 << " mrelease tok=" << unsigned(tok)
                 << " observed; advanced NEMU token" << kColorReset << '\n';
     }
+    if (event.op == 1 && event.sat != 0) {
+      // Do not issue later work until this store has retired. Include the
+      // ingress/decode pipeline before trusting the task-idle indication.
+      emu.watchdog().set_phase("nemu-ctrl-store");
+      bool completed = false;
+      for (uint64_t tick = 0; tick < config.release_timeout; ++tick) {
+        emu.cycle();
+        result.release_mask |= capture_release(emu);
+        if (!emu.error().empty() || emu.watchdog().tripped()) {
+          result.message = emu.error().empty()
+              ? "watchdog while waiting for matrix store" : emu.error();
+          return;
+        }
+        if (tick >= 3 && !emu.agent().task_busy()) {
+          completed = true;
+          break;
+        }
+      }
+      if (!completed) {
+        result.message = "matrix store did not complete within timeout";
+        return;
+      }
+    }
     emu.watchdog().disarm();
   };
 
@@ -274,13 +303,17 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
       result.nemu_status = model.status();
       return result;
     }
-      if (!model.exec(&error)) {
+    if (!model.exec(&error)) {
       result.message = error;
       result.cycle_count = emu.cycle_count();
       result.nemu_status = model.status();
       return result;
     }
     result.nemu_status = model.status();
+    if (!result.message.empty() || !check_stores()) {
+      result.cycle_count = emu.cycle_count();
+      return result;
+    }
     if (result.nemu_status == NemuCtrlModel::kStatusHaltOk) {
       result.passed = result.message.empty();
       result.cycle_count = emu.cycle_count();
@@ -290,13 +323,6 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
       } else if (result.passed) {
         result.message = "ok";
       }
-      if (!compare_nemu_stores(emu, model, pending_stores, &error)) {
-        result.message = error;
-        result.cycle_count = emu.cycle_count();
-        result.nemu_status = model.status();
-        return result;
-      }
-      pending_stores.clear();
       std::cerr << kNemuCtrlColor << "[nemu-ctrl] NEMU halted status="
                 << result.nemu_status
                 << " after " << result.accepted_operations

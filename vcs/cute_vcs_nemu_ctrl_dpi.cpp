@@ -480,6 +480,17 @@ class Runner {
     std::string error;
     AmuCtrl command;
     std::vector<NemuCtrlMemoryRow> rows;
+
+    // ctrl_exec() may run several instructions before returning.  A matrix
+    // store's NEMU memory is updated after its AMU callback returns, so the
+    // next callback is the first point where that store can be compared
+    // before a later store overwrites the same C matrix location.
+    if (!compare_pending_stores(&error)) {
+      fail(error);
+      return;
+    }
+    pending_stores_.clear();
+
     if (!snapshot_nemu_load_memory(model_, event, &rows, &error) ||
         !pack_nemu_ctrl_event(event, &command, &error)) {
       fail(error);
