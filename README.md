@@ -437,6 +437,22 @@ To drive an arbitrary raw guest image (still loaded at `0x80000000`):
 make CUTE_PATH=/path/to/CUTE NEMU_CTRL_WORKLOAD=/path/to/workload.bin nemu-ctrl-run
 ```
 
+For a machine-readable diagnostic record of the NEMU AMU stream and matrix
+data, set `NEMU_CTRL_LOG` (or pass `--log` to the built runner):
+
+```sh
+make CUTE_PATH=/path/to/CUTE \
+  NEMU_CTRL_WORKLOAD=/path/to/workload.bin \
+  NEMU_CTRL_LOG=/tmp/nemu-ctrl.jsonl nemu-ctrl-run
+```
+
+The plain-text file records each AMU event, NEMU bytes copied for matrix loads,
+and matrix store snapshots using the same `DUT Result` / `REF Result` block
+format used by XSAI difftest. When DUT and REF bytes are identical, the log
+uses one `------ Result ------` block; differing data is printed as separate
+`DUT Result` and `REF Result` blocks. Logging is disabled by default, and a
+failed store comparison is still included in the log.
+
 The default backend is Verilator. Select the existing remote VCS flow without
 changing the make target by setting `BACKEND_VCS=1`:
 

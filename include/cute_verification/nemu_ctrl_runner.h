@@ -19,6 +19,9 @@ struct NemuCtrlRunConfig {
   uint64_t command_timeout = 4096;
   uint64_t release_timeout = 10000;
   uint64_t max_exec_quanta = 100000;
+  // Optional JSON Lines diagnostic log. Empty keeps the legacy stderr-only
+  // behavior.
+  std::string log_path;
 };
 
 struct NemuCtrlRunResult {

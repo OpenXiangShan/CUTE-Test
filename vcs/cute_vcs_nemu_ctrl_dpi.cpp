@@ -224,7 +224,7 @@ class Runner {
 
   void observe(svLogic amu_ready, svLogic mrelease_valid,
                const svLogicVecVal* mrelease, svLogic matrix_ready,
-               svLogic /*task_busy*/, svLogic a_valid,
+               svLogic task_busy, svLogic a_valid,
                const svLogicVecVal* a_opcode, const svLogicVecVal* a_param,
                const svLogicVecVal* a_size, const svLogicVecVal* a_source,
                const svLogicVecVal* a_address,
@@ -281,9 +281,21 @@ class Runner {
         event_accepted_ = true;
         ++accepted_operations_;
         command_wait_ = 0;
-        if (event_.op != 2) complete_event_locked();
+        const bool is_store = event_.op == 1 && event_.sat != 0;
+        if (event_.op != 2 && !is_store) complete_event_locked();
       } else if (++command_wait_ >= command_timeout_) {
         fail_locked("AMU command was not accepted within timeout");
+        return;
+      }
+    }
+    if (event_active_ && event_accepted_ && event_.op == 1 && event_.sat != 0) {
+      // Wait for the matrix store to retire before advancing NEMU so the next
+      // callback compares completed DUT writeback bytes.
+      ++store_wait_;
+      if (store_wait_ >= 4 && !is_one(task_busy)) {
+        complete_event_locked();
+      } else if (store_wait_ >= release_timeout_) {
+        fail_locked("matrix store did not complete within timeout");
         return;
       }
     }
@@ -480,6 +492,17 @@ class Runner {
     std::string error;
     AmuCtrl command;
     std::vector<NemuCtrlMemoryRow> rows;
+
+    // ctrl_exec() may run several instructions before returning.  A matrix
+    // store's NEMU memory is updated after its AMU callback returns, so the
+    // next callback is the first point where that store can be compared
+    // before a later store overwrites the same C matrix location.
+    if (!compare_pending_stores(&error)) {
+      fail(error);
+      return;
+    }
+    pending_stores_.clear();
+
     if (!snapshot_nemu_load_memory(model_, event, &rows, &error) ||
         !pack_nemu_ctrl_event(event, &command, &error)) {
       fail(error);
@@ -506,6 +529,7 @@ class Runner {
     event_complete_ = false;
     command_wait_ = 0;
     release_wait_ = 0;
+    store_wait_ = 0;
     release_pulse_start_ = mrelease_pulse_count_;
     condition_.notify_all();
     condition_.wait(lock, [this] { return event_complete_ || stopping_; });
@@ -552,6 +576,7 @@ class Runner {
   uint64_t accepted_operations_ = 0;
   uint64_t command_wait_ = 0;
   uint64_t release_wait_ = 0;
+  uint64_t store_wait_ = 0;
   uint64_t command_timeout_ = 4096;
   uint64_t release_timeout_ = 10000;
   uint64_t mrelease_pulse_count_ = 0;
