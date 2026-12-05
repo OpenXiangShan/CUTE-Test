@@ -13,6 +13,7 @@ void CuteAgent::reset_inputs() {
   accepted_ctrl_count_ = 0;
   mrelease_pulse_count_ = 0;
   dut_->io_ctrl2top_reset = 0;
+  dut_->io_ctrl2top_mrelease_ready = 1;
   dut_->io_ctrl2top_amuCtrl_valid = 0;
   dut_->io_ctrl2top_amuCtrl_bits_op = 0;
   for (size_t i = 0; i < 5; ++i) dut_->io_ctrl2top_amuCtrl_bits_data[i] = 0;
