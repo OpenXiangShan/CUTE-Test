@@ -24,6 +24,8 @@ struct LsuOperation {
   uint16_t columns = 64;
   uint64_t stride = 32;
   uint64_t address = 0;
+  bool scale_load = false;
+  uint8_t scale_compute_type = 0;
 };
 
 struct MmaOperation {
@@ -39,6 +41,7 @@ struct MmaOperation {
   uint8_t source_b = 1;
   uint8_t destination = 2;
   uint8_t rounding_mode = 0;
+  uint8_t scale_compute_type = 0;
 };
 
 struct MzeroOperation {
