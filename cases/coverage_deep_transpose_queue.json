@@ -12,8 +12,8 @@
     {"address": "0xdc0000", "pattern": [0, 0, 128, 63, 0, 0, 0, 192, 0, 0, 96, 64, 0, 0, 128, 192], "size": 65536}
   ],
   "operations": [
-    {"type": "lsu", "label": "deep-transpose-load-a3", "target": "a", "matrix": 3, "address": "0xda0000", "stride": 128, "rows": 128, "columns": 128, "element_width": 0, "transpose": true},
-    {"type": "lsu", "label": "deep-transpose-load-b0", "target": "b", "matrix": 0, "address": "0xdb0000", "stride": 128, "rows": 128, "columns": 128, "element_width": 0, "transpose": true},
+    {"type": "lsu", "label": "deep-transpose-load-a3", "target": "a", "matrix": 3, "address": "0xda0000", "stride": 128, "rows": 128, "columns": 64, "element_width": 0, "transpose": true},
+    {"type": "lsu", "label": "deep-transpose-load-b0", "target": "b", "matrix": 0, "address": "0xdb0000", "stride": 128, "rows": 64, "columns": 128, "element_width": 0, "transpose": true},
     {"type": "lsu", "label": "deep-transpose-load-c2", "target": "acc", "matrix": 2, "address": "0xdc0000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2, "transpose": true},
     {"type": "release", "label": "completion-fence", "sync_read": 28}
   ]

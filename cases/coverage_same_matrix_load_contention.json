@@ -12,10 +12,10 @@
   ],
   "operations": [
     {"type": "lsu", "label": "load-a-shared-reg", "target": "a", "matrix": 0,
-     "address": "0xd00000", "stride": 64, "rows": 128, "columns": 128,
+     "address": "0xd00000", "stride": 64, "rows": 128, "columns": 64,
      "element_width": 0},
     {"type": "lsu", "label": "load-b-shared-reg", "target": "b", "matrix": 0,
-     "address": "0xe00000", "stride": 128, "rows": 128, "columns": 128,
+     "address": "0xe00000", "stride": 128, "rows": 64, "columns": 128,
      "element_width": 0},
     {"type": "lsu", "label": "load-c-under-contention", "target": "acc", "matrix": 0,
      "address": "0xf00000", "stride": 512, "rows": 128, "columns": 128,

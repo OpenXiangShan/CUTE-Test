@@ -24,6 +24,7 @@ else()
 endif()
 
 option(CUTE_BUILD_TESTS "Build GoogleTest based CUTE unit tests" ON)
+option(CUTE_MXFP4 "Register the smoke test for an MXFP4-enabled TestTop" OFF)
 option(CUTE_TRACE "Build the Verilator model with VCD tracing" OFF)
 option(CUTE_COVERAGE "Enable Verilator line/toggle/FSM coverage" OFF)
 option(CUTE_RTL_PRINTF "Enable generated RTL printf output" OFF)
@@ -165,6 +166,7 @@ endif()
 
 add_library(cute_tilelink_memory STATIC src/tilelink_memory.cpp)
 target_include_directories(cute_tilelink_memory PUBLIC include)
+target_compile_options(cute_tilelink_memory PRIVATE -Wall -Wextra -Wpedantic)
 
 # Cycle-driven functional model of the CHI Subordinate Node (memory side) for
 # the NoSnoop subset the L2 issues downstream. Pure logic: no Verilator or DUT
@@ -174,7 +176,6 @@ target_include_directories(cute_chi_sn PUBLIC include)
 
 add_executable(chi_sn_selftest tests/chi_sn_selftest.cpp)
 target_link_libraries(chi_sn_selftest PRIVATE cute_chi_sn)
-target_compile_options(cute_tilelink_memory PRIVATE -Wall -Wextra -Wpedantic)
 
 set(CUTE_DUT_MEMORY_SRCS src/memory_model.cpp)
 set(CUTE_CHI_BINDING_SRCS "")
@@ -202,7 +203,7 @@ target_compile_options(cute_verification PRIVATE -Wall -Wextra -Wpedantic)
 target_compile_definitions(cute_verification PUBLIC
   CUTE_VERIFICATION_DEFAULT_CYCLES=100000
   CUTE_MODEL_CLASS=V${CUTE_TEST_TOP}
-  CUTE_MODEL_HEADER=\"V${CUTE_TEST_TOP}.h\"
+  "CUTE_MODEL_HEADER=\"V${CUTE_TEST_TOP}.h\""
   CUTE_TEST_WITH_L2=${CUTE_WITH_L2})
 if(CUTE_COVERAGE)
   target_compile_definitions(cute_verification PUBLIC CUTE_VERIFICATION_COVERAGE=1)
@@ -287,6 +288,12 @@ foreach(CUTE_SEQUENCE_CASE IN LISTS CUTE_SEQUENCE_CASES)
   add_test(NAME "sequence.${CUTE_SEQUENCE_TEST_NAME}"
     COMMAND cute_sequence_runner ${CUTE_SEQUENCE_TEST_ARGUMENTS})
 endforeach()
+if(CUTE_MXFP4)
+  add_test(NAME mxfp4.smoke
+    COMMAND cute_sequence_runner
+            --case "${CMAKE_CURRENT_SOURCE_DIR}/cases/mxfp4/smoke.json"
+            --coverage-file coverage.dat.mxfp4_smoke)
+endif()
 if(NOT CUTE_COVERAGE AND NOT CUTE_WITH_L2)
   # The dependency-free regression duplicates the GoogleTest coverage while
   # constructing several extra Verilator contexts, so keep it in normal runs.

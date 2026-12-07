@@ -186,7 +186,8 @@ LsuOperation::Target parse_target(const json& value, const std::string& path) {
 SequenceOperation parse_lsu(const json& value, const std::string& path) {
   check_keys(value, path,
              {"type", "label", "store", "target", "matrix", "address",
-              "rows", "columns", "stride", "element_width", "transpose"});
+              "rows", "columns", "stride", "element_width", "transpose",
+              "scale_load", "scale_compute_type"});
   LsuOperation operation;
   operation.store = optional_bool(value, "store", path, false);
   operation.transpose = optional_bool(value, "transpose", path, false);
@@ -200,6 +201,9 @@ SequenceOperation parse_lsu(const json& value, const std::string& path) {
   operation.stride = optional_unsigned<uint64_t>(value, "stride", path, 32,
                                                   (uint64_t{1} << 48) - 1);
   operation.element_width = optional_unsigned<uint8_t>(value, "element_width", path, 0, 7);
+  operation.scale_load = optional_bool(value, "scale_load", path, false);
+  operation.scale_compute_type = optional_unsigned<uint8_t>(
+      value, "scale_compute_type", path, 0, 15);
   return SequenceOperation::from_lsu(optional_label(value, path), operation);
 }
 
@@ -207,7 +211,7 @@ SequenceOperation parse_mma(const json& value, const std::string& path) {
   check_keys(value, path,
              {"type", "label", "source_a", "source_b", "destination", "m", "n",
               "k", "source_a_type", "source_b_type", "destination_type", "is_fp",
-              "saturate", "rounding_mode"});
+              "saturate", "rounding_mode", "scale_compute_type"});
   MmaOperation operation;
   operation.source_a = static_cast<uint8_t>(
       parse_unsigned(required(value, "source_a", path), path + ".source_a", 15));
@@ -224,6 +228,8 @@ SequenceOperation parse_mma(const json& value, const std::string& path) {
   operation.is_fp = optional_bool(value, "is_fp", path, false);
   operation.saturate = optional_bool(value, "saturate", path, false);
   operation.rounding_mode = optional_unsigned<uint8_t>(value, "rounding_mode", path, 0, 7);
+  operation.scale_compute_type = optional_unsigned<uint8_t>(
+      value, "scale_compute_type", path, 0, 15);
   return SequenceOperation::from_mma(optional_label(value, path), operation);
 }
 
@@ -292,6 +298,8 @@ AmuCtrl make_lsu(const LsuOperation& operation) {
   set_field(command.data, 120, 1, operation.transpose);
   set_field(command.data, 121, 1, operation.store);
   set_field(command.data, 122, 4, operation.matrix);
+  set_field(command.data, 126, 1, operation.scale_load);
+  set_field(command.data, 127, 4, operation.scale_compute_type);
   return command;
 }
 
@@ -318,6 +326,7 @@ AmuCtrl make_mma(const MmaOperation& operation) {
   set_field(command.data, 45, 1, operation.saturate);
   set_field(command.data, 46, 4, operation.destination);
   set_field(command.data, 50, 3, operation.rounding_mode);
+  set_field(command.data, 53, 4, operation.scale_compute_type);
   return command;
 }
 

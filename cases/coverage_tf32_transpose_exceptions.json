@@ -9,10 +9,10 @@
     {"address": "0x6b0000", "pattern": [1, 0, 192, 127], "size": 16384}
   ],
   "operations": [
-    {"type": "lsu", "label": "load-a-tf32-inf-transpose", "target": "a", "matrix": 0, "address": "0x6a0000", "stride": 512, "rows": 32, "columns": 128, "element_width": 2, "transpose": true},
-    {"type": "lsu", "label": "load-b-tf32-nan-transpose", "target": "b", "matrix": 1, "address": "0x6b0000", "stride": 128, "rows": 128, "columns": 32, "element_width": 2, "transpose": true},
+    {"type": "lsu", "label": "load-a-tf32-inf-transpose", "target": "a", "matrix": 0, "address": "0x6a0000", "stride": 512, "rows": 128, "columns": 16, "element_width": 2, "transpose": true},
+    {"type": "lsu", "label": "load-b-tf32-nan-transpose", "target": "b", "matrix": 1, "address": "0x6b0000", "stride": 512, "rows": 16, "columns": 128, "element_width": 2, "transpose": true},
     {"type": "mzero", "label": "zero-c", "matrix": 4},
-    {"type": "mma", "label": "tf32-transposed-exceptions", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 6, "source_b_type": 6, "destination_type": 2, "is_fp": true, "rounding_mode": 3, "m": 128, "n": 128, "k": 32},
+    {"type": "mma", "label": "tf32-transposed-exceptions", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 6, "source_b_type": 6, "destination_type": 2, "is_fp": true, "rounding_mode": 3, "m": 128, "n": 128, "k": 16},
     {"type": "lsu", "label": "store-result", "store": true, "target": "acc", "matrix": 4, "address": "0x6c0000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2},
     {"type": "release", "label": "completion-fence", "sync_read": 25}
   ]
