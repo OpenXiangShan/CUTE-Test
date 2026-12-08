@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <vector>
@@ -638,6 +639,42 @@ TEST(CuteSequence, SemanticEncodersMatchAmuBitLayout) {
   EXPECT_EQ(mma.op, 0);
   EXPECT_EQ(mma.data[0], 0x04010000u);
   EXPECT_EQ(mma.data[1], 0x00008028u);
+}
+
+TEST(CuteSequence, Mxfp4FieldsMatchAmuBitLayout) {
+  const auto path = sequence_case_directory() / "mxfp4" / "smoke.json";
+  const Sequence sequence = load_sequence_json(path.string());
+  ASSERT_EQ(sequence.operations.size(), 8u);
+  EXPECT_FALSE(sequence.operations[0].lsu.scale_load);
+  EXPECT_EQ(sequence.operations[0].lsu.scale_compute_type, 0);
+
+  const auto expect_encoding = [&](size_t index, uint8_t op,
+                                   const std::array<uint32_t, 5>& words) {
+    const SequenceOperation& operation = sequence.operations[index];
+    SCOPED_TRACE(operation.label);
+    const AmuCtrl command = operation.encode();
+    EXPECT_EQ(command.op, op);
+    EXPECT_EQ(command.data, words);
+  };
+  expect_encoding(2, 1, {0x00408010, 0, 0x02400000, 0x40400000, 5});
+  expect_encoding(3, 1, {0x00410010, 0, 0x02600000, 0x44200000, 5});
+  expect_encoding(5, 0, {0x808103f5, 0x01400020, 0, 0, 0});
+}
+
+TEST(CuteSequence, StrictJsonParserRejectsInvalidScaleMetadata) {
+  const auto expect_error = [](const char* fixture, const char* expected) {
+    SCOPED_TRACE(fixture);
+    try {
+      (void)load_sequence_json(sequence_test_data(fixture).string());
+      FAIL() << "invalid scale metadata must be rejected";
+    } catch (const SequenceParseError& error) {
+      EXPECT_NE(std::string(error.what()).find(expected), std::string::npos)
+          << error.what();
+    }
+  };
+  expect_error("sequence_bad_scale_load.json", ".scale_load: must be a boolean");
+  expect_error("sequence_bad_lsu_scale_type.json", ".scale_compute_type: is out of range");
+  expect_error("sequence_bad_mma_scale_type.json", ".scale_compute_type: is out of range");
 }
 
 TEST(CuteSequence, StrictJsonParserLoadsRawOperation) {
