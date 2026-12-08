@@ -106,7 +106,7 @@ endif
 	nemu-golden nemu-golden-smoke nemu-golden-smoke-run \
 	nemu-golden-test nemu-golden-test-run \
 	nemu-ctrl nemu-ctrl-workload nemu-ctrl-run nemu-ctrl-smoke \
-	vcs-build vcs-test vcs-case vcs-coverage clean help
+	vcs-build vcs-test vcs-mxfp4-test vcs-case vcs-coverage vcs-coverage-baseline clean help
 
 init:
 	git submodule update --init --recursive
@@ -285,15 +285,15 @@ coverage:
 vcs-build:
 	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_TEST_TOP=\"$(CUTE_TEST_TOP)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" build'"
 
-vcs-test:
-	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_TEST_TOP=\"$(CUTE_TEST_TOP)\" CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" test'"
+vcs-test vcs-mxfp4-test:
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_TEST_TOP=\"$(CUTE_TEST_TOP)\" CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" CUTE_MXFP4=\"$(CUTE_MXFP4)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" $(@:vcs-%=%)'"
 
 vcs-case:
 	@test -n "$(strip $(CUTE_VCS_CASE))" || { echo "error: set CUTE_VCS_CASE=cases/name.json" >&2; exit 2; }
 	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_TEST_TOP=\"$(CUTE_TEST_TOP)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" case \"$(abspath $(CUTE_VCS_CASE))\"'"
 
-vcs-coverage:
-	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_TEST_TOP=\"$(CUTE_TEST_TOP)\" CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" coverage'"
+vcs-coverage vcs-coverage-baseline:
+	ssh "$(CUTE_VCS_REMOTE)" "bash -lc 'module load synopsys/vcs/Q-2020.03-SP2 && module load license && cd \"$(PROJECT_ROOT)\" && CUTE_TEST_TOP=\"$(CUTE_TEST_TOP)\" CUTE_VCS_RUN_JOBS=\"$(CUTE_VCS_RUN_JOBS)\" CUTE_MXFP4=\"$(CUTE_MXFP4)\" \"$(PROJECT_ROOT)/vcs/run_vcs.sh\" $(@:vcs-%=%)'"
 
 clean:
 	cmake -E remove_directory "$(CUTE_TEST_BUILD_ROOT)"
@@ -313,9 +313,12 @@ help:
 	@echo "  make CUTE_PATH=/path/to/CUTE nemu-ctrl-smoke  Drive DUT with the in-repo smoke .bin"
 	@echo "  make CUTE_PATH=/path/to/CUTE NEMU_CTRL_WORKLOAD=path/to.bin nemu-ctrl-run  Custom workload"
 	@echo "  make CUTE_PATH=/path/to/CUTE BACKEND_VCS=1 nemu-ctrl-run  Use remote VCS"
-	@echo "  make vcs-test                         Run every JSON test point in remote VCS"
+	@echo "  make vcs-test                         Run the default JSON regression in remote VCS"
+	@echo "  make vcs-mxfp4-test                   Run only MXFP4 cases with MXFP4-enabled TestTop RTL"
+	@echo "  make CUTE_MXFP4=ON vcs-test            Include MXFP4 cases with MXFP4-enabled TestTop RTL"
 	@echo "  make CUTE_TEST_TOP=TestTopWithL2 vcs-test  Run shared JSON cases with CUTE + L2"
 	@echo "  make CUTE_VCS_RUN_JOBS=8 vcs-coverage Run remote VCS coverage in parallel"
+	@echo "  make vcs-coverage-baseline            Collect a VCS report without FSM exclusions for review"
 	@echo "  make CUTE_VCS_CASE=cases/name.json vcs-case  Run one JSON point in remote VCS"
 	@echo "  make CUTE_PATH=/path/to/CUTE rtl-force Force TestTop RTL regeneration"
 	@echo "  make clean                              Remove local build outputs"

@@ -250,33 +250,44 @@ run_all() {
   echo "VCS completed $case_count JSON sequence test points."
 }
 
+if [[ "$mode" == mxfp4-test && "$cute_test_top" != TestTop ]]; then
+  echo "error: mxfp4-test requires CUTE_TEST_TOP=TestTop and MXFP4-enabled RTL" >&2
+  exit 2
+fi
+
 require_rtl
 
 if [[ "$cute_test_top" == "TestTopWithL2" ]]; then
   case "$mode" in
-    nemu-golden|nemu-ctrl|coverage)
+    nemu-golden|nemu-ctrl|coverage|coverage-baseline)
       echo "error: mode '$mode' is not supported for CUTE_TEST_TOP=$cute_test_top yet" >&2
       exit 2
       ;;
   esac
 fi
 
+mxfp4_case_dir="$project_root/cases/mxfp4"
+sequence_case_dirs=("$project_root/cases")
+if [[ "$cute_test_top" != "TestTopWithL2" ]]; then
+  # The L2 runner lacks the transport hooks and its current RTL lacks MXFP4.
+  sequence_case_dirs+=("$project_root/vcs/cases")
+  if [[ "${CUTE_MXFP4:-OFF}" == ON ]]; then
+    sequence_case_dirs+=("$mxfp4_case_dir")
+  fi
+fi
+
 case "$mode" in
   build)
     compile_simv "$vcs_build_root/test" off
     ;;
-  test)
-    build_dir="$vcs_build_root/test"
+  test|mxfp4-test)
+    build_dir="$vcs_build_root/$mode"
+    if [[ "$mode" == mxfp4-test ]]; then
+      sequence_case_dirs=("$mxfp4_case_dir")
+    fi
     compile_simv "$build_dir" off
     export CUTE_VCS_LOG_DIR="$build_dir/logs"
-    # vcs/cases holds TestTop-only transport/matrix-side-door cases; the L2
-    # DUT surface does not implement those features, so its run set is the
-    # shared cases/ directory only.
-    if [[ "$cute_test_top" == "TestTopWithL2" ]]; then
-      run_all "$build_dir/simv" "" "$project_root/cases"
-    else
-      run_all "$build_dir/simv" "" "$project_root/cases" "$project_root/vcs/cases"
-    fi
+    run_all "$build_dir/simv" "" "${sequence_case_dirs[@]}"
     ;;
   case)
     if [[ -z "$case_path" || ! -f "$case_path" ]]; then
@@ -329,22 +340,28 @@ case "$mode" in
       exit 1
     fi
     ;;
-  coverage)
-    build_dir="$vcs_build_root/coverage"
-    if [[ ! -f "$fsm_exclusions" || ! -f "$fsm_rtl_checksums" ||
-          ! -f "$fsm_rtl_check" || ! -f "$fsm_report_check" ]]; then
-      echo "error: FSM coverage policy files are missing" >&2
-      exit 2
+  coverage|coverage-baseline)
+    if [[ "$mode" == coverage ]]; then
+      build_dir="$vcs_build_root/coverage"
+      if [[ ! -f "$fsm_exclusions" || ! -f "$fsm_rtl_checksums" ||
+            ! -f "$fsm_rtl_check" || ! -f "$fsm_report_check" ]]; then
+        echo "error: FSM coverage policy files are missing" >&2
+        exit 2
+      fi
+      bash "$fsm_rtl_check" "$fsm_rtl_checksums" "$rtl_dir"
+      cmake -E remove_directory "$build_dir"
+    else
+      mkdir -p "$vcs_build_root/coverage-baseline"
+      build_dir=$(mktemp -d "$vcs_build_root/coverage-baseline/run.XXXXXX")
+      echo "VCS coverage baseline output: $build_dir"
     fi
-    bash "$fsm_rtl_check" "$fsm_rtl_checksums" "$rtl_dir"
-    cmake -E remove_directory "$build_dir"
     coverage_rtl_dir="$build_dir/rtl"
     "$project_root/vcs/prepare_coverage_rtl.sh" "$rtl_dir" "$coverage_rtl_dir"
     compile_simv "$build_dir" on "$coverage_rtl_dir"
     export CUTE_VCS_LOG_DIR="$build_dir/logs"
     cmake -E make_directory "$build_dir/vdb"
     run_all "$build_dir/simv" "$build_dir/template.vdb" \
-      "$project_root/cases" "$project_root/vcs/cases"
+      "${sequence_case_dirs[@]}"
     coverage_vdbs=()
     while IFS= read -r -d '' coverage_vdb; do
       coverage_vdbs+=("$coverage_vdb")
@@ -353,14 +370,20 @@ case "$mode" in
       echo "error: no per-case coverage VDBs were produced" >&2
       exit 1
     fi
-    urg -dir "${coverage_vdbs[@]}" -hier "$coverage_hier" \
-        -elfile "$fsm_exclusions" \
-        -report "$build_dir/report"
-    bash "$fsm_report_check" "$build_dir/report"
-    echo "VCS coverage report: $build_dir/report/dashboard.html"
+    urg_command=(urg -dir "${coverage_vdbs[@]}" -hier "$coverage_hier")
+    if [[ "$mode" == coverage ]]; then
+      urg_command+=(-elfile "$fsm_exclusions")
+    fi
+    "${urg_command[@]}" -report "$build_dir/report"
+    if [[ "$mode" == coverage ]]; then
+      bash "$fsm_report_check" "$build_dir/report"
+      echo "VCS coverage report: $build_dir/report/dashboard.html"
+    else
+      echo "VCS coverage baseline (no FSM exclusions): $build_dir/report/dashboard.html"
+    fi
     ;;
   *)
-    echo "usage: $0 {build|test|case CASE.json|nemu-golden|nemu-ctrl|coverage}" >&2
+    echo "usage: $0 {build|test|mxfp4-test|case CASE.json|nemu-golden|nemu-ctrl|coverage|coverage-baseline}" >&2
     exit 2
     ;;
 esac

@@ -368,6 +368,12 @@ module cute_vcs_tb_l2;
 
 
   TestTopWithL2 dut (
+    .io_ctrl2top_minitClear(1'b0),
+    .io_ctrl2top_resetReady(),
+    .io_ctrl2top_minitClearAck(),
+    .io_ctrl2top_mrelease_ready(1'b1),
+    .io_ctrl2top_mrelease_bits_flagsValid(),
+    .io_ctrl2top_mrelease_bits_flags(),
     .io_l2Write_0_valid(io_l2Write_0_valid),
     .io_l2Write_0_ready(io_l2Write_0_ready),
     .io_l2Write_0_fire(io_l2Write_0_fire),
