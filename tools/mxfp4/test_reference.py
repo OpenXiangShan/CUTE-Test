@@ -10,13 +10,15 @@ from tools.mxfp4.reference import mma
 class TestMxfp4Reference(unittest.TestCase):
     def test_directed_case_writebacks(self):
         case_dir = Path(__file__).resolve().parents[2] / "cases" / "mxfp4"
-        for name in ("smoke", "scale_groups_k64", "partial_k33", "scale_reload"):
-            with self.subTest(case=name):
-                case = json.loads((case_dir / f"{name}.json").read_text(encoding="utf-8"))
+        case_paths = sorted(case_dir.glob("*.json"))
+        self.assertTrue(case_paths)
+        for path in case_paths:
+            with self.subTest(case=path.stem):
+                case = json.loads(path.read_text(encoding="utf-8"))
                 self.check_case_writeback(case)
 
     def check_case_writeback(self, case):
-        """Recompute the non-transposed, mzero-seeded MXFP4 fixtures in order."""
+        """Recompute the non-transposed MXFP4 fixtures in order."""
         memory = {}
         for region in case["memory_init"]:
             base = int(region["address"], 0)
@@ -46,6 +48,13 @@ class TestMxfp4Reference(unittest.TestCase):
                             address = base + row * stride + offset
                             memory[address] = value
                             written.add(address)
+                elif target == "acc":
+                    self.assertEqual(operation["element_width"], 2)
+                    accumulators[matrix] = [
+                        [int.from_bytes(bytes(memory[base + row * stride + column * 4 + byte]
+                                              for byte in range(4)), "little")
+                         for column in range(columns)]
+                        for row in range(rows)]
                 else:
                     self.assertIn(target, ("a", "b"))
                     scale = operation.get("scale_load", False)
@@ -64,17 +73,27 @@ class TestMxfp4Reference(unittest.TestCase):
             elif kind == "mma":
                 a, b = operation["source_a"], operation["source_b"]
                 destination = operation["destination"]
+                m, n = operation["m"], operation["n"]
                 self.assertTrue(operation["is_fp"])
                 self.assertEqual((operation["source_a_type"], operation["source_b_type"],
                                   operation["destination_type"]), (7, 7, 2))
                 self.assertEqual(operation["scale_compute_type"], 10)
                 self.assertEqual(operation.get("rounding_mode", 0), 0)
-                self.assertEqual(len(operands["a", a, False]), operation["m"])
-                self.assertEqual(len(operands["b", b, False]), operation["n"])
-                accumulators[destination] = mma(
+                self.assertEqual(len(operands["a", a, False]), m)
+                self.assertEqual(len(operands["b", b, False]), n)
+                accumulator = accumulators[destination]
+                # A load can seed a larger C tile than the MMA updates.
+                initial_c = (None if accumulator is None
+                             else [row[:n] for row in accumulator[:m]])
+                result = mma(
                     operands["a", a, False], operands["b", b, False],
                     operands["a", a, True], operands["b", b, True],
-                    k=operation["k"], initial_c=accumulators[destination])
+                    k=operation["k"], initial_c=initial_c)
+                if accumulator is None:
+                    accumulators[destination] = result
+                else:
+                    for row, updated in zip(accumulator, result):
+                        row[:n] = updated
             else:
                 self.assertEqual(kind, "release")
 
