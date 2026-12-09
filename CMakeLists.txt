@@ -24,7 +24,7 @@ else()
 endif()
 
 option(CUTE_BUILD_TESTS "Build GoogleTest based CUTE unit tests" ON)
-option(CUTE_MXFP4 "Register the smoke test for an MXFP4-enabled TestTop" OFF)
+option(CUTE_MXFP4 "Register the MXFP4 suite for an MXFP4-enabled TestTop" OFF)
 option(CUTE_TRACE "Build the Verilator model with VCD tracing" OFF)
 option(CUTE_COVERAGE "Enable Verilator line/toggle/FSM coverage" OFF)
 option(CUTE_RTL_PRINTF "Enable generated RTL printf output" OFF)
@@ -288,11 +288,16 @@ foreach(CUTE_SEQUENCE_CASE IN LISTS CUTE_SEQUENCE_CASES)
   add_test(NAME "sequence.${CUTE_SEQUENCE_TEST_NAME}"
     COMMAND cute_sequence_runner ${CUTE_SEQUENCE_TEST_ARGUMENTS})
 endforeach()
-if(CUTE_MXFP4)
-  add_test(NAME mxfp4.smoke
-    COMMAND cute_sequence_runner
-            --case "${CMAKE_CURRENT_SOURCE_DIR}/cases/mxfp4/smoke.json"
-            --coverage-file coverage.dat.mxfp4_smoke)
+if(CUTE_MXFP4 AND CUTE_TEST_TOP STREQUAL "TestTop")
+  file(GLOB CUTE_MXFP4_CASES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/cases/mxfp4/*.json")
+  foreach(CUTE_MXFP4_CASE IN LISTS CUTE_MXFP4_CASES)
+    get_filename_component(CUTE_MXFP4_CASE_NAME "${CUTE_MXFP4_CASE}" NAME_WE)
+    add_test(NAME "mxfp4.${CUTE_MXFP4_CASE_NAME}"
+      COMMAND cute_sequence_runner
+              --case "${CUTE_MXFP4_CASE}"
+              --coverage-file "coverage.dat.mxfp4_${CUTE_MXFP4_CASE_NAME}")
+  endforeach()
 endif()
 if(NOT CUTE_COVERAGE AND NOT CUTE_WITH_L2)
   # The dependency-free regression duplicates the GoogleTest coverage while
