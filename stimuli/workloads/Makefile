@@ -5,7 +5,8 @@
 RISCV_PREFIX ?= riscv64-unknown-elf-
 
 src_dir := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
-out_dir := $(abspath $(src_dir)/../../build/workloads)
+OUT_DIR ?= $(src_dir)/../../build/workloads
+out_dir := $(abspath $(OUT_DIR))
 smoke := $(out_dir)/nemu_ctrl_smoke
 
 .PHONY: all clean

@@ -62,17 +62,21 @@ add_executable(cute_sim main.cpp)
 target_link_libraries(cute_sim PRIVATE cute_verification)
 
 add_executable(cute_sequence_runner sequence_main.cpp)
-# The runner can load an external golden provider at runtime.
-target_sources(cute_sequence_runner PRIVATE
-  ../nemu/golden/nemu_golden_model.cpp
-  ../nemu/golden/nemu_golden_reference.cpp
-)
-target_link_libraries(cute_sequence_runner PRIVATE cute_verification ${CMAKE_DL_LIBS})
+target_link_libraries(cute_sequence_runner PRIVATE cute_verification cute_nemu_golden)
 
 foreach(runner IN ITEMS cute_sim cute_sequence_runner)
   target_compile_options(${runner} PRIVATE -Wall -Wextra -Wpedantic)
   set_target_properties(${runner} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 endforeach()
+
+if(NOT cute_with_l2)
+  add_library(cute_nemu_ctrl_run STATIC nemu_ctrl_runner.cpp)
+  target_link_libraries(cute_nemu_ctrl_run PUBLIC cute_verification cute_nemu_ctrl)
+
+  add_executable(cute_nemu_ctrl_runner nemu_ctrl_main.cpp)
+  target_link_libraries(cute_nemu_ctrl_runner PRIVATE cute_nemu_ctrl_run)
+  set_target_properties(cute_nemu_ctrl_runner PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+endif()
 
 if(CUTE_COVERAGE)
   include("${PROJECT_SOURCE_DIR}/cmake/CuteCoverage.cmake")

@@ -1,15 +1,11 @@
 set(CUTE_VCS_JOBS "8" CACHE STRING "Parallel VCS compile jobs")
-set(CUTE_NEMU_GOLDEN_LIBRARY "" CACHE FILEPATH "External golden provider for VCS TestTop cases")
 option(CUTE_VCS_FSM_EXCLUSIONS "Apply the checksum-bound FSM coverage exclusions" OFF)
 
 if(CUTE_TRACE)
   message(FATAL_ERROR "CUTE_TRACE configures the Verilator VCD build; turn it off for VCS.")
 endif()
-if(cute_with_l2 AND (CUTE_COVERAGE OR CUTE_NEMU_GOLDEN_LIBRARY))
-  message(FATAL_ERROR "VCS coverage and NEMU golden comparison currently require TestTop.")
-endif()
-if(CUTE_NEMU_GOLDEN_LIBRARY AND NOT EXISTS "${CUTE_NEMU_GOLDEN_LIBRARY}")
-  message(FATAL_ERROR "NEMU golden provider not found: ${CUTE_NEMU_GOLDEN_LIBRARY}")
+if(cute_with_l2 AND CUTE_COVERAGE)
+  message(FATAL_ERROR "VCS coverage currently requires TestTop.")
 endif()
 if(NOT CUTE_VCS_JOBS MATCHES "^[1-9][0-9]*$")
   message(FATAL_ERROR "CUTE_VCS_JOBS must be a positive integer.")
@@ -32,7 +28,6 @@ if(CUTE_COVERAGE)
 endif()
 
 set(core_dir "${PROJECT_SOURCE_DIR}/src/core")
-set(nemu_dir "${PROJECT_SOURCE_DIR}/src/nemu")
 set(scripts "${PROJECT_SOURCE_DIR}/cmake")
 set(policy_dir "${CMAKE_CURRENT_SOURCE_DIR}")
 file(GLOB_RECURSE rtl_inputs LIST_DIRECTORIES false CONFIGURE_DEPENDS
@@ -47,13 +42,13 @@ if(cute_with_l2)
     "${CMAKE_CURRENT_SOURCE_DIR}/cute_vcs_dpi_l2.cpp"
     "${core_dir}/chi_sn_core.cpp")
 else()
+  get_target_property(golden_sources cute_nemu_golden SOURCES)
   set(testbench "${CMAKE_CURRENT_SOURCE_DIR}/vcs_tb.sv")
   set(testbench_top cute_vcs_tb)
   set(sequence_dpi
     "${CMAKE_CURRENT_SOURCE_DIR}/cute_vcs_dpi.cpp"
     "${core_dir}/tilelink_memory.cpp"
-    "${nemu_dir}/golden/nemu_golden_model.cpp"
-    "${nemu_dir}/golden/nemu_golden_reference.cpp")
+    ${golden_sources})
 endif()
 list(APPEND sequence_dpi "${core_dir}/sequence_format.cpp" "${core_dir}/scoreboard.cpp")
 
@@ -89,11 +84,7 @@ function(cute_add_vcs_simulator target sim_dir control_mode)
     COMMENT "Building ${target} (${CUTE_TEST_TOP})"
     VERBATIM
   )
-  if(control_mode)
-    add_custom_target(${target} DEPENDS "${simulator}")
-  else()
-    add_custom_target(${target} ALL DEPENDS "${simulator}")
-  endif()
+  add_custom_target(${target} ALL DEPENDS "${simulator}")
 endfunction()
 
 cute_add_vcs_simulator(cute_vcs_sim "${PROJECT_BINARY_DIR}" OFF ${sequence_dpi})
@@ -101,10 +92,9 @@ cute_add_vcs_simulator(cute_vcs_sim "${PROJECT_BINARY_DIR}" OFF ${sequence_dpi})
 if(CUTE_COVERAGE)
   include("${scripts}/VcsCoverage.cmake")
 elseif(NOT cute_with_l2)
-  # Build the NEMU-control testbench on demand, with a supplied provider at runtime.
+  get_target_property(ctrl_sources cute_nemu_ctrl SOURCES)
   cute_add_vcs_simulator(cute_vcs_nemu_ctrl "${PROJECT_BINARY_DIR}/nemu-ctrl" ON
     "${CMAKE_CURRENT_SOURCE_DIR}/cute_vcs_nemu_ctrl_dpi.cpp"
     "${core_dir}/sequence_format.cpp" "${core_dir}/tilelink_memory.cpp"
-    "${nemu_dir}/ctrl/nemu_ctrl_model.cpp" "${nemu_dir}/ctrl/nemu_ctrl_memory.cpp"
-    "${nemu_dir}/ctrl/nemu_ctrl_pack.cpp")
+    ${ctrl_sources})
 endif()

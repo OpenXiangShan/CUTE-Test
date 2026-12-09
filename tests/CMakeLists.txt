@@ -29,3 +29,37 @@ add_test(NAME vcs_run_case
   COMMAND "${CMAKE_COMMAND}" "-DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/vcs/runner-test"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/vcs/test_run_case.cmake"
 )
+
+find_package(GTest QUIET)
+if(GTest_FOUND)
+  foreach(mode IN ITEMS golden ctrl)
+    add_library(cute_fake_nemu_${mode} SHARED "nemu/fake_nemu_${mode}_model.cpp")
+    target_include_directories(cute_fake_nemu_${mode} PRIVATE "${PROJECT_SOURCE_DIR}/include")
+  endforeach()
+
+  add_executable(cute_nemu_golden_tests nemu/nemu_golden_model_test.cpp)
+  target_link_libraries(cute_nemu_golden_tests PRIVATE cute_nemu_golden GTest::gtest_main)
+  target_compile_definitions(cute_nemu_golden_tests PRIVATE
+    "CUTE_TEST_FAKE_GOLDEN_MODEL=\"$<TARGET_FILE:cute_fake_nemu_golden>\""
+    "CUTE_TEST_CASE_DIRECTORY=\"${PROJECT_SOURCE_DIR}/stimuli/cases/shared\"")
+  add_dependencies(cute_nemu_golden_tests cute_fake_nemu_golden)
+  add_test(NAME nemu_golden_wrapper COMMAND cute_nemu_golden_tests --gtest_filter=-NemuGoldenReference.*)
+  add_test(NAME nemu.golden.provider COMMAND "${CMAKE_COMMAND}"
+    "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DGOLDEN_SELFTEST=$<TARGET_FILE:cute_nemu_golden_tests>"
+    -DMODE=golden -P "${PROJECT_SOURCE_DIR}/cmake/RunNemuTest.cmake")
+  set_tests_properties(nemu.golden.provider PROPERTIES LABELS "nemu;nemu_golden"
+    SKIP_REGULAR_EXPRESSION "NEMU runtime test not selected")
+
+  add_executable(cute_nemu_ctrl_tests nemu/nemu_ctrl_runner_test.cpp)
+  target_link_libraries(cute_nemu_ctrl_tests PRIVATE cute_nemu_ctrl GTest::gtest_main)
+  target_compile_definitions(cute_nemu_ctrl_tests PRIVATE
+    "CUTE_TEST_FAKE_CTRL_MODEL=\"$<TARGET_FILE:cute_fake_nemu_ctrl>\"")
+  add_dependencies(cute_nemu_ctrl_tests cute_fake_nemu_ctrl)
+  if(TARGET cute_nemu_ctrl_run)
+    target_link_libraries(cute_nemu_ctrl_tests PRIVATE cute_nemu_ctrl_run)
+    target_compile_definitions(cute_nemu_ctrl_tests PRIVATE CUTE_TEST_NEMU_CTRL_RUNNER)
+  endif()
+  add_test(NAME nemu_ctrl_wrapper COMMAND cute_nemu_ctrl_tests)
+else()
+  message(STATUS "GoogleTest not found; NEMU wrapper self-tests are unavailable.")
+endif()

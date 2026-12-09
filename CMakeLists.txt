@@ -30,9 +30,10 @@ if(CUTE_MXFP4 AND cute_with_l2)
 endif()
 
 # Only the selected simulator and its toolchain are required.
+set(CMAKE_CXX_EXTENSIONS OFF)
+add_subdirectory(src/core)
+add_subdirectory(src/nemu)
 if(CUTE_BACKEND STREQUAL "verilator")
-  set(CMAKE_CXX_EXTENSIONS OFF)
-  add_subdirectory(src/core)
   add_subdirectory(src/verilator)
 elseif(CUTE_BACKEND STREQUAL "vcs")
   add_subdirectory(src/vcs)

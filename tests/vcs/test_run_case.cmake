@@ -29,3 +29,15 @@ foreach(case IN ITEMS pass fatal no_result)
     message(FATAL_ERROR "The '${case}' simulation was not rejected:\n${diagnostic}")
   endif()
 endforeach()
+
+set(ctrl_fixture "${TEST_BINARY_DIR}/ctrl_simv")
+file(WRITE "${ctrl_fixture}" [=[#!/bin/sh
+test -f "${1#+CUTE_NEMU_CTRL=}" && test -f "${2#+CUTE_WORKLOAD=}" || exit 1
+echo 'nemu-ctrl: ok; accepted 3 AMU ops in 20 cycles'
+]=])
+file(CHMOD "${ctrl_fixture}" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+execute_process(COMMAND "${CMAKE_COMMAND}"
+  "-DSIMULATOR=${ctrl_fixture}" "-DCTRL_LIBRARY=${TEST_BINARY_DIR}/pass.json"
+  "-DWORKLOAD=${TEST_BINARY_DIR}/pass.json" "-DRUN_DIR=${TEST_BINARY_DIR}/ctrl"
+  -P "${CMAKE_CURRENT_LIST_DIR}/../../cmake/RunVcsCase.cmake"
+  COMMAND_ERROR_IS_FATAL ANY)

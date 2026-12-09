@@ -14,20 +14,35 @@ MILL_HOME 	?= $(HOME)
 CMAKE_ARGS 	?=
 CASE		?=
 
+# Golden comparisons run under test; control workloads run under workloads.
+NEMU            ?= off
+NEMU_GOLDEN_LIB ?=
+NEMU_CTRL_LIB   ?=
+NEMU_WORKLOAD   ?=
+
 # Build paths and derived settings.
 root 			:= $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 build_dir 		:= $(root)/build
 rtl_dir 		:= $(build_dir)/rtl
+nemu_dir        := $(root)/third_party/NEMU
+nemu_stamp      := $(build_dir)/.nemu-config
+nemu_make       := $(MAKE)
 cute_dir 		:= $(if $(strip $(CUTE_PATH)),$(abspath $(CUTE_PATH)))
 top_sv 			:= $(rtl_dir)/$(TOP).sv
 coverage_mode	:= $(if $(filter coverage,$(MAKECMDGOALS)),ON,OFF)
 sim_dir         := $(build_dir)/cmake
 backend_args    := -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+ctrl_runner     := $(sim_dir)/cute_nemu_ctrl_runner
 ifeq ($(BACKEND),vcs)
 sim_dir         := $(build_dir)/vcs$(if $(filter ON,$(coverage_mode)),-coverage)
 backend_args    := -DCUTE_VCS_JOBS="$(JOBS)"
+ctrl_runner     := $(sim_dir)/nemu-ctrl/simv
 endif
 case_path       := $(if $(strip $(CASE)),$(if $(filter /%,$(firstword $(CASE))),$(CASE),$(CURDIR)/$(CASE)))
+test_filter     := -LE '^nemu$$' $(if $(case_path),-R '^sequence\.single$$')
+ifeq ($(NEMU),golden)
+test_filter     := -L '^nemu_golden$$' $(if $(case_path),-R '^nemu\.golden\.single$$')
+endif
 
 # A different checkout, top, or Mill home invalidates the generated RTL.
 rtl_id 		:= $(shell printf '%s\n' "$(cute_dir)" "$(TOP)" "$(MILL_HOME)" | cksum | cut -d ' ' -f 1)
@@ -41,7 +56,7 @@ rtl_inputs += $(wildcard $(addprefix $(cute_dir)/,build.sc common.sc .mill-versi
 	scripts/gen_sep_mem.sh scripts/vlsi_mem_gen))
 endif
 
-.PHONY: rtl rtl-force check-cute force-rtl configure build test coverage clean help
+.PHONY: rtl rtl-force check-cute force-rtl configure build test coverage clean help nemu-golden nemu-ctrl workloads
 
 # RTL generation
 rtl rtl-force: $(rtl_stamp)
@@ -86,15 +101,60 @@ configure: $(root)/CMakeLists.txt rtl
 build: configure
 	cmake --build "$(sim_dir)" --parallel $(JOBS)
 
+ifeq ($(NEMU),ctrl)
+test:
+	@echo 'error: use make workloads NEMU=ctrl to run a control workload' >&2; exit 2
+else
 test: build
+	@case "$(NEMU)" in off|golden) ;; *) echo 'error: make test accepts NEMU=off or NEMU=golden' >&2; exit 2;; esac
+	@if [ "$(NEMU):$(BACKEND):$(TOP)" = golden:vcs:TestTopWithL2 ]; then \
+		echo 'error: NEMU=golden with VCS requires TestTop' >&2; exit 2; fi
 ifeq ($(coverage_mode),ON)
 	cmake --build "$(sim_dir)" --target cute_coverage_clean
 endif
-	ctest --test-dir "$(sim_dir)" --output-on-failure --no-tests=error --parallel $(JOBS) \
-		$(if $(case_path),-R '^sequence\.single$$')
+	NEMU_TEST_MODE="$(NEMU)" NEMU_GOLDEN_LIB="$(NEMU_GOLDEN_LIB)" NEMU_BASE_DIR="$(CURDIR)" \
+		ctest --test-dir "$(sim_dir)" --output-on-failure --no-tests=error --parallel $(JOBS) $(test_filter)
+endif
 
 coverage: test
 	cmake --build "$(sim_dir)" --target cute_coverage
+
+# Serialize the modes because they share NEMU's .config and build directory.
+nemu-golden nemu-ctrl: nemu-%:
+	@mkdir -p "$(build_dir)"
+	@set -eu; { \
+		flock 9; \
+		export NEMU_HOME="$(nemu_dir)" CCACHE_DIR="$(build_dir)/nemu-ccache"; \
+		unset MAKEFLAGS MFLAGS; \
+		defconfig=riscv64-matrix-xs-$*_defconfig; \
+		if [ "$$(cat "$(nemu_stamp)" 2>/dev/null)" != "$*" ] || \
+		   [ ! -f "$(nemu_dir)/.config" ] || [ "$(nemu_dir)/.config" -nt "$(nemu_stamp)" ] || \
+		   [ ! -f "$(nemu_dir)/configs/$$defconfig" ] || \
+		   [ "$(nemu_dir)/configs/$$defconfig" -nt "$(nemu_stamp)" ]; then \
+			rm -f "$(nemu_stamp)"; \
+			$(nemu_make) -C "$(nemu_dir)" git_commit= "$$defconfig"; \
+			printf '%s\n' '$*' > "$(nemu_stamp)"; \
+		fi; \
+		$(nemu_make) -C "$(nemu_dir)" git_commit= -j$(JOBS); \
+	} 9>"$(build_dir)/.nemu.lock"
+
+ifeq ($(NEMU),ctrl)
+ifeq ($(TOP),TestTop)
+workloads: build
+ifeq ($(strip $(NEMU_WORKLOAD)),)
+	$(MAKE) -C "$(root)/stimuli/workloads" "OUT_DIR=$(build_dir)/workloads"
+endif
+	NEMU_CTRL_LIB="$(NEMU_CTRL_LIB)" NEMU_WORKLOAD="$(NEMU_WORKLOAD)" NEMU_BASE_DIR="$(CURDIR)" \
+		cmake "-DBUILD_DIR=$(sim_dir)" "-DBACKEND=$(BACKEND)" -DMODE=ctrl \
+			"-DSIMULATOR=$(ctrl_runner)" -DTEST_NAME=nemu.ctrl.smoke -P "$(root)/cmake/RunNemuTest.cmake"
+else
+workloads:
+	@echo 'error: workloads NEMU=ctrl requires TOP=TestTop' >&2; exit 2
+endif
+else
+workloads:
+	$(MAKE) -C "$(root)/stimuli/workloads"
+endif
 
 clean:
 	cmake -E remove_directory "$(build_dir)"
@@ -109,9 +169,14 @@ help:
 		'  build        Build the selected simulator' \
 		'  test         Build and run the local tests (default)' \
 		'  coverage     Run local tests and generate a coverage report' \
+		'  nemu-golden  Build the golden provider with the NEMU Makefile' \
+		'  nemu-ctrl    Build the control provider with the NEMU Makefile' \
+		'  workloads    Build RISC-V images, or run one with NEMU=ctrl' \
 		'  clean        Remove generated files under build/' \
 		'' \
 		'  BACKEND=verilator (or vcs), TOP=TestTop (or TestTopWithL2), JOBS=8' \
 		'  CASE=path/to/case.json runs only that case' \
+		'  NEMU=golden selects golden comparisons for make test' \
+		'  NEMU_WORKLOAD overrides the control image' \
 		'  TRACE=OFF, RTL_PRINTF=OFF, MXFP4=OFF (set to ON to enable)' \
 		'  MILL_HOME defaults to HOME; CMAKE_ARGS passes extra CMake options'

@@ -22,12 +22,11 @@ VCS 和 URG 共用 `src/vcs/cute_coverage.hier`，统计 CUTE 核心和 TileLink
 
 ## NEMU 接口
 
-如需在 `TestTop` 的序列回归中使用外部 golden provider，传入 `CMAKE_ARGS=-DCUTE_NEMU_GOLDEN_LIBRARY=/absolute/path/to/provider.so`。控制模式使用独立的 DPI 二进制：
+`TestTop` 支持 `make BACKEND=vcs test NEMU=golden` 和 `make BACKEND=vcs workloads NEMU=ctrl`。控制模式使用默认构建生成的独立 DPI 二进制，也可直接调用：
 
 ```bash
-cmake --build build/vcs --target cute_vcs_nemu_ctrl
 build/vcs/nemu-ctrl/simv +CUTE_NEMU_CTRL=/absolute/path/to/ctrl.so \
   +CUTE_WORKLOAD=/absolute/path/to/nemu_ctrl_smoke.bin
 ```
 
-这两个接口使用外部构建的 NEMU 库。冒烟程序的构建见 `docs/workloads.md`。
+provider 构建、外部库覆盖和用例选择见 `docs/nemu.md`。
