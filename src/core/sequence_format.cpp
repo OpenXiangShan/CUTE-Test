@@ -403,7 +403,7 @@ Sequence load_sequence_json(const std::string& file_path) {
   }
 
   check_keys(root, file_path,
-             {"version", "name", "memory_init", "command_timeout", "drain_cycles",
+             {"version", "name", "description", "memory_init", "command_timeout", "drain_cycles",
               "memory_response_latency", "memory_response_source_delay",
               "memory_expect", "expect_release_mask", "completion", "operations",
               "transport", "events", "coverage_goals"});
@@ -414,6 +414,10 @@ Sequence load_sequence_json(const std::string& file_path) {
   Sequence sequence;
   sequence.name = parse_string(required(root, "name", file_path), file_path + ".name");
   if (sequence.name.empty()) schema_error(file_path + ".name", "must not be empty");
+  // Descriptions document stimuli and do not affect execution.
+  if (const auto description = root.find("description"); description != root.end()) {
+    (void)parse_string(*description, file_path + ".description");
+  }
   sequence.command_timeout = optional_unsigned<uint64_t>(
       root, "command_timeout", file_path, 64, std::numeric_limits<uint64_t>::max());
   const bool has_explicit_drain = root.contains("drain_cycles");

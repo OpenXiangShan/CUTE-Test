@@ -1,0 +1,23 @@
+{
+  "description": "Multiply two BF16 minimum subnormals over K=16. The first stored FP32 element must underflow to +0, complementing the representable-subnormal case.",
+  "version": 1,
+  "name": "coverage-bf16-underflow-zero",
+  "command_timeout": 4096,
+  "drain_cycles": 0,
+  "completion": {"release_mask": "0x800000", "timeout": 60000},
+  "memory_init": [
+    {"address": "0xeb0000", "pattern": [1, 0], "size": 4096},
+    {"address": "0xec0000", "pattern": [1, 0], "size": 4096}
+  ],
+  "memory_expect": [
+    {"address": "0xed0000", "bytes": [0, 0, 0, 0]}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "load-a1-bf16-min-subnormal", "target": "a", "matrix": 1, "address": "0xeb0000", "stride": 32, "rows": 8, "columns": 16, "element_width": 1},
+    {"type": "lsu", "label": "load-b0-bf16-min-subnormal", "target": "b", "matrix": 0, "address": "0xec0000", "stride": 256, "rows": 16, "columns": 128, "element_width": 1},
+    {"type": "mzero", "label": "zero-c0", "matrix": 4},
+    {"type": "mma", "label": "bf16-underflow-a1-b0-c0", "source_a": 1, "source_b": 0, "destination": 0, "source_a_type": 5, "source_b_type": 5, "destination_type": 2, "is_fp": true, "m": 8, "n": 128, "k": 16},
+    {"type": "lsu", "label": "store-c0-bf16-underflow", "store": true, "target": "acc", "matrix": 0, "address": "0xed0000", "stride": 512, "rows": 8, "columns": 128, "element_width": 2},
+    {"type": "release", "label": "completion-fence", "sync_read": 23}
+  ]
+}

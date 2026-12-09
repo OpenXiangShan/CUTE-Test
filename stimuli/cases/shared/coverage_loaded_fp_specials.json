@@ -1,0 +1,31 @@
+{
+  "description": "Load mixed finite and exceptional byte patterns, then issue FP16, BF16, E5M2 and E4M3 MMA using four rounding modes. Exercises the loaded-data path and format changes without a NaN payload oracle.",
+  "version": 1,
+  "name": "coverage-loaded-floating-point-special-values",
+  "command_timeout": 2048,
+  "drain_cycles": 0,
+  "completion": {"release_mask": "0x400", "timeout": 20000},
+  "memory_init": [
+    {
+      "address": "0x180000",
+      "pattern": [0, 60, 0, 188, 0, 124, 0, 126, 1, 0, 255, 3, 128, 63, 128, 191, 128, 127, 192, 127, 1, 0, 255, 127, 0, 56, 0, 64, 0, 66, 0, 68, 0, 60, 0, 188, 0, 124, 0, 126, 1, 0, 255, 3, 128, 63, 128, 191, 128, 127, 192, 127, 1, 0, 255, 127, 0, 56, 0, 64, 0, 66, 0, 68, 1, 254],
+      "size": 4096
+    },
+    {
+      "address": "0x280000",
+      "pattern": [0, 64, 0, 192, 0, 124, 1, 124, 1, 0, 0, 4, 0, 63, 0, 191, 128, 126, 224, 127, 2, 0, 254, 127, 0, 52, 0, 58, 0, 61, 0, 65, 0, 64, 0, 192, 0, 124, 1, 124, 1, 0, 0, 4, 0, 63, 0, 191, 128, 126, 224, 127, 2, 0, 254, 127, 0, 52, 0, 58, 0, 61, 0, 65, 255, 125],
+      "size": 4096
+    }
+  ],
+  "operations": [
+    {"type": "lsu", "label": "load-a-specials", "target": "a", "matrix": 0, "address": "0x180000", "stride": 32, "rows": 128, "columns": 16, "element_width": 1},
+    {"type": "lsu", "label": "load-b-specials", "target": "b", "matrix": 1, "address": "0x280000", "stride": 256, "rows": 16, "columns": 128, "element_width": 1},
+    {"type": "mzero", "label": "zero-c", "matrix": 4},
+    {"type": "mma", "label": "fp16-rne", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 1, "source_b_type": 1, "destination_type": 2, "is_fp": true, "rounding_mode": 0, "m": 128, "n": 128, "k": 16},
+    {"type": "mma", "label": "bf16-rtz", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 5, "source_b_type": 5, "destination_type": 2, "is_fp": true, "rounding_mode": 1, "m": 128, "n": 128, "k": 16},
+    {"type": "mma", "label": "fp8-e5m2-rdn", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 0, "source_b_type": 0, "destination_type": 2, "is_fp": true, "rounding_mode": 2, "m": 128, "n": 128, "k": 32},
+    {"type": "mma", "label": "fp8-e4m3-rup", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 4, "source_b_type": 4, "destination_type": 2, "is_fp": true, "rounding_mode": 3, "m": 128, "n": 128, "k": 32},
+    {"type": "lsu", "label": "store-result", "store": true, "target": "acc", "matrix": 4, "address": "0x480000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2},
+    {"type": "release", "label": "completion-fence", "sync_read": 10}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "description": "Load A0, B0 and C0 at the same logical index with delayed, source-skewed responses. A fixed drain observes cross-matrix contention and errors; there is no release-based completion check.",
+  "version": 1,
+  "name": "coverage-same-matrix-load-contention",
+  "command_timeout": 10000,
+  "drain_cycles": 4096,
+  "memory_response_latency": 128,
+  "memory_response_source_delay": 2,
+  "memory_init": [
+    {"address": "0xd00000", "pattern": [1, 17, 3, 19, 5, 23, 7, 29], "size": 65536},
+    {"address": "0xe00000", "pattern": [2, 18, 4, 20, 6, 24, 8, 30], "size": 65536},
+    {"address": "0xf00000", "pattern": [9, 27, 11, 31, 13, 37, 15, 41], "size": 65536}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "load-a-shared-reg", "target": "a", "matrix": 0,
+     "address": "0xd00000", "stride": 64, "rows": 128, "columns": 64,
+     "element_width": 0},
+    {"type": "lsu", "label": "load-b-shared-reg", "target": "b", "matrix": 0,
+     "address": "0xe00000", "stride": 128, "rows": 64, "columns": 128,
+     "element_width": 0},
+    {"type": "lsu", "label": "load-c-under-contention", "target": "acc", "matrix": 0,
+     "address": "0xf00000", "stride": 512, "rows": 128, "columns": 128,
+     "element_width": 2}
+  ]
+}

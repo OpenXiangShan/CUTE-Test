@@ -1,0 +1,28 @@
+{
+  "description": "Dispatch a wave of four full-size integer MMAs before A/B/C fills. Reverses the load-first ordering to stress compute-to-fill backpressure and retirement across operation classes.",
+  "version": 1,
+  "name": "coverage-compute-then-fill-pressure",
+  "command_timeout": 30000,
+  "drain_cycles": 512,
+  "memory_response_latency": 0,
+  "memory_response_source_delay": 0,
+  "completion": {"release_mask": "0x8000000", "timeout": 180000},
+  "memory_init": [
+    {"address": "0x1500000", "pattern": [1, 3, 5, 7, 9, 11, 13, 15], "size": 16384},
+    {"address": "0x1600000", "pattern": [2, 4, 6, 8, 10, 12, 14, 16], "size": 16384},
+    {"address": "0x1700000", "pattern": [17, 19, 23, 29, 31, 37, 41, 43], "size": 65536}
+  ],
+  "operations": [
+    {"type": "mzero", "label": "zero-a0", "matrix": 0},
+    {"type": "mzero", "label": "zero-b1", "matrix": 1},
+    {"type": "mzero", "label": "zero-c4", "matrix": 4},
+    {"type": "mma", "label": "compute-wave-0", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 4, "source_b_type": 4, "destination_type": 2, "m": 128, "n": 128, "k": 64},
+    {"type": "mma", "label": "compute-wave-1", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 0, "source_b_type": 4, "destination_type": 2, "m": 128, "n": 128, "k": 64},
+    {"type": "mma", "label": "compute-wave-2", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 4, "source_b_type": 0, "destination_type": 2, "saturate": true, "m": 128, "n": 128, "k": 64},
+    {"type": "mma", "label": "compute-wave-3", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 0, "source_b_type": 0, "destination_type": 2, "m": 128, "n": 128, "k": 64},
+    {"type": "lsu", "label": "load-a2-during-compute", "target": "a", "matrix": 2, "address": "0x1500000", "stride": 128, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "load-b3-during-compute", "target": "b", "matrix": 3, "address": "0x1600000", "stride": 128, "rows": 64, "columns": 128, "element_width": 0},
+    {"type": "lsu", "label": "load-c3-during-compute", "target": "acc", "matrix": 3, "address": "0x1700000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2},
+    {"type": "release", "label": "completion-fence", "sync_read": 27}
+  ]
+}

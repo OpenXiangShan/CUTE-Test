@@ -1,0 +1,25 @@
+{
+  "description": "Round-trip a nonzero 17x17 e32 C matrix with a 128-byte stride. Some RTL revisions release without writing the final row and column. Compare the first and last values and the padding after the last value to detect silent truncation.",
+  "version": 1,
+  "name": "coverage-c-nonzero-tail",
+  "command_timeout": 4096,
+  "drain_cycles": 0,
+  "completion": {"release_mask": "0x80000", "timeout": 20000},
+  "memory_init": [
+    {
+      "address": "0x1a0000",
+      "pattern": [0, 0, 128, 63, 0, 0, 0, 192, 0, 0, 96, 64, 0, 0, 128, 192, 1, 2, 3, 4, 255, 254, 253, 252, 85, 170, 51, 204, 15, 240, 90, 165],
+      "size": 32768
+    },
+    {"address": "0x4a0840", "pattern": [165], "size": 64}
+  ],
+  "memory_expect": [
+    {"address": "0x4a0000", "bytes": [0, 0, 128, 63]},
+    {"address": "0x4a0840", "bytes": [0, 0, 128, 63, 165, 165, 165, 165, 165, 165, 165, 165]}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "load-c-e32-tail", "target": "acc", "matrix": 2, "address": "0x1a0000", "stride": 128, "rows": 17, "columns": 17, "element_width": 2},
+    {"type": "lsu", "label": "store-c-e32-tail", "store": true, "target": "acc", "matrix": 2, "address": "0x4a0000", "stride": 128, "rows": 17, "columns": 17, "element_width": 2},
+    {"type": "release", "label": "completion-fence", "sync_read": 19}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "description": "Reuse loaded 16-bit operands for back-to-back FP16 and BF16 MMA into the same preloaded FP32 accumulator. Exercises format switching and the shared destination dependency through store completion.",
+  "version": 1,
+  "name": "coverage-fp16-bf16-mma",
+  "command_timeout": 2048,
+  "drain_cycles": 0,
+  "completion": {"release_mask": "0x2000", "timeout": 30000},
+  "operations": [
+    {"type": "lsu", "label": "load-a-16", "target": "a", "matrix": 0, "address": "0x120000", "stride": 128, "rows": 128, "columns": 32, "element_width": 1},
+    {"type": "lsu", "label": "load-b-16", "target": "b", "matrix": 1, "address": "0x220000", "stride": 256, "rows": 32, "columns": 128, "element_width": 1},
+    {"type": "lsu", "label": "load-c-f32", "target": "acc", "matrix": 2, "address": "0x320000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2},
+    {"type": "mma", "label": "fp16", "source_a": 0, "source_b": 1, "destination": 2, "source_a_type": 1, "source_b_type": 1, "destination_type": 2, "is_fp": true, "m": 128, "n": 128, "k": 32},
+    {"type": "mma", "label": "bf16", "source_a": 0, "source_b": 1, "destination": 2, "source_a_type": 5, "source_b_type": 5, "destination_type": 2, "is_fp": true, "m": 128, "n": 128, "k": 32},
+    {"type": "lsu", "label": "store-c-f32", "store": true, "target": "acc", "matrix": 2, "address": "0x420000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2},
+    {"type": "release", "label": "completion-fence", "sync_read": 13}
+  ]
+}

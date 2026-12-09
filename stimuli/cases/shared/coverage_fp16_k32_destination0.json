@@ -1,0 +1,23 @@
+{
+  "description": "Exercise the full 64-byte FP16 reduction width (K=32) into destination 0. The first FP32 store element must be 32.0, distinguishing the full-width case from the K=16 baseline.",
+  "version": 1,
+  "name": "coverage-fp16-k32-destination0",
+  "command_timeout": 8192,
+  "drain_cycles": 0,
+  "completion": {"release_mask": "0x200000", "timeout": 120000},
+  "memory_init": [
+    {"address": "0xf10000", "pattern": [0, 60], "size": 4096},
+    {"address": "0xf20000", "pattern": [0, 60], "size": 32768}
+  ],
+  "memory_expect": [
+    {"address": "0xf30000", "bytes": [0, 0, 0, 66]}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "load-a1-fp16-ones-k32", "target": "a", "matrix": 1, "address": "0xf10000", "stride": 256, "rows": 8, "columns": 32, "element_width": 1},
+    {"type": "lsu", "label": "load-b0-fp16-ones-k32", "target": "b", "matrix": 0, "address": "0xf20000", "stride": 256, "rows": 32, "columns": 128, "element_width": 1},
+    {"type": "mzero", "label": "zero-c0", "matrix": 4},
+    {"type": "mma", "label": "fp16-k32-a1-b0-c0", "source_a": 1, "source_b": 0, "destination": 0, "source_a_type": 1, "source_b_type": 1, "destination_type": 2, "is_fp": true, "m": 8, "n": 128, "k": 32},
+    {"type": "lsu", "label": "store-c0-fp16-k32", "store": true, "target": "acc", "matrix": 0, "address": "0xf30000", "stride": 512, "rows": 8, "columns": 128, "element_width": 2},
+    {"type": "release", "label": "completion-fence", "sync_read": 21}
+  ]
+}

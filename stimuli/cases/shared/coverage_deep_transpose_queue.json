@@ -1,0 +1,21 @@
+{
+  "description": "Issue full-size A/B/C transpose fills with 1024-cycle base latency and source-dependent skew. The long outstanding queue stresses transpose response routing and must drain before release.",
+  "version": 1,
+  "name": "coverage-deep-transpose-queue-and-drain",
+  "command_timeout": 12000,
+  "drain_cycles": 0,
+  "memory_response_latency": 1024,
+  "memory_response_source_delay": 7,
+  "completion": {"release_mask": "0x10000000", "timeout": 250000},
+  "memory_init": [
+    {"address": "0xda0000", "pattern": [0, 255, 85, 170, 51, 204, 15, 240, 1, 254, 127, 128], "size": 16384},
+    {"address": "0xdb0000", "pattern": [255, 0, 170, 85, 204, 51, 240, 15, 254, 1, 128, 127], "size": 16384},
+    {"address": "0xdc0000", "pattern": [0, 0, 128, 63, 0, 0, 0, 192, 0, 0, 96, 64, 0, 0, 128, 192], "size": 65536}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "deep-transpose-load-a3", "target": "a", "matrix": 3, "address": "0xda0000", "stride": 128, "rows": 128, "columns": 64, "element_width": 0, "transpose": true},
+    {"type": "lsu", "label": "deep-transpose-load-b0", "target": "b", "matrix": 0, "address": "0xdb0000", "stride": 128, "rows": 64, "columns": 128, "element_width": 0, "transpose": true},
+    {"type": "lsu", "label": "deep-transpose-load-c2", "target": "acc", "matrix": 2, "address": "0xdc0000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2, "transpose": true},
+    {"type": "release", "label": "completion-fence", "sync_read": 28}
+  ]
+}
