@@ -1,4 +1,4 @@
-"""Batch execution: Verilator in parallel, VCS serial (license + make)."""
+"""Batch execution: Verilator in parallel, VCS serial to limit license use."""
 
 import os
 import subprocess
@@ -11,26 +11,23 @@ DEFAULT_VERILATOR_TIMEOUT = 900
 DEFAULT_VCS_TIMEOUT = 1800
 
 
-def verilator_command(root, case_path):
-    return [os.path.join(root, "build/cmake/cute_sequence_runner"),
-            "--case", case_path]
-
-
-def vcs_command(root, case_path):
-    return ["make", "-C", root,
-            "CUTE_TEST_TOP=TestTopWithL2",
-            "CUTE_VCS_CASE={}".format(case_path),
-            "vcs-case"]
+def simulator_executable(root, engine):
+    if engine == "verilator":
+        return os.path.join(root, "build/cmake/cute_sequence_runner")
+    return os.path.join(root, "build/vcs/simv")
 
 
 def _run_one(job):
     case_path, engine, root, timeout, log_dir = job
     name = os.path.basename(case_path)
     log_path = os.path.join(log_dir, "{}.{}.log".format(name, engine))
+    simulator = simulator_executable(root, engine)
     if engine == "verilator":
-        command = verilator_command(root, case_path)
+        command = [simulator, "--case", case_path]
     else:
-        command = vcs_command(root, case_path)
+        run_dir = os.path.join(log_dir, "vcs-runs", name)
+        command = ["cmake", "-DSIMULATOR=" + simulator, "-DCASE_FILE=" + case_path,
+                   "-DRUN_DIR=" + run_dir, "-P", os.path.join(root, "cmake/RunVcsCase.cmake")]
     try:
         done = subprocess.run(command, cwd=log_dir, capture_output=True, text=True,
                               timeout=timeout)

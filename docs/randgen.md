@@ -15,7 +15,9 @@ python3 stimuli/randgen/randgen.py run --jobs 8
 
 启用 `BUILD_TESTING` 时，生成器自测也会注册为 CTest 的 `randgen_selftest`（需要 Python 3.7 或更高版本）。可用 `ctest --test-dir build/cmake -R '^randgen_selftest$' --output-on-failure` 单独运行。
 
-默认输出目录为 `build/randgen/<profile>-m<seed>/`，包含 `gen/`、`logs/`、`manifest.json`、`results.<engine>.tsv` 和 `summary.<engine>.md`。默认使用最近的生成批次；用 `--run-dir` 指定其他批次，用 `gen --out-root` 把产物放在 `make clean` 的清理范围之外。Verilator 运行器默认取自 `build/cmake/cute_sequence_runner`，也可以用 `run --root` 指定另一检出的构建产物。当前 v2 未接入 VCS 构建；`run --engine vcs --root <checkout>` 需要该检出提供兼容旧版的 `vcs-case` Make 目标。
+默认输出目录为 `build/randgen/<profile>-m<seed>/`，包含 `gen/`、`logs/`、`manifest.json`、`results.<engine>.tsv` 和 `summary.<engine>.md`。默认使用最近的生成批次；用 `--run-dir` 指定其他批次，用 `gen --out-root` 把产物放在 `make clean` 的清理范围之外。`run --root` 可指定另一 v2 检出的构建产物。
+
+Verilator 运行器取自 `build/cmake/cute_sequence_runner`。使用 VCS 时，先用 `make CUTE_PATH=/path/to/CUTE BACKEND=vcs build` 构建 `build/vcs/simv`，再执行 `run --engine vcs`；可加 `--sample 8` 抽查前 8 例。如需复现旧版 L2 profile，请构建时加 `TOP=TestTopWithL2`。
 
 ## Profile
 

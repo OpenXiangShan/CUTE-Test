@@ -415,7 +415,8 @@ Sequence load_sequence_json(const std::string& file_path) {
   sequence.name = parse_string(required(root, "name", file_path), file_path + ".name");
   if (sequence.name.empty()) schema_error(file_path + ".name", "must not be empty");
   // Descriptions document stimuli and do not affect execution.
-  if (const auto description = root.find("description"); description != root.end()) {
+  const auto description = root.find("description");
+  if (description != root.end()) {
     (void)parse_string(*description, file_path + ".description");
   }
   sequence.command_timeout = optional_unsigned<uint64_t>(

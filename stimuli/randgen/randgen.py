@@ -154,9 +154,6 @@ def merge_meta(manifest):
 
 
 def cmd_run(args):
-    if args.engine == "vcs" and args.root is None:
-        raise SystemExit("VCS is not wired into this checkout; pass --root "
-                         "pointing to a checkout with the vcs-case Make target")
     root = os.path.abspath(args.root or ROOT)
     run_dir = find_run_dir(args.run_dir)
     manifest = load_manifest(run_dir)
@@ -172,12 +169,11 @@ def cmd_run(args):
     if not case_paths:
         raise SystemExit("no generated cases match the run selection")
 
-    if args.engine == "verilator":
-        executable = runner_mod.verilator_command(root, case_paths[0])[0]
-        if not os.path.isfile(executable) or not os.access(executable, os.X_OK):
-            raise SystemExit("Verilator runner not found or not executable: {} "
-                             "(build it with make build or set --root)"
-                             .format(executable))
+    executable = runner_mod.simulator_executable(root, args.engine)
+    if not os.path.isfile(executable) or not os.access(executable, os.X_OK):
+        raise SystemExit("Simulator not found or not executable: {} "
+                         "(run make BACKEND={} build or set --root)"
+                         .format(executable, args.engine))
 
     print("run: {} cases, engine {}, run dir {}".format(
         len(case_paths), args.engine, run_dir))
@@ -333,9 +329,8 @@ def cmd_promote(args):
         handle.write("- meta: {}\n".format(json.dumps(entry["meta"])))
         case_path = os.path.relpath(os.path.join(dest_dir, args.case), ROOT)
         if log_suffix == ".vcs.log":
-            handle.write('- reproduce (VCS): `make -C <checkout> '
-                         'CUTE_TEST_TOP=TestTopWithL2 CUTE_VCS_CASE="$PWD/{}" '
-                         'vcs-case`\n'.format(case_path))
+            handle.write("- reproduce (VCS): `make CUTE_PATH=/path/to/CUTE "
+                         "BACKEND=vcs test CASE={}`\n".format(case_path))
         else:
             handle.write("- reproduce: `build/cmake/cute_sequence_runner "
                          "--case {}`\n".format(case_path))
@@ -377,7 +372,7 @@ def main(argv=None):
     run.add_argument("--baseline", default=None,
                      help="previous results.tsv; bucket change exits 3")
     run.add_argument("--root", default=None,
-                      help="checkout containing the Verilator runner or a vcs-case Make target")
+                      help="checkout containing the built simulator (defaults to this checkout)")
     run.set_defaults(func=cmd_run)
 
     rep = sub.add_parser("report", help="re-bucket a run from its logs")

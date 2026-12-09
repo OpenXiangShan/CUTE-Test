@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.27)
+
+file(GLOB databases "${SIM_DIR}/runs/*/test.vdb")
+if(NOT databases)
+  message(FATAL_ERROR "No VCS coverage databases. Run ctest in '${SIM_DIR}' first.")
+endif()
+
+set(args -dir ${databases} -hier "${POLICY_DIR}/cute_coverage.hier")
+if(FSM_EXCLUSIONS)
+  include("${CMAKE_CURRENT_LIST_DIR}/VcsFsmPolicy.cmake")
+  cute_check_fsm_rtl("${POLICY_DIR}" "${RTL_DIR}")
+  list(APPEND args -elfile "${POLICY_DIR}/fsm_exclusions.el")
+endif()
+
+set(report "${SIM_DIR}/report")
+execute_process(COMMAND "${URG}" ${args} -report "${report}" COMMAND_ERROR_IS_FATAL ANY)
+if(NOT EXISTS "${report}/dashboard.html")
+  message(FATAL_ERROR "URG did not write '${report}/dashboard.html'.")
+endif()
+if(FSM_EXCLUSIONS)
+  cute_check_fsm_report("${report}" "${AWK}")
+endif()
+message(STATUS "VCS coverage report: ${report}/dashboard.html")

@@ -39,11 +39,13 @@ def classify(text, exit_code, wall_s=None):
     """-> (bucket, cycles_or_None).  PASS checked first, then most-specific
     failure sentences, assert before generic exit-code fallbacks."""
     match = _PASS_RE.search(text)
-    if match:
+    if (match and exit_code in (None, 0) and "Fatal:" not in text
+            and "VCS case did not pass" not in text):
         return PASS, int(match.group(2))
     if "was not accepted within" in text:
         return CMD_NOT_ACCEPTED, None
-    if "completion condition for release mask" in text:
+    if ("completion condition for release mask" in text
+            or "completion condition was not reached" in text):
         return COMPLETION_TIMEOUT, None
     match = _WATCHDOG_RE.search(text)
     if match:
@@ -67,9 +69,7 @@ def classify(text, exit_code, wall_s=None):
         return bucket, cycles
     if wall_s is not None and exit_code is None:
         return WALL_TIMEOUT, None
-    # exit 2 is a parse error for the Verilator runner binary; via GNU make
-    # (VCS path) exit 2 means any target failure, so only trust it when no
-    # failure signature above matched.
+    # The Verilator runner uses exit 2 for parse errors.
     if exit_code == 2:
         return PARSE_ERROR, None
     return UNKNOWN_FAIL, None
