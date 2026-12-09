@@ -1,3 +1,0 @@
-$ /nfs/home/xiaokaiyuan/Project/CUTE-Test/build/cmake/cute_sequence_runner --case /nfs/home/xiaokaiyuan/Project/CUTE-Test/repro/sweep/cases/s3_c128_r32.json
-
-sweep-s3_c128-r32: accepted 97 operations in 9238 cycles

@@ -1,3 +1,0 @@
-$ /nfs/home/xiaokaiyuan/Project/CUTE-Test/build/cmake/cute_sequence_runner --case /nfs/home/xiaokaiyuan/Project/CUTE-Test/repro/sweep/cases/s2_ab_r8.json
-
-sweep-s2_ab-r8: accepted 17 operations in 2069 cycles

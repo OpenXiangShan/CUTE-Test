@@ -1,5 +1,0 @@
-begin
-line+cond+fsm+tgl
-+tree cute_vcs_tb.dut.cute 0
-+tree cute_vcs_tb.dut.cute_tl 0
-end

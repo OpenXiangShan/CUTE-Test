@@ -1,3 +1,0 @@
-case	engine	streams	c_lines	rounds	total_responses	status	cycles	resp_per_cycle
-s1_c1024_r8	vcs	1	1024	8	8192	PASS	9395	0.872
-s3_c512_r8	vcs	3	512	8	6144	PASS	5605	1.096
