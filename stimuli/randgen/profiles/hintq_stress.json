@@ -1,0 +1,17 @@
+{
+ "master_seed": 20260916,
+ "templates": [
+  {
+   "name": "load_pressure",
+   "count": 20,
+   "params": {
+    "hintq_stress": true
+   }
+  },
+  {
+   "name": "mma_chain",
+   "count": 10,
+   "params": {}
+  }
+ ]
+}

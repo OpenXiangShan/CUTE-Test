@@ -32,9 +32,9 @@ file(WRITE "${INPUT_FILE}"
 
 execute_process(
   COMMAND "${CMAKE_COMMAND}"
-          -DINPUT_FILE=${INPUT_FILE}
-          -DOUTPUT_FILE=${OUTPUT_FILE}
-          -P ${CMAKE_CURRENT_LIST_DIR}/normalize_lcov.cmake
+          "-DINPUT_FILE=${INPUT_FILE}"
+          "-DOUTPUT_FILE=${OUTPUT_FILE}"
+          -P "${CMAKE_CURRENT_LIST_DIR}/../../cmake/normalize_lcov.cmake"
   OUTPUT_QUIET
   COMMAND_ERROR_IS_FATAL ANY)
 
