@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "name": "invalid-lsu-scale-compute-type",
+  "operations": [
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x2000",
+     "scale_load": true, "scale_compute_type": 16}
+  ]
+}

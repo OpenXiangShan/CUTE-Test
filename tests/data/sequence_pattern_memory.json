@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "name": "pattern-memory",
+  "memory_response_latency": 7,
+  "memory_response_source_delay": 2,
+  "memory_init": [
+    {"address": "0x800", "pattern": [1, 2, 3], "size": 8}
+  ],
+  "operations": [
+    {"type": "release", "sync_read": 1}
+  ]
+}

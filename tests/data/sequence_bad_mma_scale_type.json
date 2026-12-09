@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "invalid-mma-scale-compute-type",
+  "operations": [
+    {"type": "mma", "source_a": 0, "source_b": 1, "destination": 0, "scale_compute_type": 16}
+  ]
+}

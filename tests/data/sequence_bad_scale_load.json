@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "invalid-scale-load-flag",
+  "operations": [
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x1000", "scale_load": 1}
+  ]
+}
