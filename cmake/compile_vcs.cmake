@@ -4,16 +4,10 @@ cmake_minimum_required(VERSION 3.27)
 # so compiler files and coverage pragmas never modify generated source RTL.
 set(staged_rtl "${SIM_DIR}/rtl")
 file(REAL_PATH "${RTL_DIR}" source_rtl)
-file(REAL_PATH "${staged_rtl}" staged_real_path)
-cmake_path(IS_PREFIX source_rtl "${staged_real_path}" stage_inside_source)
-cmake_path(IS_PREFIX staged_real_path "${source_rtl}" source_inside_stage)
-if(NOT IS_ABSOLUTE "${SIM_DIR}" OR stage_inside_source OR source_inside_stage)
-  message(FATAL_ERROR "VCS requires a build directory separate from the source RTL.")
-endif()
 
-set(policy_dir "${SOURCE_DIR}/src/vcs")
+set(policy_dir "${SOURCE_DIR}/src/vcs/policy")
 if(COVERAGE AND FSM_EXCLUSIONS)
-  include("${CMAKE_CURRENT_LIST_DIR}/VcsFsmPolicy.cmake")
+  include("${CMAKE_CURRENT_LIST_DIR}/vcs_fsm_policy.cmake")
   cute_check_fsm_rtl("${policy_dir}" "${source_rtl}")
 endif()
 

@@ -13,7 +13,7 @@ DEFAULT_VCS_TIMEOUT = 1800
 
 def simulator_executable(root, engine):
     if engine == "verilator":
-        return os.path.join(root, "build/cmake/cute_sequence_runner")
+        return os.path.join(root, "build/verilator/cute_sequence_runner")
     return os.path.join(root, "build/vcs/simv")
 
 
@@ -27,7 +27,7 @@ def _run_one(job):
     else:
         run_dir = os.path.join(log_dir, "vcs-runs", name)
         command = ["cmake", "-DSIMULATOR=" + simulator, "-DCASE_FILE=" + case_path,
-                   "-DRUN_DIR=" + run_dir, "-P", os.path.join(root, "cmake/RunVcsCase.cmake")]
+                   "-DRUN_DIR=" + run_dir, "-P", os.path.join(root, "cmake/run_vcs_case.cmake")]
     try:
         done = subprocess.run(command, cwd=log_dir, capture_output=True, text=True,
                               timeout=timeout)

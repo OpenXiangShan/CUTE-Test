@@ -16,4 +16,4 @@
 - `stimuli/cases/vcs/`：需要 VCS 的接口控制、自检查事件或复位注入，使用 `make BACKEND=vcs test` 在 `TestTop` 下运行。
 - `stimuli/cases/mxfp4/`：使用支持 MXFP4 的 `TestTop` RTL，通过 `make MXFP4=ON test` 加入本地回归。
 
-已确认会触发 RTL 缺陷的独立复现放在 `stimuli/repro/`，不加入默认回归，但仍保留正确结果作为判据。可用 `build/cmake/cute_sequence_runner --case <JSON 路径>` 单独执行。
+已确认会触发 RTL 缺陷的独立复现放在 `stimuli/repro/`，不加入默认回归，但仍保留正确结果作为判据。可用 `make CUTE_PATH=/path/to/CUTE case CASE=<JSON 路径>` 单独执行；加 `BACKEND=vcs` 切换后端，加 `NEMU=golden` 启用 Golden 比对。

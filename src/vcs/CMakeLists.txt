@@ -4,22 +4,13 @@ option(CUTE_VCS_FSM_EXCLUSIONS "Apply the checksum-bound FSM coverage exclusions
 if(CUTE_TRACE)
   message(FATAL_ERROR "CUTE_TRACE configures the Verilator VCD build; turn it off for VCS.")
 endif()
-if(cute_with_l2 AND CUTE_COVERAGE)
-  message(FATAL_ERROR "VCS coverage currently requires TestTop.")
-endif()
 if(NOT CUTE_VCS_JOBS MATCHES "^[1-9][0-9]*$")
   message(FATAL_ERROR "CUTE_VCS_JOBS must be a positive integer.")
 endif()
 
 set(rtl_filelist "${CUTE_RTL_DIR}/filelist.f")
-if(NOT EXISTS "${CUTE_RTL_DIR}/${CUTE_TEST_TOP}.sv" OR NOT EXISTS "${rtl_filelist}")
-  message(FATAL_ERROR "VCS requires ${CUTE_TEST_TOP}.sv and filelist.f in '${CUTE_RTL_DIR}'. Run make TOP=${CUTE_TEST_TOP} rtl first.")
-endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${rtl_filelist}")
 file(STRINGS "${rtl_filelist}" rtl_entries)
-if(NOT "${CUTE_TEST_TOP}.sv" IN_LIST rtl_entries)
-  message(FATAL_ERROR "${rtl_filelist} does not include ${CUTE_TEST_TOP}.sv.")
-endif()
 
 find_program(CUTE_VCS NAMES vcs HINTS "$ENV{VCS_HOME}/bin" REQUIRED)
 if(CUTE_COVERAGE)
@@ -29,7 +20,7 @@ endif()
 
 set(core_dir "${PROJECT_SOURCE_DIR}/src/core")
 set(scripts "${PROJECT_SOURCE_DIR}/cmake")
-set(policy_dir "${CMAKE_CURRENT_SOURCE_DIR}")
+set(policy_dir "${CMAKE_CURRENT_SOURCE_DIR}/policy")
 file(GLOB_RECURSE rtl_inputs LIST_DIRECTORIES false CONFIGURE_DEPENDS
   "${CUTE_RTL_DIR}/*.sv" "${CUTE_RTL_DIR}/*.v" "${CUTE_RTL_DIR}/*.svh" "${CUTE_RTL_DIR}/*.vh")
 file(GLOB dpi_headers LIST_DIRECTORIES false CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*.h")
@@ -77,10 +68,10 @@ function(cute_add_vcs_simulator target sim_dir control_mode)
       "-DTESTBENCH=${testbench}" "-DTOP=${testbench_top}" "-DDPI_SOURCES=${dpi_sources}"
       "-DRTL_PRINTF=${CUTE_RTL_PRINTF}" "-DCOVERAGE=${CUTE_COVERAGE}" "-DAWK=${CUTE_VCS_AWK}"
       "-DFSM_EXCLUSIONS=${CUTE_VCS_FSM_EXCLUSIONS}" "-DNEMU_CTRL=${control_mode}"
-      -P "${scripts}/CompileVcs.cmake"
+      -P "${scripts}/compile_vcs.cmake"
     DEPENDS "${config_file}" "${rtl_filelist}" ${rtl_inputs} "${testbench}" ${dpi_sources}
       ${dpi_headers} ${policy_inputs} "${CUTE_VCS}" "${CMAKE_CXX_COMPILER}"
-      "${scripts}/CompileVcs.cmake" "${scripts}/VcsFsmPolicy.cmake"
+      "${scripts}/compile_vcs.cmake" "${scripts}/vcs_fsm_policy.cmake"
     COMMENT "Building ${target} (${CUTE_TEST_TOP})"
     VERBATIM
   )
@@ -90,7 +81,21 @@ endfunction()
 cute_add_vcs_simulator(cute_vcs_sim "${PROJECT_BINARY_DIR}" OFF ${sequence_dpi})
 
 if(CUTE_COVERAGE)
-  include("${scripts}/VcsCoverage.cmake")
+  add_custom_target(cute_coverage_clean
+    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${PROJECT_BINARY_DIR}/runs" "${PROJECT_BINARY_DIR}/report"
+    COMMENT "Removing coverage runs and reports"
+    VERBATIM
+  )
+
+  add_custom_target(cute_coverage
+    COMMAND "${CMAKE_COMMAND}"
+      "-DURG=${CUTE_URG}" "-DAWK=${CUTE_VCS_AWK}"
+      "-DPOLICY_DIR=${policy_dir}" "-DFSM_EXCLUSIONS=${CUTE_VCS_FSM_EXCLUSIONS}"
+      "-DRTL_DIR=${CUTE_RTL_DIR}" "-DSIM_DIR=${PROJECT_BINARY_DIR}"
+      -P "${scripts}/merge_vcs_coverage.cmake"
+    COMMENT "Merging VCS coverage databases with URG"
+    VERBATIM
+  )
 elseif(NOT cute_with_l2)
   get_target_property(ctrl_sources cute_nemu_ctrl SOURCES)
   cute_add_vcs_simulator(cute_vcs_nemu_ctrl "${PROJECT_BINARY_DIR}/nemu-ctrl" ON

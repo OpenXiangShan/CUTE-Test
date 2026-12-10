@@ -7,7 +7,7 @@
 //   inferred from firtool's redundant last-connect assignments are unreachable.
 //
 // VCS module/FSM checksums record the RTL used to produce these entries. The
-// runner enforces src/vcs/fsm_exclusions.sha256 because Q-2020.03-SP2 does not fail
+// runner enforces the adjacent fsm_exclusions.sha256 because Q-2020.03-SP2 does not fail
 // when an EL checksum is stale. Regenerate and review both files after RTL
 // elaboration.
 

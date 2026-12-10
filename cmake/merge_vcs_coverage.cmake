@@ -7,7 +7,7 @@ endif()
 
 set(args -dir ${databases} -hier "${POLICY_DIR}/cute_coverage.hier")
 if(FSM_EXCLUSIONS)
-  include("${CMAKE_CURRENT_LIST_DIR}/VcsFsmPolicy.cmake")
+  include("${CMAKE_CURRENT_LIST_DIR}/vcs_fsm_policy.cmake")
   cute_check_fsm_rtl("${POLICY_DIR}" "${RTL_DIR}")
   list(APPEND args -elfile "${POLICY_DIR}/fsm_exclusions.el")
 endif()

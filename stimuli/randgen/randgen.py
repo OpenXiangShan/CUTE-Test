@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import sys
 
@@ -154,7 +155,6 @@ def merge_meta(manifest):
 
 
 def cmd_run(args):
-    root = os.path.abspath(args.root or ROOT)
     run_dir = find_run_dir(args.run_dir)
     manifest = load_manifest(run_dir)
     by_file = merge_meta(manifest)
@@ -169,16 +169,16 @@ def cmd_run(args):
     if not case_paths:
         raise SystemExit("no generated cases match the run selection")
 
-    executable = runner_mod.simulator_executable(root, args.engine)
+    executable = runner_mod.simulator_executable(ROOT, args.engine)
     if not os.path.isfile(executable) or not os.access(executable, os.X_OK):
         raise SystemExit("Simulator not found or not executable: {} "
-                         "(run make BACKEND={} build or set --root)"
+                         "(run make BACKEND={} build)"
                          .format(executable, args.engine))
 
     print("run: {} cases, engine {}, run dir {}".format(
         len(case_paths), args.engine, run_dir))
     results = runner_mod.run_batch(
-        case_paths, args.engine, root,
+        case_paths, args.engine, ROOT,
         os.path.join(run_dir, "logs"),
         jobs=args.jobs, timeout=args.timeout)
     for row in results:
@@ -329,11 +329,18 @@ def cmd_promote(args):
         handle.write("- meta: {}\n".format(json.dumps(entry["meta"])))
         case_path = os.path.relpath(os.path.join(dest_dir, args.case), ROOT)
         if log_suffix == ".vcs.log":
-            handle.write("- reproduce (VCS): `make CUTE_PATH=/path/to/CUTE "
-                         "BACKEND=vcs test CASE={}`\n".format(case_path))
+            simulator = runner_mod.simulator_executable(ROOT, "vcs")
+            sim_path = os.path.relpath(simulator, ROOT)
+            run_path = os.path.join("build", "vcs", "repro", os.path.basename(dest_dir))
+            handle.write('- reproduce (VCS): `cmake {} {} -DRUN_DIR="$PWD"/{} '
+                         '-P cmake/run_vcs_case.cmake`\n'.format(
+                             shlex.quote("-DSIMULATOR=" + sim_path),
+                             shlex.quote("-DCASE_FILE=" + case_path),
+                             shlex.quote(run_path)))
         else:
-            handle.write("- reproduce: `build/cmake/cute_sequence_runner "
-                         "--case {}`\n".format(case_path))
+            simulator = runner_mod.simulator_executable(ROOT, "verilator")
+            handle.write("- reproduce: `{} --case {}`\n".format(
+                os.path.relpath(simulator, ROOT), case_path))
         handle.write("- analysis: (fill in)\n")
     print("promoted {} -> {}".format(args.case, dest_dir))
     return 0
@@ -371,8 +378,6 @@ def main(argv=None):
                      help="any non-PASS exits 1")
     run.add_argument("--baseline", default=None,
                      help="previous results.tsv; bucket change exits 3")
-    run.add_argument("--root", default=None,
-                      help="checkout containing the built simulator (defaults to this checkout)")
     run.set_defaults(func=cmd_run)
 
     rep = sub.add_parser("report", help="re-bucket a run from its logs")

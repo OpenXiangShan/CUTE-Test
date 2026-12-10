@@ -44,11 +44,11 @@ add_test(NAME no_verilator_whitebox
 )
 add_test(NAME vcs_nonsynth_coverage_filter
   COMMAND "${CUTE_TEST_BASH}" "${CMAKE_CURRENT_SOURCE_DIR}/vcs/test_vcs_nonsynth_coverage_filter.sh"
-    "${PROJECT_SOURCE_DIR}/src/vcs/exclude_nonsynth_coverage.awk"
+    "${PROJECT_SOURCE_DIR}/src/vcs/policy/exclude_nonsynth_coverage.awk"
 )
 add_test(NAME vcs_fsm_exclusions
   COMMAND "${CUTE_TEST_BASH}" "${CMAKE_CURRENT_SOURCE_DIR}/vcs/test_vcs_fsm_exclusions.sh"
-    "${PROJECT_SOURCE_DIR}/src/vcs/fsm_exclusions.el"
+    "${PROJECT_SOURCE_DIR}/src/vcs/policy/fsm_exclusions.el"
 )
 add_test(NAME vcs_run_case
   COMMAND "${CMAKE_COMMAND}" "-DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/vcs/runner-test"
@@ -79,9 +79,9 @@ if(GTest_FOUND)
   add_dependencies(cute_nemu_golden_tests cute_fake_nemu_golden)
   add_test(NAME nemu_golden_wrapper COMMAND cute_nemu_golden_tests --gtest_filter=-NemuGoldenReference.*)
   add_test(NAME nemu.golden.provider COMMAND "${CMAKE_COMMAND}"
-    "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DGOLDEN_SELFTEST=$<TARGET_FILE:cute_nemu_golden_tests>"
-    -DMODE=golden -P "${PROJECT_SOURCE_DIR}/cmake/RunNemuTest.cmake")
-  set_tests_properties(nemu.golden.provider PROPERTIES LABELS "nemu;nemu_golden"
+    "-DGOLDEN_SELFTEST=$<TARGET_FILE:cute_nemu_golden_tests>"
+    -P "${PROJECT_SOURCE_DIR}/cmake/run_test.cmake")
+  set_tests_properties(nemu.golden.provider PROPERTIES
     SKIP_REGULAR_EXPRESSION "NEMU runtime test not selected")
 
   add_executable(cute_nemu_ctrl_tests nemu/nemu_ctrl_runner_test.cpp)

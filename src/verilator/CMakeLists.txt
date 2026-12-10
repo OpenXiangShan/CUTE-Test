@@ -1,10 +1,3 @@
-if(NOT EXISTS "${CUTE_RTL_DIR}/${CUTE_TEST_TOP}.sv")
-  message(FATAL_ERROR
-    "Cannot find ${CUTE_TEST_TOP}.sv in '${CUTE_RTL_DIR}'. "
-    "Run make CUTE_PATH=/path/to/CUTE TOP=${CUTE_TEST_TOP} rtl, "
-    "or set CUTE_RTL_DIR to an existing RTL directory.")
-endif()
-
 find_package(verilator CONFIG REQUIRED)
 
 # Mill and the memory generator determine the list of RTL files.
@@ -69,7 +62,7 @@ foreach(runner IN ITEMS cute_sim cute_sequence_runner)
   set_target_properties(${runner} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 endforeach()
 
-if(NOT cute_with_l2)
+if((NOT cute_with_l2) AND (NOT CUTE_COVERAGE))
   add_library(cute_nemu_ctrl_run STATIC nemu_ctrl_runner.cpp)
   target_link_libraries(cute_nemu_ctrl_run PUBLIC cute_verification cute_nemu_ctrl)
 
@@ -79,5 +72,28 @@ if(NOT cute_with_l2)
 endif()
 
 if(CUTE_COVERAGE)
-  include("${PROJECT_SOURCE_DIR}/cmake/CuteCoverage.cmake")
+  find_program(CUTE_VERILATOR_COVERAGE NAMES verilator_coverage
+    HINTS "${VERILATOR_ROOT}/bin" REQUIRED)
+
+  # CTest writes all coverage shards to the top-level build directory.
+  add_custom_target(cute_coverage_clean
+    COMMAND "${CMAKE_COMMAND}"
+      "-DCOVERAGE_BINARY_DIR=${PROJECT_BINARY_DIR}"
+      -P "${PROJECT_SOURCE_DIR}/cmake/clean_coverage.cmake"
+    COMMENT "Removing coverage data from previous test runs"
+    VERBATIM
+  )
+
+  add_custom_target(cute_coverage
+    COMMAND "${CMAKE_COMMAND}"
+      "-DVERILATOR_COVERAGE=${CUTE_VERILATOR_COVERAGE}"
+      "-DCOVERAGE_BINARY_DIR=${PROJECT_BINARY_DIR}"
+      -P "${PROJECT_SOURCE_DIR}/cmake/merge_coverage.cmake"
+    COMMAND "${CMAKE_COMMAND}"
+      "-DINFO_FILE=${PROJECT_BINARY_DIR}/coverage/cute.info"
+      "-DHISTORY_FILE=${PROJECT_BINARY_DIR}/coverage-history.csv"
+      -P "${PROJECT_SOURCE_DIR}/cmake/record_coverage.cmake"
+    COMMENT "Merging and annotating Verilator coverage"
+    VERBATIM
+  )
 endif()

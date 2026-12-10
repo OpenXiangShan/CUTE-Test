@@ -19,7 +19,7 @@ file(WRITE "${TEST_BINARY_DIR}/no_result.json" "Simulation completed without a r
 foreach(case IN ITEMS pass fatal no_result)
   execute_process(COMMAND "${CMAKE_COMMAND}"
     "-DSIMULATOR=${simulator}" "-DCASE_FILE=${TEST_BINARY_DIR}/${case}.json"
-    "-DRUN_DIR=${TEST_BINARY_DIR}/${case}" -P "${CMAKE_CURRENT_LIST_DIR}/../../cmake/RunVcsCase.cmake"
+    "-DRUN_DIR=${TEST_BINARY_DIR}/${case}" -P "${CMAKE_CURRENT_LIST_DIR}/../../cmake/run_vcs_case.cmake"
     RESULT_VARIABLE status ERROR_VARIABLE diagnostic)
   if(case STREQUAL "pass")
     if(NOT status STREQUAL "0" OR NOT diagnostic MATCHES "accepted 1 operations")
@@ -39,5 +39,5 @@ file(CHMOD "${ctrl_fixture}" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
 execute_process(COMMAND "${CMAKE_COMMAND}"
   "-DSIMULATOR=${ctrl_fixture}" "-DCTRL_LIBRARY=${TEST_BINARY_DIR}/pass.json"
   "-DWORKLOAD=${TEST_BINARY_DIR}/pass.json" "-DRUN_DIR=${TEST_BINARY_DIR}/ctrl"
-  -P "${CMAKE_CURRENT_LIST_DIR}/../../cmake/RunVcsCase.cmake"
+  -P "${CMAKE_CURRENT_LIST_DIR}/../../cmake/run_vcs_case.cmake"
   COMMAND_ERROR_IS_FATAL ANY)
