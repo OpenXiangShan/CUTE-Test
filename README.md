@@ -13,6 +13,7 @@ CUTE Test 是 CUTE 矩阵加速器的 RTL 仿真与验证框架。它使用 Veri
   - `repro/` 保存缺陷复现归档，可用 `make case` 单独运行，不参与 CTest 套件；
   - `workloads/` 保存 NEMU 裸机程序。
 - `tools/randgen/` 提供随机测试生成、校验、仿真和报告工具；
+- `tools/mxfp4_expected_memory/` 提供 MXFP4 软件参考计算和预期写回校验；
 - `tests/` 放验证框架自身的单元和集成测试；
 - `cmake/` 放构建、运行器及覆盖率处理脚本；
 - `docs/` 放详细使用说明。

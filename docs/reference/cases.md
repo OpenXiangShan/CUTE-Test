@@ -67,3 +67,7 @@ make case CASE=stimuli/cases/shared/int_mma.json
 - 若为 A 矩阵，则 rows 表示 M，columes 表示 K，默认沿 M 行逐行填满 K 个数，每行行首对应的内存地址相差 stride 个字节。
 - 若为 B 矩阵，则 rows 表示 K， columes 表示 N，默认沿 N 行逐行填满 K 个数，每行行首对应的内存地址相差 stride 个字节。
 - M、N、K 表示元素个数，受 `element_width` 影响；`transpose` 将 “默认沿 M/N 行逐行填满 K 个数” 改为 “沿 K 列逐列填满 M/N 个数”。
+
+## MXFP4 预期写回参考计算
+
+[`tools/mxfp4_expected_memory/`](../../tools/mxfp4_expected_memory/) 中的 `reference.py` 按 CUTE 的 E2M1/E8M0 规则计算 FP32 结果位型；`test_reference.py` 按操作顺序重算 `stimuli/cases/mxfp4/` 中的预期写回，并与每个 JSON 的 `memory_expect` 比较。
