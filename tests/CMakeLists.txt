@@ -34,7 +34,7 @@ add_test(NAME coverage_normalize_policy
 )
 
 add_test(NAME randgen_selftest
-  COMMAND Python3::Interpreter -B "${PROJECT_SOURCE_DIR}/stimuli/randgen/randgen.py" selftest
+  COMMAND Python3::Interpreter -B "${PROJECT_SOURCE_DIR}/tools/randgen/randgen.py" selftest
 )
 
 find_program(CUTE_TEST_BASH NAMES bash REQUIRED)

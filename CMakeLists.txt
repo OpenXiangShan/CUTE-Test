@@ -6,7 +6,7 @@ set(CUTE_BACKEND "verilator" CACHE STRING "Simulation backend")
 set(CUTE_TEST_TOP "TestTop" CACHE STRING "RTL top module")
 set(CUTE_RTL_DIR "${PROJECT_SOURCE_DIR}/build/rtl" CACHE PATH "Generated RTL directory")
 set(CUTE_THREADS "1" CACHE STRING "Number of threads in the Verilator model")
-set(CUTE_SUITE "shared" CACHE STRING "RTL regression suites to register (shared, vcs, mxfp4, repro)")
+set(CUTE_SUITE "shared" CACHE STRING "RTL regression suites to register (shared, vcs, mxfp4)")
 
 option(CUTE_TRACE       "Enable VCD tracing in the Verilator model" OFF)
 option(CUTE_RTL_PRINTF  "Enable RTL printf output in simulation" OFF)

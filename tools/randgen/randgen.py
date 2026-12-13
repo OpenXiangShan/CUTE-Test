@@ -7,7 +7,7 @@ Subcommands:
   report       re-bucket an existing run from its logs
   validate     run the local legality mirror over generated cases
   from-manifest  regenerate + verify a run byte-for-byte
-  promote      copy a failing case into stimuli/cases/repro/randgen/
+  promote      copy a failing case into stimuli/repro/randgen/
   selftest     run test_randgen.py
 
 Everything is derived from (profile file, master seed, generator source),
@@ -297,7 +297,7 @@ def cmd_promote(args):
     entry = by_file[args.case]
     stamp = datetime.date.today().strftime("%Y%m%d")
     slug = re.sub(r"\.json$", "", args.case)
-    dest_dir = os.path.join(ROOT, "stimuli", "cases", "repro", "randgen",
+    dest_dir = os.path.join(ROOT, "stimuli", "repro", "randgen",
                             "{}-{}".format(stamp, slug))
     os.makedirs(dest_dir, exist_ok=True)
     shutil.copy(os.path.join(run_dir, "gen", args.case), dest_dir)

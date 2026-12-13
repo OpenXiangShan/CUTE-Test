@@ -5,9 +5,8 @@
 - `stimuli/cases/shared/`：普通 RTL 序列，两个后端均可运行，默认注册。
 - `stimuli/cases/vcs/`：接口控制、自检查事件或复位注入，需要 `BACKEND=vcs` 和 `TOP=TestTop`。
 - `stimuli/cases/mxfp4/`：需要支持 MXFP4 的 `TestTop` RTL。
-- `stimuli/cases/repro/`：加入 CTest 的缺陷复现用例，可用 `SUITE=repro` 单独选择。
 
-按[快速开始](../../README.md#快速开始)设置 `CUTE_PATH` 后，用 `SUITE` 选择要注册的套件，多个名称用空格分隔。直接配置 CMake 时可用 `-DCUTE_SUITE="shared;mxfp4"`。框架自测由 `BUILD_TESTING` 单独控制。
+按[快速开始](../../README.md#快速开始)设置 `CUTE_PATH` 后，用 `SUITE` 选择要注册的套件（`shared`、`vcs`、`mxfp4`），多个名称用空格分隔。直接配置 CMake 时可用 `-DCUTE_SUITE="shared;mxfp4"`。框架自测由 `BUILD_TESTING` 单独控制。
 
 ```bash
 make test SUITE="shared mxfp4"
@@ -15,7 +14,7 @@ make BACKEND=vcs test SUITE="shared vcs"
 make case CASE=stimuli/cases/shared/int_mma.json
 ```
 
-`make case CASE=...` 可直接运行任意路径的单个文件，包括 `randgen.py promote` 写入 `stimuli/cases/repro/` 的随机测试复现归档。该子目录不参与 CTest 注册。`make case` 按 `BACKEND` 和 `TOP` 选择仿真器，不会根据文件目录自动切换后端。
+`stimuli/repro/` 保存缺陷复现归档，不属于 CTest 套件。`tools/randgen/randgen.py promote` 会将随机测试复现写入 `stimuli/repro/randgen/`；可用 `make case CASE=...` 单独运行归档中的 JSON 文件。`make case` 按 `BACKEND` 和 `TOP` 选择仿真器，不会根据文件目录自动切换后端。
 
 ## JSON v1 示例
 

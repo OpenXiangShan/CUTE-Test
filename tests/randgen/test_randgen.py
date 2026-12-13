@@ -1,6 +1,6 @@
 """Determinism, legality-mirror and template-invariant tests.
 
-Run: python3 stimuli/randgen/randgen.py selftest
+Run: python3 tools/randgen/randgen.py selftest
   or: python3 -m unittest discover -s tests/randgen
 """
 
@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "stimuli" / "randgen"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "randgen"))
 
 import constraints
 from rng import Rng, derive_seed
