@@ -28,7 +28,7 @@
 // file, no CHI traffic) is ~2-3k cycles for the largest mma (128x128x128),
 // hence a floor of 8192 with >2.5x margin.  But a *chain* of already-accepted
 // ops computes with no boundary-port milestones for ops x per-op-compute:
-// coverage_task_window_pressure (16 chained mmas + fence, all accepted by
+// task_window_pressure (16 chained mmas + fence, all accepted by
 // cycle 1563) is legitimately quiet for ~15.5k cycles and PASSES.  So the
 // limit scales with the accepted-op backlog: limit = max(floor, 4096 x ops)
 // (4096 = per-op budget with ~1.6x margin over the measured per-op max).

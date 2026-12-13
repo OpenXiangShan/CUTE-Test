@@ -7,7 +7,7 @@ TOP 			?= TestTop
 JOBS 			?= 8
 TRACE 			?= OFF
 BUILD_TESTING	?= ON
-MXFP4 			?= OFF
+SUITE			?= shared
 
 # Optional tool settings.
 MILL_HOME 		?= $(HOME)
@@ -109,7 +109,7 @@ build: rtl
 		-DCUTE_BACKEND="$(BACKEND)" -DBUILD_TESTING="$(BUILD_TESTING)" \
 		-DCUTE_TEST_TOP="$(TOP)" 	-DCUTE_RTL_DIR="$(rtl_dir)" \
 		-DCUTE_TRACE="$(TRACE)"  	-DCUTE_RTL_PRINTF="$(RTL_PRINTF)" \
-		-DCUTE_MXFP4="$(MXFP4)"  	-DCUTE_COVERAGE="$(coverage_mode)"
+		-DCUTE_SUITE="$(SUITE)" 	-DCUTE_COVERAGE="$(coverage_mode)"
 	cmake --build "$(sim_dir)" --parallel $(JOBS)
 
 check-test-mode:
@@ -166,6 +166,8 @@ help:
 		'' \
 		'  BACKEND=verilator (or vcs), TOP=TestTop (or TestTopWithL2), JOBS=8' \
 		'  NEMU=golden enables golden comparisons for test, case, and coverage' \
-		'  TRACE=OFF, RTL_PRINTF=OFF, MXFP4=OFF (set to ON to enable)' \
-		'  BUILD_TESTING=OFF disables harness self-tests; RTL regression remains enabled' \
+		'  TRACE=OFF, RTL_PRINTF=OFF (set to ON to enable)' \
+		'  SUITE=shared selects RTL suites: shared, vcs, mxfp4, repro' \
+		'  Select multiple suites with SUITE="shared mxfp4"' \
+		'  BUILD_TESTING=OFF disables harness self-tests; SUITE still selects RTL tests' \
 		'  MILL_HOME defaults to HOME; CMAKE_ARGS passes extra CMake options'

@@ -75,7 +75,7 @@ if(GTest_FOUND)
   target_link_libraries(cute_nemu_golden_tests PRIVATE cute_nemu_golden GTest::gtest_main)
   target_compile_definitions(cute_nemu_golden_tests PRIVATE
     "CUTE_TEST_FAKE_GOLDEN_MODEL=\"$<TARGET_FILE:cute_fake_nemu_golden>\""
-    "CUTE_TEST_CASE_DIRECTORY=\"${PROJECT_SOURCE_DIR}/stimuli/cases/shared\"")
+    "CUTE_TEST_DATA_DIRECTORY=\"${PROJECT_SOURCE_DIR}/tests/data\"")
   add_dependencies(cute_nemu_golden_tests cute_fake_nemu_golden)
   add_test(NAME nemu_golden_wrapper COMMAND cute_nemu_golden_tests --gtest_filter=-NemuGoldenReference.*)
   add_test(NAME nemu.golden.provider COMMAND "${CMAKE_COMMAND}"

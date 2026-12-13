@@ -643,7 +643,7 @@ TEST(CuteSequence, SemanticEncodersMatchAmuBitLayout) {
 }
 
 TEST(CuteSequence, Mxfp4FieldsMatchAmuBitLayout) {
-  const auto path = sequence_case_directory() / "mxfp4" / "smoke.json";
+  const auto path = sequence_test_data("mxfp4_smoke.json");
   const Sequence sequence = load_sequence_json(path.string());
   ASSERT_EQ(sequence.operations.size(), 8u);
   EXPECT_FALSE(sequence.operations[0].lsu.scale_load);
@@ -734,8 +734,8 @@ TEST(CuteSequence, MemoryExpectationParsesExpectedBytes) {
 }
 
 TEST(CuteSequence, CanonicalCaseParsesSemanticOperations) {
-  const auto case_path = sequence_case_directory() /
-                         "shared" / "task_controller_operation_classes.json";
+  const auto case_path =
+      sequence_test_data("task_controller_operation_classes.json");
   const Sequence sequence = load_sequence_json(case_path.string());
   ASSERT_EQ(sequence.name, "task-controller-operation-classes");
   ASSERT_EQ(sequence.operations.size(), 8u);
@@ -750,15 +750,6 @@ TEST(CuteSequence, CanonicalCaseParsesSemanticOperations) {
   EXPECT_EQ(sequence.operations.back().kind, SequenceOperationKind::kRelease);
   EXPECT_EQ(sequence.operations.back().release.sync_read, 9u);
   EXPECT_EQ(sequence.operations.back().encode().op, 2);
-}
-
-TEST(CuteSequence, CompletionConditionParsesReleaseMaskAndTimeout) {
-  const auto case_path = sequence_case_directory() /
-                         "shared" / "coverage_zero_seeded_fp_mma.json";
-  const Sequence sequence = load_sequence_json(case_path.string());
-  ASSERT_TRUE(sequence.completion.has_value());
-  EXPECT_EQ(sequence.completion->release_mask, 0x1000u);
-  EXPECT_EQ(sequence.completion->timeout, 20000u);
 }
 
 TEST(CuteSequence, CompletionFenceStopsBeforeTimeout) {

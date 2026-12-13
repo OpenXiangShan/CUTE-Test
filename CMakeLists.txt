@@ -6,11 +6,11 @@ set(CUTE_BACKEND "verilator" CACHE STRING "Simulation backend")
 set(CUTE_TEST_TOP "TestTop" CACHE STRING "RTL top module")
 set(CUTE_RTL_DIR "${PROJECT_SOURCE_DIR}/build/rtl" CACHE PATH "Generated RTL directory")
 set(CUTE_THREADS "1" CACHE STRING "Number of threads in the Verilator model")
+set(CUTE_SUITE "shared" CACHE STRING "RTL regression suites to register (shared, vcs, mxfp4, repro)")
 
 option(CUTE_TRACE       "Enable VCD tracing in the Verilator model" OFF)
 option(CUTE_RTL_PRINTF  "Enable RTL printf output in simulation" OFF)
 option(CUTE_COVERAGE    "Instrument the Verilator model and add coverage targets" OFF)
-option(CUTE_MXFP4       "Register MXFP4 cases for an MXFP4-enabled TestTop" OFF)
 option(BUILD_TESTING    "Build and register verification harness self-tests" ON)
 
 # TestTop uses TileLink; TestTopWithL2 uses CHI. The top selects the binding.
@@ -38,7 +38,7 @@ else()
   message(FATAL_ERROR "CUTE_BACKEND must be verilator or vcs (got '${CUTE_BACKEND}').")
 endif()
 
-# RTL regression cases are always available through CTest.
+# Register selected RTL suites independently of harness self-tests.
 enable_testing()
 if(BUILD_TESTING)
   add_subdirectory(tests)

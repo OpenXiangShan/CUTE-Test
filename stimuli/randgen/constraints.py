@@ -59,14 +59,14 @@ TYPE_BYTES = {0: 1, 1: 2, 4: 1, 5: 2, 6: 4}
 
 # Matrix slot pool.  The corpus convention is globally disjoint numbering
 # across targets within a case (a:{0,2}, b:{1,3}, acc:{2,4,5} in
-# coverage_int_mma / repro v3), which is safe whether the DUT numbers
+# int_mma / repro v3), which is safe whether the DUT numbers
 # register files per-target or unified.  A probe case (a:8, b:9, acc:10
 # live concurrently, 390 cycles) confirmed high indices work for all
 # three targets, so the full 0-15 parser range is generatable.
 SLOT_POOL = list(range(16))
 
 # Vetted mma encodings, copied verbatim from corpus field combinations.
-# The four int combos coexist in coverage_zero_seeded_int_mma; fp combos
+# The four int combos coexist in zero_seeded_int_mma; fp combos
 # (fp8 e5m2+e4m3 / fp16 / bf16 / tf32, each seen in 5-9 corpus cases) are
 # opt-in via profile params, never default.  All are declared enabled by
 # TestTop's MatrixExtension override (enableInt8Int32/Fp8Fp32/...).
@@ -81,7 +81,7 @@ VETTED_MMA_INT = {
               "destination_type": 2, "is_fp": False},
 }
 VETTED_MMA_FP = {
-    # fp8 comes in two encodings, both corpus-vetted (coverage_fp8_mma):
+    # fp8 comes in two encodings, both corpus-vetted (fp8_mma):
     # e5m2 borrows the u8 type codes, e4m3 the i8 codes — the is_fp flag
     # alone switches the interpretation.
     "fp8_e5m2": {"source_a_type": 0, "source_b_type": 0,
@@ -92,7 +92,7 @@ VETTED_MMA_FP = {
              "destination_type": 2, "is_fp": True},
     "bf16": {"source_a_type": 5, "source_b_type": 5,
              "destination_type": 2, "is_fp": True},
-    # tf32: e32 sources (coverage_tf32_specials et al., 6 corpus cases).
+    # tf32: e32 sources (tf32_specials et al., 6 corpus cases).
     "tf32": {"source_a_type": 6, "source_b_type": 6,
              "destination_type": 2, "is_fp": True},
 }

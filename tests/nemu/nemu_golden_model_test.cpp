@@ -13,8 +13,8 @@
 #ifndef CUTE_TEST_FAKE_GOLDEN_MODEL
 #error "CUTE_TEST_FAKE_GOLDEN_MODEL must name the fake provider shared object"
 #endif
-#ifndef CUTE_TEST_CASE_DIRECTORY
-#error "CUTE_TEST_CASE_DIRECTORY must name the sequence case directory"
+#ifndef CUTE_TEST_DATA_DIRECTORY
+#error "CUTE_TEST_DATA_DIRECTORY must name the test data directory"
 #endif
 
 namespace cute {
@@ -429,7 +429,7 @@ TEST(SequenceOperation, SemanticOperationIsTheEncodingSourceOfTruth) {
 
 TEST(SequenceOperation, ParserPreservesDecodedSemanticOperations) {
   const Sequence sequence = load_sequence_json(
-      std::string(CUTE_TEST_CASE_DIRECTORY) +
+      std::string(CUTE_TEST_DATA_DIRECTORY) +
       "/task_controller_operation_classes.json");
   ASSERT_EQ(sequence.operations.size(), 8u);
 

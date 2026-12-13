@@ -8,3 +8,4 @@ __pycache__/
 workloads/*.o
 workloads/*.elf
 workloads/*.bin
+.envrc

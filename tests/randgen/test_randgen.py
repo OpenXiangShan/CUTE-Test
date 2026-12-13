@@ -88,7 +88,7 @@ class TestValidate(unittest.TestCase):
                             for e in constraints.validate(case)))
         mma["k"] = 32
         # The floor is in bytes: e16 sources with k=16 reach 32B and are
-        # corpus-legal (coverage_bf16_underflow_zero), so must pass.
+        # corpus-legal (bf16_underflow_zero), so must pass.
         mma["source_a_type"] = mma["source_b_type"] = 1
         mma["is_fp"] = True
         mma["k"] = 16
