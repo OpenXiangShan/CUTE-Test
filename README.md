@@ -83,6 +83,7 @@ make BACKEND=vcs ctrl-workloads
 ## 参考文档
 
 - [JSON 用例](docs/reference/cases.md)：编写 v1 序列。
+- [随机测试生成](docs/reference/randgen.md)：生成、运行、检查和归档随机用例。
 - [JSON 用例套件](docs/reference/platform.md): 等待任务完成、检查写回和设置内存时序。
 - [Verilator 后端](docs/reference/verilator.md)：运行器、波形、覆盖率、C++ 端口级测试和记分板。
 - [VCS 后端](docs/reference/vcs.md)：DPI 回归、外部接口激励、日志与 URG 覆盖率口径。

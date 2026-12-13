@@ -14,7 +14,7 @@ make BACKEND=vcs test SUITE="shared vcs"
 make case CASE=stimuli/cases/shared/int_mma.json
 ```
 
-`stimuli/repro/` 保存缺陷复现归档，不属于 CTest 套件。`tools/randgen/randgen.py promote` 会将随机测试复现写入 `stimuli/repro/randgen/`；可用 `make case CASE=...` 单独运行归档中的 JSON 文件。`make case` 按 `BACKEND` 和 `TOP` 选择仿真器，不会根据文件目录自动切换后端。
+`stimuli/repro/` 保存缺陷复现归档，不属于 CTest 套件。`tools/randgen/randgen.py promote` 会将随机测试复现写入 `stimuli/repro/randgen/`；可用 `make case CASE=...` 单独运行归档中的 JSON 文件。随机测试的生成和归档流程见[随机测试文档](randgen.md)。`make case` 按 `BACKEND` 和 `TOP` 选择仿真器，不会根据文件目录自动切换后端。
 
 ## JSON v1 示例
 
