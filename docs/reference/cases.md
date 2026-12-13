@@ -1,15 +1,5 @@
 # CUTE RTL 用例
 
-`stimuli/cases/` 存放驱动 CUTE RTL 的 JSON 用例。每个文件开头的 `description` 简述它要覆盖的行为、关键输入和实际检查范围。这个可选字符串只供阅读，不参与执行。
-
-| 类别 | 测试重点 |
-| --- | --- |
-| 矩阵访存 | A/B/C 加载、累加矩阵写回、转置、元素宽度、非整块尾部和高地址。用最小尺寸或非整块尺寸分离边界条件，用全尺寸矩阵加深请求队列。 |
-| 矩阵乘加 | 整数符号组合、浮点格式与舍入切换、非规格化数、溢出、NaN/Inf，以及尺寸和寄存器选择。带 `memory_expect` 的用例会逐字节比对指定的输出区域。 |
-| 任务控制与并发 | 检查 release 位、发射年龄、任务窗口槽位与回绕、读写依赖、加载/计算/存储重叠，以及队列压力下能否继续推进。 |
-| 外部接口 | 通过 VCS 注入 TileLink A 通道反压、跨 source 响应乱序、matrix ingress 竞争或带未完成请求的运行时复位。`coverage_goals` 指定必须实际观测到的事件。 |
-| MXFP4 | 分别加载 E2M1 数据和 E8M0 缩放值，覆盖缩放块选择、部分 K 块和缩放值重载。用例比较 FP32 结果；部分用例也检查写回范围两侧的哨兵字节。 |
-
 ## 套件目录
 
 - `stimuli/cases/shared/`：普通 RTL 序列，两个后端均可运行，默认注册。
@@ -17,6 +7,64 @@
 - `stimuli/cases/mxfp4/`：需要支持 MXFP4 的 `TestTop` RTL。
 - `stimuli/cases/repro/`：加入 CTest 的缺陷复现用例，可用 `SUITE=repro` 单独选择。
 
-`SUITE` 指定要注册到 CTest 的 RTL 套件，默认为 `shared`。多个套件用空格分隔，例如 `make CUTE_PATH=/path/to/CUTE BACKEND=vcs SUITE="shared vcs" test`。直接配置 CMake 时可用 `-DCUTE_SUITE="shared;mxfp4"`。框架自测由 `BUILD_TESTING` 单独控制。
+按[快速开始](../../README.md#快速开始)设置 `CUTE_PATH` 后，用 `SUITE` 选择要注册的套件，多个名称用空格分隔。直接配置 CMake 时可用 `-DCUTE_SUITE="shared;mxfp4"`。框架自测由 `BUILD_TESTING` 单独控制。
 
-随机测试的复现归档在 `stimuli/repro/`。任意 JSON 都可用 `make CUTE_PATH=/path/to/CUTE case CASE=<JSON 路径>` 单独执行；加 `BACKEND=vcs` 切换后端，加 `NEMU=golden` 启用 Golden 比对。
+```bash
+make test SUITE="shared mxfp4"
+make BACKEND=vcs test SUITE="shared vcs"
+make case CASE=stimuli/cases/shared/int_mma.json
+```
+
+`make case CASE=...` 可直接运行任意路径的单个文件，包括 `randgen.py promote` 写入 `stimuli/cases/repro/` 的随机测试复现归档。该子目录不参与 CTest 注册。`make case` 按 `BACKEND` 和 `TOP` 选择仿真器，不会根据文件目录自动切换后端。
+
+## JSON v1 示例
+
+下面的序列加载全 1 的 A 和全 2 的 B，清零累加器后执行 `u8 × u8 → i32`，再写回并等待 release。每个点积结果为 `64 × 1 × 2 = 128`。`memory_expect` 只检查首个 i32 的四个小端字节。将内容保存为 `example.json`，运行 `make case CASE=example.json`。
+
+```json
+{
+  "version": 1,
+  "name": "u8-mma-writeback",
+  "command_timeout": 2048,
+  "completion": {"release_mask": "0x8", "timeout": 10000},
+  "memory_init": [
+    {"address": "0x800000", "pattern": [1], "size": 512},
+    {"address": "0x801000", "pattern": [2], "size": 8192}
+  ],
+  "operations": [
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x800000",
+     "stride": 64, "rows": 8, "columns": 64},
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x801000",
+     "stride": 64, "rows": 64, "columns": 128},
+    {"type": "mzero", "matrix": 4},
+    {"type": "mma", "label": "u8-u8-i32", "source_a": 0, "source_b": 1,
+     "destination": 0, "destination_type": 2, "m": 8, "n": 128, "k": 64},
+    {"type": "lsu", "store": true, "target": "acc", "matrix": 0,
+     "address": "0x804000", "stride": 512, "rows": 8, "columns": 128, "element_width": 2},
+    {"type": "release", "sync_read": 3}
+  ],
+  "memory_expect": [{"address": "0x804000", "bytes": [128, 0, 0, 0]}]
+}
+```
+
+## 字段与操作
+
+根对象必须包含 `version`（固定为 `1`）、非空字符串 `name` 和非空数组 `operations`。其他字段可选。数值使用非负 JSON 整数，也可用 `0x` 前缀的字符串表示地址、掩码等数值。布尔值使用 `true` 或 `false`。[解析器](../../src/core/sequence_format.cpp)会拒绝未知字段、缺少必填项、无效枚举和超出编码范围的数值。
+
+每条操作都要指定 `type`，可加 `label` 方便定位失败步骤。下表给出编码范围和默认值；具体指令和形状还需所用 RTL 支持。
+
+| `type` | 其他必填字段 | 说明 |
+| --- | --- | --- |
+| `lsu` | `target`（`a`、`b`、`acc`）、`matrix`、`address` | 默认加载，`store: true` 改为存储，`transpose: true` 启用转置。`rows`、`columns`、`stride` 默认分别为 `128`、`64`、`32`。地址和行步长以字节计，均为 48 位。`element_width` 默认 `0`，编码 `0..3` 对应 e8/e16/e32/e64。 |
+| `mzero` | `matrix` | 低两位选择物理寄存器，位 2 选择操作数寄存器或累加器。例中 `4` 清零的是累加器 `0`。 |
+| `mma` | `source_a`、`source_b`、`destination` | `m`、`n`、`k` 默认分别为 `128`、`128`、`64`。`source_a_type`、`source_b_type`、`destination_type` 和 `rounding_mode` 默认 `0`；`is_fp`、`saturate` 默认 `false`。 |
+| `release` | `sync_read`（`0..31`） | 指定释放位的编号，例如 `3` 对应掩码 `0x8`。 |
+| `raw_amu_ctrl` | `op`（`0..3`）、`words`（恰好 5 个 32 位无符号整数） | 用于缺少语义操作的原始编码。[Golden](nemu.md) 对原始操作的支持有限。 |
+
+矩阵编号为 `0..15`，维度为 `0..511`，元素宽度、类型和舍入编码为 `0..7`。MXFP4 还可在 `lsu` 中设置 `scale_load`（默认 `false`），在 `lsu` 和 `mma` 中设置 `scale_compute_type`（`0..15`，默认 `0`）。[partial_k33.json](../../stimuli/cases/mxfp4/partial_k33.json) 展示了缩放值的加载和输出边界检查。
+
+### Stride, rows, columes 三者关系
+
+- 若为 A 矩阵，则 rows 表示 M，columes 表示 K，默认沿 M 行逐行填满 K 个数，每行行首对应的内存地址相差 stride 个字节。
+- 若为 B 矩阵，则 rows 表示 K， columes 表示 N，默认沿 N 行逐行填满 K 个数，每行行首对应的内存地址相差 stride 个字节。
+- M、N、K 表示元素个数，受 `element_width` 影响；`transpose` 将 “默认沿 M/N 行逐行填满 K 个数” 改为 “沿 K 列逐列填满 M/N 个数”。

@@ -6,7 +6,7 @@ BACKEND			?= verilator
 TOP 			?= TestTop
 JOBS 			?= 8
 TRACE 			?= OFF
-BUILD_TESTING	?= ON
+BUILD_TESTING	?= OFF
 SUITE			?= shared
 
 # Optional tool settings.
