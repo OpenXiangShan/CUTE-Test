@@ -8,7 +8,7 @@
 ## Tests and builds
 
 - Follow the build and test instructions in `README.md`, including its prerequisites, environment setup, and `make` targets.
-- Run VCS backend commands remotely over SSH on `$(USER)@172.28.10.101`. Before running a VCS command, load the environment with `module load synopsys/vcs/Q-2020.03-SP2 && module load license` on the remote host.
+- If the user explicitly specifies how to run VCS backend commands, follow their instructions. Otherwise, run them over SSH on `$(USER)@172.28.10.101` after loading the environment on the remote host with `module load synopsys/vcs/Q-2020.03-SP2 && module load license`.
 - Prefer the narrowest relevant test first; run the full affected regression after changing the runner, JSON schema, or coverage flow.
 
 ## JSON cases
