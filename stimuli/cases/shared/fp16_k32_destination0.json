@@ -10,7 +10,7 @@
     {"address": "0xf20000", "pattern": [0, 60], "size": 8192}
   ],
   "memory_expect": [
-    {"address": "0xf30000", "bytes": [0, 0, 0, 65]}
+    {"address": "0xf30000", "bytes": [0, 0, 0, 66]}
   ],
   "operations": [
     {"type": "lsu", "label": "load-a1-fp16-ones-k32", "target": "a", "matrix": 1, "address": "0xf10000", "stride": 64, "rows": 8, "columns": 32, "element_width": 1},

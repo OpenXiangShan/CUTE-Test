@@ -1,0 +1,39 @@
+{
+  "description": "Tag columns 16..31 of C0 rows 0..7 with bytes 0x80..0x87, then load and store only a 16x16 e32 matrix. If the store reads the next columns instead of the next eight rows, the tags replace 0x22 in rows 8..15.",
+  "version": 1,
+  "name": "repro-c-store-16x16-tagged-columns",
+  "command_timeout": 4096,
+  "completion": {"release_mask": "0x80000", "timeout": 20000},
+  "memory_init": [
+    {"address": "0x1c0040", "pattern": [128], "size": 64},
+    {"address": "0x1c00c0", "pattern": [129], "size": 64},
+    {"address": "0x1c0140", "pattern": [130], "size": 64},
+    {"address": "0x1c01c0", "pattern": [131], "size": 64},
+    {"address": "0x1c0240", "pattern": [132], "size": 64},
+    {"address": "0x1c02c0", "pattern": [133], "size": 64},
+    {"address": "0x1c0340", "pattern": [134], "size": 64},
+    {"address": "0x1c03c0", "pattern": [135], "size": 64},
+    {"address": "0x1b0000", "pattern": [17], "size": 512},
+    {"address": "0x1b0200", "pattern": [34], "size": 512},
+    {"address": "0x4b0000", "pattern": [165], "size": 1024}
+  ],
+  "memory_expect": [
+    {"address": "0x4b0000", "bytes": [17, 17, 17, 17]},
+    {"address": "0x4b01fc", "bytes": [17, 17, 17, 17]},
+    {"address": "0x4b0200", "bytes": [34, 34, 34, 34]},
+    {"address": "0x4b0240", "bytes": [34, 34, 34, 34]},
+    {"address": "0x4b0280", "bytes": [34, 34, 34, 34]},
+    {"address": "0x4b02c0", "bytes": [34, 34, 34, 34]},
+    {"address": "0x4b0300", "bytes": [34, 34, 34, 34]},
+    {"address": "0x4b0340", "bytes": [34, 34, 34, 34]},
+    {"address": "0x4b0380", "bytes": [34, 34, 34, 34]},
+    {"address": "0x4b03c0", "bytes": [34, 34, 34, 34]},
+    {"address": "0x4b03fc", "bytes": [34, 34, 34, 34]}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "tag-c0-columns-16-to-31", "target": "acc", "matrix": 0, "address": "0x1c0000", "stride": 128, "rows": 8, "columns": 32, "element_width": 2},
+    {"type": "lsu", "label": "load-c0-16x16", "target": "acc", "matrix": 0, "address": "0x1b0000", "stride": 64, "rows": 16, "columns": 16, "element_width": 2},
+    {"type": "lsu", "label": "store-c0-16x16", "store": true, "target": "acc", "matrix": 0, "address": "0x4b0000", "stride": 64, "rows": 16, "columns": 16, "element_width": 2},
+    {"type": "release", "label": "completion-fence", "sync_read": 19}
+  ]
+}

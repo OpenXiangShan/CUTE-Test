@@ -141,7 +141,7 @@ void log_amu_dispatch(uint64_t cycle, uint64_t index, const NemuCtrlEvent& event
            << " stride=0x" << event.stride << std::dec;
       break;
     case 2:
-      line << " tok=" << unsigned(event.mtilem & 0x1fu);
+      line << " sync=" << unsigned(event.mtilem & 0x1fu);
       break;
     case 3:
       line << " md=" << unsigned(event.md);
@@ -196,10 +196,10 @@ bool wait_amu_accept(CuteEmu& emu, uint64_t timeout, uint32_t* release_mask,
   return false;
 }
 
-bool wait_release_bit(CuteEmu& emu, uint8_t tok, uint64_t timeout,
+bool wait_release_bit(CuteEmu& emu, uint8_t sync_idx, uint64_t timeout,
                       uint64_t pulse_start, uint32_t* release_mask,
                       std::string* error) {
-  const uint32_t bit = 1u << (tok & 31u);
+  const uint32_t bit = 1u << (sync_idx & 31u);
   for (uint64_t cycle = 0; cycle < timeout; ++cycle) {
     *release_mask |= capture_release(emu);
     if (emu.agent().mrelease_pulse_count() > pulse_start &&
@@ -219,7 +219,7 @@ bool wait_release_bit(CuteEmu& emu, uint8_t tok, uint64_t timeout,
     if (emu.watchdog().tripped()) {
       std::ostringstream message;
       message << ProgressWatchdog::signature()
-              << " while waiting for DUT mrelease bit " << unsigned(tok);
+              << " while waiting for DUT mrelease bit " << unsigned(sync_idx);
       *error = message.str();
       return false;
     }
@@ -230,7 +230,7 @@ bool wait_release_bit(CuteEmu& emu, uint8_t tok, uint64_t timeout,
     return true;
   }
   std::ostringstream message;
-  message << "DUT mrelease bit " << unsigned(tok)
+  message << "DUT mrelease bit " << unsigned(sync_idx)
           << " was not observed within timeout (mask 0x" << std::hex
           << *release_mask << ")";
   *error = message.str();
@@ -352,25 +352,25 @@ NemuCtrlRunResult run_nemu_ctrl(CuteEmu& emu, NemuCtrlModel& model,
     ++result.accepted_operations;
 
     if (event.op == 2) {
-      const uint8_t tok = static_cast<uint8_t>(event.mtilem & 0x1fu);
+      const uint8_t sync_idx = static_cast<uint8_t>(event.mtilem & 0x1fu);
       std::cerr << kNemuCtrlColor << "[nemu-ctrl] cyc " << emu.cycle_count()
                 << " #"
                 << (result.accepted_operations - 1)
-                << " waiting for DUT mrelease tok=" << unsigned(tok)
+                << " waiting for DUT mrelease sync=" << unsigned(sync_idx)
                 << kColorReset << '\n';
       emu.watchdog().set_phase("nemu-ctrl-release");
-      if (!wait_release_bit(emu, tok, config.release_timeout, pulse_start,
+      if (!wait_release_bit(emu, sync_idx, config.release_timeout, pulse_start,
                             &result.release_mask, &error)) {
         result.message = error;
         return;
       }
-      if (!model.mtok_advance(tok, &error)) {
+      if (!model.msync_advance(sync_idx, &error)) {
         result.message = error;
         return;
       }
       std::cerr << kNemuCtrlColor << "[nemu-ctrl] cyc " << emu.cycle_count()
-                << " mrelease tok=" << unsigned(tok)
-                << " observed; advanced NEMU token" << kColorReset << '\n';
+                << " mrelease sync=" << unsigned(sync_idx)
+                << " observed; advanced NEMU msync" << kColorReset << '\n';
     }
     if (event.op == 1 && event.sat != 0) {
       // Do not issue later work until this store has retired. Include the

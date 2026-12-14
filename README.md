@@ -33,6 +33,10 @@ make test
 
 这会按需生成拆分的 SystemVerilog 和 SRAM 模型，构建 `TestTop` 仿真器，再用 CTest 运行 `stimuli/cases/shared/` 中的 JSON 用例。下文和参考文档沿用上面的环境变量，也可将常用设置写入由 direnv 加载的 `.envrc`。
 
+## 注意事项
+
+- 不建议使用 Verilator 的 coverage 测试，有严重性能问题。
+
 ## 常用命令
 
 ```bash

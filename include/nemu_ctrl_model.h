@@ -35,7 +35,7 @@ class NemuCtrlModel {
                    std::string* error);
   bool exec(std::string* error);
   int status() const;
-  bool mtok_advance(uint8_t tok, std::string* error);
+  bool msync_advance(uint8_t sync_idx, std::string* error);
   void close();
 
   bool is_open() const;

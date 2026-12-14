@@ -1,5 +1,5 @@
 {
-  "description": "Delay the first response by 128 cycles and the second by four to invert returns on different TileLink sources. Requires cross_source_reordered and checks the sequence still retires.",
+  "description": "Set the D response delay for request 0 to one cycle so the TileLink source toggles between requests 1 and 2. Return request 2 before request 1 and check both cross-source reordering and retirement.",
   "version": 1,
   "name": "transport-cross-source-reorder",
   "command_timeout": 4096,
@@ -7,8 +7,9 @@
   "completion": {"release_mask": "0x2000000", "timeout": 20000},
   "transport": {
     "responses": [
-      {"request_index": 0, "delay": 128},
-      {"request_index": 1, "delay": 4}
+      {"request_index": 0, "delay": 1},
+      {"request_index": 1, "delay": 128},
+      {"request_index": 2, "delay": 4}
     ]
   },
   "coverage_goals": ["cross_source_reordered"],

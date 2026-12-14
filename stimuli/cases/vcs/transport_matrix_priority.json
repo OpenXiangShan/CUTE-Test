@@ -1,12 +1,12 @@
 {
-  "description": "Delay the first matrix-ingress response and second ordinary D response so both can become valid together. Requires matrix_response_seen and matrix_response_raced to confirm contention was exercised.",
+  "description": "Get 1 issues two cycles after Get 0. Start its two-beat D response one cycle before the matrix response for Get 0 so the final D beat competes with matrix ingress at Cute2TL.",
   "version": 1,
   "name": "transport-matrix-priority",
   "command_timeout": 4096,
   "drain_cycles": 256,
   "completion": {"release_mask": "0x2000000", "timeout": 20000},
   "transport": {
-    "responses": [{"request_index": 1, "delay": 127}],
+    "responses": [{"request_index": 1, "delay": 125}],
     "matrix_responses": [
       {"request_index": 0, "delay": 128,
        "data": {"pattern": [0, 0, 0, 0], "size": 64}}

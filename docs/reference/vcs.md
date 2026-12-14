@@ -16,12 +16,12 @@ make BACKEND=vcs coverage SUITE="shared vcs"
 
 在 [JSON v1](cases.md#json-v1-示例) 的根对象中加入 `transport`、`events` 或 `coverage_goals`。这些字段只由 VCS 的 `TestTop` DPI 运行器执行。Verilator 单例虽能解析这些字段，却不会施加激励或检查目标。因此专用用例应放在 [`stimuli/cases/vcs/`](../../stimuli/cases/vcs/)，单跑时也要指定 `BACKEND=vcs`。
 
-例如，[用例](../../stimuli/cases/vcs/transport_matrix_priority.json)包含以下字段。它让首个 Get 的矩阵数据和第二个请求的 D 响应在同一周期有效，并要求实际观察到竞争：
+例如，[用例](../../stimuli/cases/vcs/transport_matrix_priority.json)让首个 Get 的矩阵数据与第二个 Get 的 D 响应末拍同时到达 `Cute2TL`。
 
 ```json
 {
   "transport": {
-    "responses": [{"request_index": 1, "delay": 127}],
+    "responses": [{"request_index": 1, "delay": 125}],
     "matrix_responses": [
       {"request_index": 0, "delay": 128, "data": {"pattern": [0, 0, 0, 0], "size": 64}}
     ]

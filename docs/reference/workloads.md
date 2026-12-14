@@ -20,7 +20,7 @@ make BACKEND=vcs ctrl-workloads RISCV_PREFIX=riscv64-linux-gnu-
 
 - **加载**：每次派发 load 前，运行器根据地址、步长、元素宽度和转置设置，从 NEMU PMEM 逐行复制输入到 DUT 内存。这样能反映客户机在运行中修改的数据。
 - **存储**：目标数据由 DUT 写入。运行器等待 DUT 存储完成，再让 NEMU 回调返回并更新 PMEM。在下一条 AMU 命令或本次 NEMU 执行结束时，逐行比对双方的字节。首次不匹配会报告地址、行号、字节偏移及双方的值。VCS 还会拒绝 TileLink Put 有效写入字节中的未知位。
-- **释放**：每次 `mrelease` 都要等到 DUT 为对应 token 发出新的释放脉冲，才调用 `ctrl_mtok_advance` 推进 NEMU。此前同一 token 的释放不算本次完成。
+- **释放**：每次 `mrelease` 都要等到 DUT 为对应的同步索引发出新的释放脉冲，才调用 `ctrl_msync_advance` 推进 NEMU 中的 `msync` 寄存器。此前同一索引的释放不算本次完成。
 
 Success 要求 NEMU 正常停机（`ctrl_status == 6`）、至少发出一条 AMU 命令、所有命令都被 DUT 接收且写回比对通过。成功消息以 `nemu-ctrl: ok` 开头。
 
