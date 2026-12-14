@@ -47,7 +47,7 @@ class NemuCtrlModel::Impl {
   void (*ctrl_exec)() = nullptr;
   int (*ctrl_status)() = nullptr;
   void (*ctrl_register_amu_callback)(void (*)(NemuCtrlEvent)) = nullptr;
-  void (*ctrl_mtok_advance)(uint8_t) = nullptr;
+  void (*ctrl_msync_advance)(uint8_t) = nullptr;
   AmuCallback callback;
   bool initialized = false;
 
@@ -57,7 +57,7 @@ class NemuCtrlModel::Impl {
     ctrl_exec = nullptr;
     ctrl_status = nullptr;
     ctrl_register_amu_callback = nullptr;
-    ctrl_mtok_advance = nullptr;
+    ctrl_msync_advance = nullptr;
     callback = nullptr;
     initialized = false;
   }
@@ -87,7 +87,7 @@ bool NemuCtrlModel::open(const std::string& library_path, std::string* error) {
       !resolve_symbol(handle, "ctrl_status", &impl_->ctrl_status, error) ||
       !resolve_symbol(handle, "ctrl_register_amu_callback",
                       &impl_->ctrl_register_amu_callback, error) ||
-      !resolve_symbol(handle, "ctrl_mtok_advance", &impl_->ctrl_mtok_advance,
+      !resolve_symbol(handle, "ctrl_msync_advance", &impl_->ctrl_msync_advance,
                       error)) {
     dlclose(handle);
     impl_->clear();
@@ -175,12 +175,12 @@ int NemuCtrlModel::status() const {
   return impl_->ctrl_status();
 }
 
-bool NemuCtrlModel::mtok_advance(uint8_t tok, std::string* error) {
+bool NemuCtrlModel::msync_advance(uint8_t sync_idx, std::string* error) {
   if (!is_initialized()) {
     if (error != nullptr) *error = "NEMU ctrl model is not initialized";
     return false;
   }
-  impl_->ctrl_mtok_advance(tok);
+  impl_->ctrl_msync_advance(sync_idx);
   return true;
 }
 

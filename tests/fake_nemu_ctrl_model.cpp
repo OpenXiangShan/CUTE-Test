@@ -85,4 +85,4 @@ extern "C" void ctrl_register_amu_callback(
   amu_callback = callback;
 }
 
-extern "C" void ctrl_mtok_advance(uint8_t) {}
+extern "C" void ctrl_msync_advance(uint8_t) {}

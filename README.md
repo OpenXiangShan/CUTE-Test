@@ -407,7 +407,7 @@ An alternate stimulus path loads a `CONFIG_SHARE_CTRL` NEMU shared library,
 runs a guest **workload image**, and turns each AMU control
 callback into DUT `AmuCtrl` traffic. Success requires a clean NEMU halt
 (`ctrl_status==6`) and accepted callback commands. On each guest `mrelease`,
-the host waits for the DUT `mrelease` bit and calls `ctrl_mtok_advance`.
+the host waits for the DUT `mrelease` bit and calls `ctrl_msync_advance`.
 
 Before dispatching each matrix load, the runner copies the rows touched by
 that operation from NEMU PMEM into the TestTop memory model. `nemu-ctrl-run`
