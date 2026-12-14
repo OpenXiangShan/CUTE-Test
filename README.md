@@ -79,7 +79,7 @@ make BACKEND=vcs ctrl-workloads
 | Verilator | `build/verilator/` | `build/verilator-coverage/` | `coverage/cute.info`、`coverage-history.csv` |
 | VCS | `build/vcs/` | `build/vcs-coverage/` | `report/dashboard.html` |
 
-报告路径相对于对应的覆盖率构建目录。`make coverage` 会先清理上次的覆盖率分片，运行所选测试，成功后再合并。`make clean` 删除整个 `build/`，包括报告和历史记录。
+报告路径相对于对应的覆盖率构建目录。`make coverage` 会先清理上次的覆盖率分片，再运行所选测试并尝试合并本轮已生成的数据。即使部分用例失败，也会尝试生成报告；命令最终仍以非零状态报告测试失败。`make clean` 删除整个 `build/`，包括报告和历史记录。
 
 ## 参考文档
 

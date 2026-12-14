@@ -125,14 +125,17 @@ case: check-test-mode build
 			-P "$(root)/cmake/run_test.cmake"
 
 test: check-test-mode build
-ifeq ($(coverage_mode),ON)
-	cmake --build "$(sim_dir)" --target cute_coverage_clean
-endif
 	$(nemu_test_env) \
 		ctest --test-dir "$(sim_dir)" --output-on-failure --no-tests=error --parallel $(JOBS)
 
-coverage: test
-	cmake --build "$(sim_dir)" --target cute_coverage
+coverage: check-test-mode build
+	cmake --build "$(sim_dir)" --target cute_coverage_clean
+	@set +e; \
+	$(nemu_test_env) \
+		ctest --test-dir "$(sim_dir)" --output-on-failure --no-tests=error --parallel $(JOBS); test_status=$$?; \
+	cmake --build "$(sim_dir)" --target cute_coverage; report_status=$$?; \
+	if [ "$$test_status" -ne 0 ]; then exit "$$test_status"; fi; \
+	exit "$$report_status"
 
 ifeq ($(TOP),TestTop)
 ctrl-workloads: build

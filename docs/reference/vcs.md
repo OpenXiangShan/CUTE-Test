@@ -56,7 +56,7 @@ make BACKEND=vcs coverage SUITE="shared vcs"
 
 ## 覆盖率
 
-`make BACKEND=vcs coverage` 启用行、条件、FSM 和翻转覆盖率（`line+cond+fsm+tgl`）。每个 RTL 用例会复制出独立的 `runs/<CTest 名称>/test.vdb`，回归成功后 URG 合并本轮 VDB，首页为 **`build/vcs-coverage/report/dashboard.html`**。
+`make BACKEND=vcs coverage` 启用行、条件、FSM 和翻转覆盖率（`line+cond+fsm+tgl`）。每个 RTL 用例会复制出独立的 `runs/<CTest 名称>/test.vdb`。回归结束后 URG 会合并本轮已生成的 VDB；即使部分用例失败，也会尝试生成首页 **`build/vcs-coverage/report/dashboard.html`**，而 `make` 仍以非零状态报告回归失败。
 
 VCS 的 `-cm_hier` 和 URG 的 `-hier` 共用[层次白名单](../../src/vcs/policy/cute_coverage.hier)。只统计 `cute_vcs_tb.dut.cute`（`CUTEV2Top`）和 `cute_vcs_tb.dut.cute_tl`（`Cute2TL`）两棵子树。外围模块和测试平台均在统计范围之外。
 
@@ -73,6 +73,39 @@ make BACKEND=vcs coverage SUITE="shared vcs" CMAKE_ARGS=-DCUTE_VCS_FSM_EXCLUSION
 [排除规则](../../src/vcs/policy/fsm_exclusions.el)剔除两类转换：一类只有运行时复位才能触发；另一类从活动态直接跳到任务初始化，因控制器只在空闲时接受新任务而不可达。任务正常完成后返回空闲的转换仍计入。规则只在 URG 报告阶段通过 `-elfile` 应用，原始 VDB 保留。
 
 为防止 URG 静默忽略过期规则，[校验脚本](../../cmake/vcs_fsm_policy.cmake)在编译和合并前用 [SHA-256 清单](../../src/vcs/policy/fsm_exclusions.sha256)核对全部 6 个相关 RTL 模块，结果不符时目标失败。**RTL 更新后需重新审查规则和校验值**。
+
+### 更新 FSM 排除规则
+
+更新 RTL 后，先在已配置 VCS 和许可证的主机上运行一次不带 FSM 排除的覆盖率，取得当前 RTL 的 FSM 信息和完整 VDB：
+
+```bash
+make rtl-force
+make BACKEND=vcs coverage SUITE="shared vcs" \
+  CMAKE_ARGS=-DCUTE_VCS_FSM_EXCLUSIONS=OFF
+```
+
+根据这次运行生成的 `build/vcs-coverage/` 数据，在 VCS/Verdi 中导出新的 FSM exclusion 模板，再对照 `template.vdb/snps/coverage/db/shape/fsm.verilog.generated_config.txt` 和 URG 报告，人工确认哪些跳转确实不属于目标工作负载。保留工具生成的模块和 FSM 校验字段，只在 `.el` 中填写经过审查的跳转；不要把未命中的跳转自动全部排除。`generated_config.txt` 用来查看当前识别出的 FSM 和跳转，本身不是 URG 使用的 `.el` 文件。
+
+`.el` 中模块对应的 VCS/URG `CHECKSUM` 由新模板提供；`fsm_exclusions.sha256` 则从 `build/rtl/` 中对应的生成 RTL 计算：
+
+```bash
+(
+  cd build/rtl
+  awk '/^MODULE: / { print $2 ".sv" }' \
+    ../../src/vcs/policy/fsm_exclusions.el |
+    sort -u |
+    xargs sha256sum
+) > src/vcs/policy/fsm_exclusions.sha256
+```
+
+确认清单中的模块和 `.el` 完全一致后，启用规则重新运行覆盖率：
+
+```bash
+make BACKEND=vcs coverage SUITE="shared vcs" \
+  CMAKE_ARGS=-DCUTE_VCS_FSM_EXCLUSIONS=ON
+```
+
+若模块、FSM 或排除跳转数量变化，还需同步更新 FSM 策略测试和报告中的数量检查。
 
 ## NEMU 接口
 
