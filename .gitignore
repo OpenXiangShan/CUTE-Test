@@ -8,4 +8,5 @@ __pycache__/
 workloads/*.o
 workloads/*.elf
 workloads/*.bin
+/docs/analysis/
 .envrc
