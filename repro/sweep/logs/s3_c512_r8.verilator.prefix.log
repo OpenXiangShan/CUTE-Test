@@ -1,7 +1,0 @@
-$ /nfs/home/xiaokaiyuan/Project/CUTE-Test/build/cmake/cute_sequence_runner --case /nfs/home/xiaokaiyuan/Project/CUTE-Test/repro/sweep/cases/s3_c512_r8.json
-
-[3211] %Error: CustomL1Hint.sv:203: Assertion failed in TOP.TestTopWithL2.l2.slices_0.mainPipe.customL1Hint.unnamedblk1: Assertion failed
-    at CustomL1Hint.scala:114 assert(enq_s3.ready || !enq_s3.valid)
-
-%Error: /nfs/home/xiaokaiyuan/Project/CUTE-Test/build/rtl/CustomL1Hint.sv:203: Verilog $stop
-Aborting...

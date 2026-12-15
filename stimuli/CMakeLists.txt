@@ -1,0 +1,42 @@
+# Both simulators use the same regression and suite labels.
+function(cute_add_sequence_test name case_path)
+  if(CUTE_BACKEND STREQUAL "vcs")
+    set(runner "${PROJECT_BINARY_DIR}/simv")
+  else()
+    set(runner "$<TARGET_FILE:cute_sequence_runner>")
+  endif()
+  add_test(NAME "${name}" COMMAND "${CMAKE_COMMAND}"
+    "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DBACKEND=${CUTE_BACKEND}" "-DWITH_L2=${cute_with_l2}"
+    "-DSIMULATOR=${runner}" "-DCASE_FILE=${case_path}" "-DTEST_NAME=${name}"
+    "-DCOVERAGE=${CUTE_COVERAGE}" -P "${PROJECT_SOURCE_DIR}/cmake/run_test.cmake")
+  set_tests_properties("${name}" PROPERTIES TIMEOUT 1800)
+endfunction()
+
+function(cute_add_sequence_suite suite case_dir)
+  file(GLOB cases LIST_DIRECTORIES false CONFIGURE_DEPENDS "${case_dir}/*.json")
+  if(NOT cases)
+    message(STATUS "No ${suite} cases found in ${case_dir}")
+  endif()
+
+  foreach(case_path IN LISTS cases)
+    cmake_path(GET case_path STEM LAST_ONLY case_name)
+    set(test_name "${suite}.${case_name}")
+    cute_add_sequence_test("${test_name}" "${case_path}")
+    set_tests_properties("${test_name}" PROPERTIES LABELS "${suite}")
+  endforeach()
+endfunction()
+
+set(case_root "${CMAKE_CURRENT_SOURCE_DIR}/cases")
+set(available_suites shared vcs mxfp4)
+string(REGEX REPLACE "[ \t]+" ";" selected_suites "${CUTE_SUITE}")
+list(FILTER selected_suites EXCLUDE REGEX "^$")
+list(REMOVE_DUPLICATES selected_suites)
+foreach(suite IN LISTS selected_suites)
+  if(NOT suite IN_LIST available_suites)
+    message(FATAL_ERROR "Unknown RTL suite '${suite}'. Choose from: ${available_suites}.")
+  endif()
+  if(suite STREQUAL "vcs" AND (NOT CUTE_BACKEND STREQUAL "vcs" OR cute_with_l2))
+    message(FATAL_ERROR "The vcs suite requires BACKEND=vcs and TOP=TestTop.")
+  endif()
+  cute_add_sequence_suite("${suite}" "${case_root}/${suite}")
+endforeach()

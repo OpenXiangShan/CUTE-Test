@@ -1,9 +1,8 @@
 """Legality pools, allocators and the validate() mirror of the strict parser.
 
 Everything the templates draw from lives here so "legal by construction" has
-one home.  validate() mirrors src/sequence_format.cpp (the authoritative
-gate) closely enough that a PARSE_ERROR bucket at run time always means a
-generator bug, never a missed constraint.
+one home. validate() checks generator constraints and the supported subset
+of the schema. The parser in src/core/sequence_format.cpp is authoritative.
 """
 
 ADDR_MAX = (1 << 48) - 1
@@ -24,7 +23,7 @@ PATTERN_SIZE_MAX = 16 * 1024 * 1024  # kMaximumPatternExpansion
 # NEMU-safe element widths: e8/e16/e32.  Width 7 ("true e4") is rejected by
 # the NEMU reference model at run time, but the rejection point lives inside
 # the precompiled NEMU library — the repo-visible check in
-# src/nemu_golden_model.cpp only rejects element_width > 7 — so this is an
+# src/nemu/golden/nemu_golden_model.cpp only rejects element_width > 7 — so this is an
 # empirical fact (adjudication: rejection point unlocated).  The L2 DUT
 # surface accepts width 7; excluding it keeps cases NEMU-clean so data
 # checking can be switched on later with zero regeneration.
@@ -60,14 +59,14 @@ TYPE_BYTES = {0: 1, 1: 2, 4: 1, 5: 2, 6: 4}
 
 # Matrix slot pool.  The corpus convention is globally disjoint numbering
 # across targets within a case (a:{0,2}, b:{1,3}, acc:{2,4,5} in
-# coverage_int_mma / repro v3), which is safe whether the DUT numbers
+# int_mma / repro v3), which is safe whether the DUT numbers
 # register files per-target or unified.  A probe case (a:8, b:9, acc:10
 # live concurrently, 390 cycles) confirmed high indices work for all
 # three targets, so the full 0-15 parser range is generatable.
 SLOT_POOL = list(range(16))
 
 # Vetted mma encodings, copied verbatim from corpus field combinations.
-# The four int combos coexist in coverage_zero_seeded_int_mma; fp combos
+# The four int combos coexist in zero_seeded_int_mma; fp combos
 # (fp8 e5m2+e4m3 / fp16 / bf16 / tf32, each seen in 5-9 corpus cases) are
 # opt-in via profile params, never default.  All are declared enabled by
 # TestTop's MatrixExtension override (enableInt8Int32/Fp8Fp32/...).
@@ -82,7 +81,7 @@ VETTED_MMA_INT = {
               "destination_type": 2, "is_fp": False},
 }
 VETTED_MMA_FP = {
-    # fp8 comes in two encodings, both corpus-vetted (coverage_fp8_mma):
+    # fp8 comes in two encodings, both corpus-vetted (fp8_mma):
     # e5m2 borrows the u8 type codes, e4m3 the i8 codes — the is_fp flag
     # alone switches the interpretation.
     "fp8_e5m2": {"source_a_type": 0, "source_b_type": 0,
@@ -93,7 +92,7 @@ VETTED_MMA_FP = {
              "destination_type": 2, "is_fp": True},
     "bf16": {"source_a_type": 5, "source_b_type": 5,
              "destination_type": 2, "is_fp": True},
-    # tf32: e32 sources (coverage_tf32_specials et al., 6 corpus cases).
+    # tf32: e32 sources (tf32_specials et al., 6 corpus cases).
     "tf32": {"source_a_type": 6, "source_b_type": 6,
              "destination_type": 2, "is_fp": True},
 }
@@ -103,7 +102,7 @@ _VETTED_COMBOS = frozenset(
      spec["destination_type"], bool(spec["is_fp"]))
     for spec in list(VETTED_MMA_INT.values()) + list(VETTED_MMA_FP.values()))
 
-# The five top-level keys the L2 (CHI) DPI runner rejects; generated cases
+# The top-level keys the legacy L2 (CHI) DPI runner rejects; generated cases
 # never contain any of them, which keeps every case dual-top compatible
 # (vcs/cute_vcs_dpi_l2.cpp:86-93).
 L2_FORBIDDEN_KEYS = ("transport", "events", "coverage_goals")
@@ -175,7 +174,7 @@ class RegionAllocator(object):
         return list(self._regions)
 
 
-_ROOT_KEYS = ("version", "name", "memory_init", "command_timeout",
+_ROOT_KEYS = ("version", "name", "description", "memory_init", "command_timeout",
               "drain_cycles", "memory_response_latency",
               "memory_response_source_delay", "memory_expect",
               "expect_release_mask", "completion", "operations",
@@ -212,6 +211,8 @@ def validate(case, nemu_strict=True, design_strict=True):
         problem("root: version must be 1")
     if not case.get("name"):
         problem("root: name must be a non-empty string")
+    if "description" in case and not isinstance(case["description"], str):
+        problem("root: description must be a string")
 
     operations = case.get("operations")
     if not operations:

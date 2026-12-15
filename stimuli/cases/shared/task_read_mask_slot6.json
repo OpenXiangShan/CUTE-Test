@@ -1,0 +1,20 @@
+{
+  "description": "Prefix six raw op=3 commands so the MMA occupies slot 6 and its source rewrites straddle slots 7 and 0. Targets hazard tracking across the wrap boundary.",
+  "version": 1,
+  "name": "coverage-task-read-mask-slot6",
+  "command_timeout": 8192,
+  "drain_cycles": 0,
+  "completion": {"release_mask": "0x8000000", "timeout": 60000},
+  "operations": [
+    {"type": "raw_amu_ctrl", "label": "phase-nop0", "op": 3, "words": [0, 0, 0, 0, 0]},
+    {"type": "raw_amu_ctrl", "label": "phase-nop1", "op": 3, "words": [0, 0, 0, 0, 0]},
+    {"type": "raw_amu_ctrl", "label": "phase-nop2", "op": 3, "words": [0, 0, 0, 0, 0]},
+    {"type": "raw_amu_ctrl", "label": "phase-nop3", "op": 3, "words": [0, 0, 0, 0, 0]},
+    {"type": "raw_amu_ctrl", "label": "phase-nop4", "op": 3, "words": [0, 0, 0, 0, 0]},
+    {"type": "raw_amu_ctrl", "label": "phase-nop5", "op": 3, "words": [0, 0, 0, 0, 0]},
+    {"type": "mma", "label": "compute-slot6", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 4, "source_b_type": 4, "destination_type": 2, "m": 128, "n": 128, "k": 64},
+    {"type": "mzero", "label": "rewrite-a-slot7", "matrix": 0},
+    {"type": "mzero", "label": "rewrite-b-slot0", "matrix": 1},
+    {"type": "release", "label": "completion-fence", "sync_read": 27}
+  ]
+}

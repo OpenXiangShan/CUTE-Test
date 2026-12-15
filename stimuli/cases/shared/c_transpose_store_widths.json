@@ -1,0 +1,14 @@
+{
+  "description": "Transpose-store a zeroed C matrix at both e8 and e16 widths to exercise width-dependent packing, addresses and byte masks. Checks completion rather than writeback bytes.",
+  "version": 1,
+  "name": "coverage-c-transpose-store-widths",
+  "command_timeout": 4096,
+  "drain_cycles": 0,
+  "completion": {"release_mask": "0x20000000", "timeout": 40000},
+  "operations": [
+    {"type": "mzero", "label": "zero-c", "matrix": 4},
+    {"type": "lsu", "label": "store-c-e8-transpose", "store": true, "target": "acc", "matrix": 4, "address": "0x7a0000", "stride": 128, "rows": 128, "columns": 128, "element_width": 0, "transpose": true},
+    {"type": "lsu", "label": "store-c-e16-transpose", "store": true, "target": "acc", "matrix": 4, "address": "0x7b0000", "stride": 256, "rows": 128, "columns": 128, "element_width": 1, "transpose": true},
+    {"type": "release", "label": "completion-fence", "sync_read": 29}
+  ]
+}

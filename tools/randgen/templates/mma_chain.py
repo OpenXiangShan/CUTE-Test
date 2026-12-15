@@ -1,7 +1,7 @@
 """T2 mma_chain: independent load-seed-mma(-store) chains.
 
-Mirrors the two corpus reference chains (coverage_int_mma.json for the
-acc-load seeding + store path, coverage_zero_seeded_int_mma.json for the
+Mirrors the two corpus reference chains (int_mma.json for the
+acc-load seeding + store path, zero_seeded_int_mma.json for the
 mzero path).  Each chain owns three exclusive slots (a/b file for sources,
 acc file for the destination), so chains are hazard-free in any order and
 the trailing release fences the whole batch.
@@ -12,7 +12,7 @@ from casefmt import CaseBuilder
 from templates import GeneratedCase
 
 # Weighted default combo pool: i8xi8 is the corpus workhorse (20 uses),
-# the other three int mixes coexist in coverage_zero_seeded_int_mma.
+# the other three int mixes coexist in zero_seeded_int_mma.
 _DEFAULT_POOL = (("i8xi8", 6), ("u8xu8", 2), ("i8xu8", 1), ("u8xi8", 1))
 
 
@@ -81,8 +81,8 @@ def build(rng, params):
         total_lines += (constraints.lines(m, k, 0)
                         + constraints.lines(k, n, 0))
 
-        # Destination seeding: acc-load (coverage_int_mma path) or mzero
-        # (coverage_zero_seeded_int_mma path).
+        # Destination seeding: acc-load (int_mma path) or mzero
+        # (zero_seeded_int_mma path).
         if rng.maybe(0.5):
             addr_c, size_c = regions.alloc(constraints.footprint(m, n, 2))
             builder.init_pattern(addr_c, [rng.below(256)

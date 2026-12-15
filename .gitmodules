@@ -1,3 +1,4 @@
 [submodule "third_party/NEMU"]
 	path = third_party/NEMU
 	url = https://github.com/OpenXiangShan/NEMU
+	branch = master

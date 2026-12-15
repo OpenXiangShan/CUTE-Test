@@ -2,18 +2,17 @@
 """CUTE-Test constrained random stimulus generator.
 
 Subcommands:
-  gen          render a profile's cases into out/randgen/<run>/gen/
+  gen          render a profile's cases into build/randgen/<run>/gen/
   run          execute a generated run (Verilator parallel / VCS sample)
   report       re-bucket an existing run from its logs
   validate     run the local legality mirror over generated cases
   from-manifest  regenerate + verify a run byte-for-byte
-  promote      copy a failing case into tools/randgen/failures/
+  promote      copy a failing case into stimuli/repro/randgen/
   selftest     run test_randgen.py
 
 Everything is derived from (profile file, master seed, generator source),
-so a filename alone identifies a case.  Generated cases never go anywhere
-near cases/ (auto-registered as ctest tests); promoted failures live in
-tools/randgen/failures/.
+so a filename and the manifest identify a case. Generated cases stay out of
+the automatically registered RTL suites in stimuli/cases/.
 """
 
 import argparse
@@ -23,6 +22,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import sys
 
@@ -35,8 +35,8 @@ from rng import Rng, derive_seed
 from templates import TEMPLATES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_OUT_ROOT = os.path.join(HERE, "..", "..", "out", "randgen")
-DEFAULT_ROOT = os.path.join(HERE, "..", "..")
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+DEFAULT_OUT_ROOT = os.path.join(ROOT, "build", "randgen")
 
 
 def generator_fingerprint():
@@ -134,15 +134,14 @@ def cmd_gen(args):
 
 def find_run_dir(args_run_dir):
     if args_run_dir:
-        return args_run_dir
-    out_root = os.path.abspath(DEFAULT_OUT_ROOT)
-    candidates = sorted(glob.glob(os.path.join(out_root, "*")),
+        return os.path.abspath(args_run_dir)
+    candidates = sorted(glob.glob(os.path.join(DEFAULT_OUT_ROOT, "*")),
                         key=os.path.getmtime)
     for candidate in reversed(candidates):
         if os.path.isfile(os.path.join(candidate, "manifest.json")):
             return candidate
     raise SystemExit("no run dir found under {} "
-                     "(pass --run-dir)".format(out_root))
+                     "(pass --run-dir)".format(DEFAULT_OUT_ROOT))
 
 
 def load_manifest(run_dir):
@@ -167,11 +166,19 @@ def cmd_run(args):
                       if pattern.search(os.path.basename(path))]
     if args.engine == "vcs" and args.sample:
         case_paths = case_paths[:args.sample]
+    if not case_paths:
+        raise SystemExit("no generated cases match the run selection")
+
+    executable = runner_mod.simulator_executable(ROOT, args.engine)
+    if not os.path.isfile(executable) or not os.access(executable, os.X_OK):
+        raise SystemExit("Simulator not found or not executable: {} "
+                         "(run make BACKEND={} build)"
+                         .format(executable, args.engine))
 
     print("run: {} cases, engine {}, run dir {}".format(
         len(case_paths), args.engine, run_dir))
     results = runner_mod.run_batch(
-        case_paths, args.engine, os.path.abspath(args.root),
+        case_paths, args.engine, ROOT,
         os.path.join(run_dir, "logs"),
         jobs=args.jobs, timeout=args.timeout)
     for row in results:
@@ -290,16 +297,18 @@ def cmd_promote(args):
     entry = by_file[args.case]
     stamp = datetime.date.today().strftime("%Y%m%d")
     slug = re.sub(r"\.json$", "", args.case)
-    dest_dir = os.path.join(HERE, "failures",
+    dest_dir = os.path.join(ROOT, "stimuli", "repro", "randgen",
                             "{}-{}".format(stamp, slug))
     os.makedirs(dest_dir, exist_ok=True)
     shutil.copy(os.path.join(run_dir, "gen", args.case), dest_dir)
     log_dir = os.path.join(run_dir, "logs")
-    for candidate in (args.case + ".verilator.log", args.case + ".vcs.log",
-                      args.case + ".log"):
+    log_suffix = ""
+    for suffix in (".verilator.log", ".vcs.log", ".log"):
+        candidate = args.case + suffix
         log_path = os.path.join(log_dir, candidate)
         if os.path.isfile(log_path):
             shutil.copy(log_path, dest_dir)
+            log_suffix = suffix
             break
     snapshot = {
         "profile_name": manifest["profile_name"],
@@ -318,8 +327,20 @@ def cmd_promote(args):
         handle.write("- template: {} (master_seed {}, params {})\n".format(
             entry["template"], manifest["master_seed"], entry["params"]))
         handle.write("- meta: {}\n".format(json.dumps(entry["meta"])))
-        handle.write("- reproduce: python3 tools/randgen/randgen.py run "
-                     "--run-dir {}\n".format(run_dir))
+        case_path = os.path.relpath(os.path.join(dest_dir, args.case), ROOT)
+        if log_suffix == ".vcs.log":
+            simulator = runner_mod.simulator_executable(ROOT, "vcs")
+            sim_path = os.path.relpath(simulator, ROOT)
+            run_path = os.path.join("build", "vcs", "repro", os.path.basename(dest_dir))
+            handle.write('- reproduce (VCS): `cmake {} {} -DRUN_DIR="$PWD"/{} '
+                         '-P cmake/run_vcs_case.cmake`\n'.format(
+                             shlex.quote("-DSIMULATOR=" + sim_path),
+                             shlex.quote("-DCASE_FILE=" + case_path),
+                             shlex.quote(run_path)))
+        else:
+            simulator = runner_mod.simulator_executable(ROOT, "verilator")
+            handle.write("- reproduce: `{} --case {}`\n".format(
+                os.path.relpath(simulator, ROOT), case_path))
         handle.write("- analysis: (fill in)\n")
     print("promoted {} -> {}".format(args.case, dest_dir))
     return 0
@@ -327,7 +348,8 @@ def cmd_promote(args):
 
 def cmd_selftest(args):
     import unittest
-    suite = unittest.defaultTestLoader.discover(HERE, pattern="test_*.py")
+    test_dir = os.path.join(ROOT, "tests", "randgen")
+    suite = unittest.defaultTestLoader.discover(test_dir, pattern="test_*.py")
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     return 0 if result.wasSuccessful() else 1
 
@@ -356,8 +378,6 @@ def main(argv=None):
                      help="any non-PASS exits 1")
     run.add_argument("--baseline", default=None,
                      help="previous results.tsv; bucket change exits 3")
-    run.add_argument("--root", default=DEFAULT_ROOT,
-                     help="CUTE-Test repo root")
     run.set_defaults(func=cmd_run)
 
     rep = sub.add_parser("report", help="re-bucket a run from its logs")
