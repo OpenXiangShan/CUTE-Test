@@ -15,9 +15,7 @@
 
 - Put VCS-only external-interface scenarios in `stimuli/cases/vcs` only when they use `transport`, `events`, or `coverage_goals`. Do not duplicate a case.
 - Keep new JSON fields optional and default-compatible with existing cases; add strict parser coverage for new schema.
-- When a case fails, investigate the cause. If it is clear, summarize the relevant findings concisely and add them to `docs/reports/`.
 
 ## Coverage
 
 - Coverage is intentionally limited to the `CUTEV2Top` and `Cute2TL` subtrees by `src/vcs/cute_coverage.hier`. Do not include `TestTop`, RocketChip TileLink IP, the VCS testbench, or other integration/library modules in CUTE metrics.
-- After each coverage run, analyze the results, summarize the coverage report concisely, and add the summary to `docs/analysis/`.
