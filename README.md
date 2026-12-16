@@ -31,7 +31,7 @@ export CUTE_PATH=/path/to/CUTE
 make test
 ```
 
-这会按需生成拆分的 SystemVerilog 和 SRAM 模型，构建 `TestTop` 仿真器，再用 CTest 运行 `stimuli/cases/shared/` 中的 JSON 用例。下文和参考文档沿用上面的环境变量，也可将常用设置写入由 direnv 加载的 `.envrc`。
+这会按需生成拆分的 SystemVerilog 和 SRAM 模型，构建 `TestTop` 仿真器，再用 CTest 运行 `stimuli/cases/shared/` 中的 JSON 用例。构建默认使用 Release 优化仿真速度。需要用调试器时，运行 `make test BUILD_TYPE=Debug`。下文和参考文档沿用上面的环境变量，也可将常用设置写入由 direnv 加载的 `.envrc`。
 
 ## 注意事项
 
@@ -71,6 +71,7 @@ make BACKEND=vcs ctrl-workloads
 | `TOP` | `TestTop` | `TestTop` 使用 TileLink，`TestTopWithL2` 使用 CHI，后者需要对应的 `TestTopWithL2.scala`。 |
 | `SUITE` | `shared` | 选择 [RTL 套件](docs/reference/cases.md)，多个名称用空格分隔，如 `SUITE="shared mxfp4"`。 |
 | `JOBS` | `8` | 控制编译和 CTest 并行度。共享主机上可按内存和许可证数量调低。 |
+| `BUILD_TYPE` | `Release` | 设置 CMake 构建类型，调试时可设为 `Debug`。 |
 | `BUILD_TESTING` | `OFF` | `ON` 额外启用框架自测，需要 Python 3.7 或更新版本，GoogleTest 可选。此开关不影响 RTL 套件。 |
 | `TRACE` / `RTL_PRINTF` | `OFF` | `TRACE=ON` 编译 Verilator VCD 支持；`RTL_PRINTF=ON` 恢复 RTL 调试打印。 |
 | `NEMU` | `off` | `golden` 为 JSON 用例增加参考结果比对。建议先单独验证功能，再收集覆盖率。`ctrl-workloads` 直接使用 Control 库。 |
