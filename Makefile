@@ -7,6 +7,7 @@ TOP 			?= TestTop
 JOBS 			?= 8
 TRACE 			?= OFF
 BUILD_TESTING	?= OFF
+BUILD_TYPE		?= Release
 SUITE			?= shared
 
 # Optional tool settings.
@@ -105,7 +106,7 @@ $(rtl_stamp): $(rtl_inputs) | check-cute
 # Simulator build and regression
 build: rtl
 	cmake -S "$(root)" -B "$(sim_dir)" \
-		$(backend_args) 			$(CMAKE_ARGS) \
+		$(backend_args) -DCMAKE_BUILD_TYPE="$(BUILD_TYPE)" $(CMAKE_ARGS) \
 		-DCUTE_BACKEND="$(BACKEND)" -DBUILD_TESTING="$(BUILD_TESTING)" \
 		-DCUTE_TEST_TOP="$(TOP)" 	-DCUTE_RTL_DIR="$(rtl_dir)" \
 		-DCUTE_TRACE="$(TRACE)"  	-DCUTE_RTL_PRINTF="$(RTL_PRINTF)" \
@@ -173,4 +174,5 @@ help:
 		'  SUITE=shared selects RTL suites: shared, vcs, mxfp4' \
 		'  Select multiple suites with SUITE="shared mxfp4"' \
 		'  BUILD_TESTING=OFF disables harness self-tests; SUITE still selects RTL tests' \
+		'  BUILD_TYPE=Release by default; use BUILD_TYPE=Debug for debugging' \
 		'  MILL_HOME defaults to HOME; CMAKE_ARGS passes extra CMake options'
