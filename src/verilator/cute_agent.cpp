@@ -2,7 +2,17 @@
 
 #include CUTE_MODEL_HEADER
 
+#include <algorithm>
+#include <cstddef>
+
 namespace cute::verification {
+
+// The generated port can be narrower than the shared command payload.
+template <std::size_t Words>
+static void drive_amu_payload(VlWide<Words>& port, const AmuCtrl& command) {
+  static_assert(Words <= AmuCtrl{}.data.size(), "AMU port exceeds the command payload");
+  std::copy_n(command.data.begin(), Words, port.data());
+}
 
 CuteAgent::CuteAgent(CUTE_MODEL_CLASS* dut) : dut_(dut) { reset_inputs(); }
 
@@ -16,7 +26,7 @@ void CuteAgent::reset_inputs() {
   dut_->io_ctrl2top_mrelease_ready = 1;
   dut_->io_ctrl2top_amuCtrl_valid = 0;
   dut_->io_ctrl2top_amuCtrl_bits_op = 0;
-  for (size_t i = 0; i < 5; ++i) dut_->io_ctrl2top_amuCtrl_bits_data[i] = 0;
+  dut_->io_ctrl2top_amuCtrl_bits_data = {};
 #if !CUTE_TEST_WITH_L2
   matrix_pending_ = false;
   dut_->io_matrix_data_in_valid = 0;
@@ -46,9 +56,7 @@ void CuteAgent::drive_inputs() {
   dut_->io_ctrl2top_amuCtrl_valid = amu_pending_ ? 1 : 0;
   if (amu_pending_) {
     dut_->io_ctrl2top_amuCtrl_bits_op = amu_command_.op & 0x3;
-    for (size_t i = 0; i < amu_command_.data.size(); ++i) {
-      dut_->io_ctrl2top_amuCtrl_bits_data[i] = amu_command_.data[i];
-    }
+    drive_amu_payload(dut_->io_ctrl2top_amuCtrl_bits_data, amu_command_);
   }
 
 #if !CUTE_TEST_WITH_L2
