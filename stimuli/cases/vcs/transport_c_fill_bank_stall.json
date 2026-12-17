@@ -1,0 +1,49 @@
+{
+  "description": "Break a burst after nine Gets to change C fill-slot/bank alignment. Check both sides of the gap, a full 128-row TR round trip and strided e16 C rows.",
+  "version": 1,
+  "name": "transport-c-fill-bank-stall",
+  "command_timeout": 4096,
+  "completion": {"release_mask": "0x8", "timeout": 40000},
+  "memory_response_latency": 12,
+  "transport": {"a_stalls": [{"before_request": 9, "cycles": 7}]},
+  "coverage_goals": ["a_stalled"],
+  "memory_init": [
+    {"address": "0x100000", "pattern": [13, 86, 159, 232, 49, 122, 195, 12, 85, 158, 231, 48, 121, 194, 11, 84,
+                                        157, 230, 47, 120, 193, 10, 83, 156, 229, 46, 119, 192, 9, 82, 155, 228,
+                                        45, 118, 191, 8, 81], "size": 8192},
+    {"address": "0x300000", "pattern": [13, 86, 159, 232, 49, 122, 195, 12, 85, 158, 231, 48, 121, 194, 11, 84,
+                                        157, 230, 47, 120, 193, 10, 83, 156, 229, 46, 119, 192, 9, 82, 155, 228,
+                                        45, 118, 191, 8, 81], "size": 8192},
+    {"address": "0x500000", "pattern": [13, 86, 159, 232, 49, 122, 195, 12, 85, 158, 231, 48, 121, 194, 11, 84,
+                                        157, 230, 47, 120, 193, 10, 83, 156, 229, 46, 119, 192, 9, 82, 155, 228,
+                                        45, 118, 191, 8, 81], "size": 4096}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "load-c0", "target": "acc", "matrix": 0, "address": "0x100000", "stride": 512, "rows": 16, "columns": 128, "element_width": 2},
+    {"type": "lsu", "label": "store-c0", "target": "acc", "matrix": 0, "address": "0x200000", "stride": 512, "rows": 16, "columns": 128, "element_width": 2, "store": true},
+    {"type": "lsu", "label": "load-all-tr-rows", "target": "a", "matrix": 0, "address": "0x300000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "store-all-tr-rows", "target": "a", "matrix": 0, "address": "0x400000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0, "store": true},
+    {"type": "lsu", "label": "load-c1-e16", "target": "acc", "matrix": 1, "address": "0x500000", "stride": 512, "rows": 8, "columns": 128, "element_width": 1},
+    {"type": "lsu", "label": "store-c1-e16", "target": "acc", "matrix": 1, "address": "0x600000", "stride": 512, "rows": 8, "columns": 128, "element_width": 1, "store": true},
+    {"type": "release", "label": "completion-fence", "sync_read": 3}
+  ],
+  "memory_expect": [
+    {"address": "0x200000", "bytes": [13, 86, 159, 232, 49, 122, 195, 12, 85, 158, 231, 48, 121, 194, 11, 84]},
+    {"address": "0x200230", "bytes": [122, 195, 12, 85, 158, 231, 48, 121, 194, 11, 84, 157, 230, 47, 120, 193]},
+    {"address": "0x200240", "bytes": [10, 83, 156, 229, 46, 119, 192, 9, 82, 155, 228, 45, 118, 191, 8, 81]},
+    {"address": "0x200280", "bytes": [48, 121, 194, 11, 84, 157, 230, 47, 120, 193, 10, 83, 156, 229, 46, 119]},
+    {"address": "0x201ff0", "bytes": [81, 13, 86, 159, 232, 49, 122, 195, 12, 85, 158, 231, 48, 121, 194, 11]},
+    {"address": "0x400000", "bytes": [13, 86, 159, 232, 49, 122, 195, 12, 85, 158, 231, 48, 121, 194, 11, 84]},
+    {"address": "0x400fc0", "bytes": [81, 13, 86, 159, 232, 49, 122, 195, 12, 85, 158, 231, 48, 121, 194, 11]},
+    {"address": "0x401000", "bytes": [119, 192, 9, 82, 155, 228, 45, 118, 191, 8, 81, 13, 86, 159, 232, 49]},
+    {"address": "0x401ff0", "bytes": [81, 13, 86, 159, 232, 49, 122, 195, 12, 85, 158, 231, 48, 121, 194, 11]},
+    {"address": "0x6000f0", "bytes": [47, 120, 193, 10, 83, 156, 229, 46, 119, 192, 9, 82, 155, 228, 45, 118]},
+    {"address": "0x6002f0", "bytes": [121, 194, 11, 84, 157, 230, 47, 120, 193, 10, 83, 156, 229, 46, 119, 192]},
+    {"address": "0x6004f0", "bytes": [195, 12, 85, 158, 231, 48, 121, 194, 11, 84, 157, 230, 47, 120, 193, 10]},
+    {"address": "0x6006f0", "bytes": [13, 86, 159, 232, 49, 122, 195, 12, 85, 158, 231, 48, 121, 194, 11, 84]},
+    {"address": "0x6008f0", "bytes": [228, 45, 118, 191, 8, 81, 13, 86, 159, 232, 49, 122, 195, 12, 85, 158]},
+    {"address": "0x600af0", "bytes": [46, 119, 192, 9, 82, 155, 228, 45, 118, 191, 8, 81, 13, 86, 159, 232]},
+    {"address": "0x600cf0", "bytes": [120, 193, 10, 83, 156, 229, 46, 119, 192, 9, 82, 155, 228, 45, 118, 191]},
+    {"address": "0x600ef0", "bytes": [194, 11, 84, 157, 230, 47, 120, 193, 10, 83, 156, 229, 46, 119, 192, 9]}
+  ]
+}
