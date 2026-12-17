@@ -4,11 +4,49 @@ module cute_vcs_tb;
   logic clock;
   logic reset;
   logic io_ctrl2top_reset;
+  wire io_ctrl2top_minitClear = 1'b0;
+  wire io_ctrl2top_resetReady;
+  wire io_ctrl2top_minitClearAck;
   wire io_ctrl2top_amuCtrl_ready;
   logic io_ctrl2top_amuCtrl_valid;
   logic [1:0] io_ctrl2top_amuCtrl_bits_op;
   logic [149:0] io_ctrl2top_amuCtrl_bits_data;
+  wire io_ctrl2top_mrelease_ready = 1'b1;
   wire io_ctrl2top_mrelease_valid;
+  wire io_ctrl2top_mrelease_bits_msyncRd_0;
+  wire io_ctrl2top_mrelease_bits_msyncRd_1;
+  wire io_ctrl2top_mrelease_bits_msyncRd_2;
+  wire io_ctrl2top_mrelease_bits_msyncRd_3;
+  wire io_ctrl2top_mrelease_bits_msyncRd_4;
+  wire io_ctrl2top_mrelease_bits_msyncRd_5;
+  wire io_ctrl2top_mrelease_bits_msyncRd_6;
+  wire io_ctrl2top_mrelease_bits_msyncRd_7;
+  wire io_ctrl2top_mrelease_bits_msyncRd_8;
+  wire io_ctrl2top_mrelease_bits_msyncRd_9;
+  wire io_ctrl2top_mrelease_bits_msyncRd_10;
+  wire io_ctrl2top_mrelease_bits_msyncRd_11;
+  wire io_ctrl2top_mrelease_bits_msyncRd_12;
+  wire io_ctrl2top_mrelease_bits_msyncRd_13;
+  wire io_ctrl2top_mrelease_bits_msyncRd_14;
+  wire io_ctrl2top_mrelease_bits_msyncRd_15;
+  wire io_ctrl2top_mrelease_bits_msyncRd_16;
+  wire io_ctrl2top_mrelease_bits_msyncRd_17;
+  wire io_ctrl2top_mrelease_bits_msyncRd_18;
+  wire io_ctrl2top_mrelease_bits_msyncRd_19;
+  wire io_ctrl2top_mrelease_bits_msyncRd_20;
+  wire io_ctrl2top_mrelease_bits_msyncRd_21;
+  wire io_ctrl2top_mrelease_bits_msyncRd_22;
+  wire io_ctrl2top_mrelease_bits_msyncRd_23;
+  wire io_ctrl2top_mrelease_bits_msyncRd_24;
+  wire io_ctrl2top_mrelease_bits_msyncRd_25;
+  wire io_ctrl2top_mrelease_bits_msyncRd_26;
+  wire io_ctrl2top_mrelease_bits_msyncRd_27;
+  wire io_ctrl2top_mrelease_bits_msyncRd_28;
+  wire io_ctrl2top_mrelease_bits_msyncRd_29;
+  wire io_ctrl2top_mrelease_bits_msyncRd_30;
+  wire io_ctrl2top_mrelease_bits_msyncRd_31;
+  wire io_ctrl2top_mrelease_bits_flagsValid;
+  wire [4:0] io_ctrl2top_mrelease_bits_flags;
   wire [31:0] mrelease_bits;
   wire io_matrix_data_in_ready;
   logic io_matrix_data_in_valid;
@@ -42,116 +80,45 @@ module cute_vcs_tb;
   logic slave_port_0_0_d_bits_corrupt;
 
   assign mrelease_bits = {
-    dut.io_ctrl2top_mrelease_bits_msyncRd_31,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_30,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_29,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_28,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_27,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_26,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_25,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_24,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_23,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_22,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_21,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_20,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_19,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_18,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_17,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_16,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_15,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_14,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_13,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_12,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_11,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_10,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_9,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_8,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_7,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_6,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_5,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_4,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_3,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_2,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_1,
-    dut.io_ctrl2top_mrelease_bits_msyncRd_0
+    io_ctrl2top_mrelease_bits_msyncRd_31,
+    io_ctrl2top_mrelease_bits_msyncRd_30,
+    io_ctrl2top_mrelease_bits_msyncRd_29,
+    io_ctrl2top_mrelease_bits_msyncRd_28,
+    io_ctrl2top_mrelease_bits_msyncRd_27,
+    io_ctrl2top_mrelease_bits_msyncRd_26,
+    io_ctrl2top_mrelease_bits_msyncRd_25,
+    io_ctrl2top_mrelease_bits_msyncRd_24,
+    io_ctrl2top_mrelease_bits_msyncRd_23,
+    io_ctrl2top_mrelease_bits_msyncRd_22,
+    io_ctrl2top_mrelease_bits_msyncRd_21,
+    io_ctrl2top_mrelease_bits_msyncRd_20,
+    io_ctrl2top_mrelease_bits_msyncRd_19,
+    io_ctrl2top_mrelease_bits_msyncRd_18,
+    io_ctrl2top_mrelease_bits_msyncRd_17,
+    io_ctrl2top_mrelease_bits_msyncRd_16,
+    io_ctrl2top_mrelease_bits_msyncRd_15,
+    io_ctrl2top_mrelease_bits_msyncRd_14,
+    io_ctrl2top_mrelease_bits_msyncRd_13,
+    io_ctrl2top_mrelease_bits_msyncRd_12,
+    io_ctrl2top_mrelease_bits_msyncRd_11,
+    io_ctrl2top_mrelease_bits_msyncRd_10,
+    io_ctrl2top_mrelease_bits_msyncRd_9,
+    io_ctrl2top_mrelease_bits_msyncRd_8,
+    io_ctrl2top_mrelease_bits_msyncRd_7,
+    io_ctrl2top_mrelease_bits_msyncRd_6,
+    io_ctrl2top_mrelease_bits_msyncRd_5,
+    io_ctrl2top_mrelease_bits_msyncRd_4,
+    io_ctrl2top_mrelease_bits_msyncRd_3,
+    io_ctrl2top_mrelease_bits_msyncRd_2,
+    io_ctrl2top_mrelease_bits_msyncRd_1,
+    io_ctrl2top_mrelease_bits_msyncRd_0
   };
 
+  // Optional ports connect by name when present in the generated TestTop.
   TestTop dut (
-    .clock(clock),
-    .reset(reset),
-    .io_ctrl2top_reset(io_ctrl2top_reset),
-    .io_ctrl2top_minitClear(1'b0),
-    .io_ctrl2top_resetReady(),
-    .io_ctrl2top_minitClearAck(),
-    .io_ctrl2top_amuCtrl_ready(io_ctrl2top_amuCtrl_ready),
-    .io_ctrl2top_amuCtrl_valid(io_ctrl2top_amuCtrl_valid),
-    .io_ctrl2top_amuCtrl_bits_op(io_ctrl2top_amuCtrl_bits_op),
+    // Explicit connection allows the simulator to adjust the payload width.
     .io_ctrl2top_amuCtrl_bits_data(io_ctrl2top_amuCtrl_bits_data),
-    .io_ctrl2top_mrelease_ready(1'b1),
-    .io_ctrl2top_mrelease_valid(io_ctrl2top_mrelease_valid),
-    .io_ctrl2top_mrelease_bits_msyncRd_0(),
-    .io_ctrl2top_mrelease_bits_msyncRd_1(),
-    .io_ctrl2top_mrelease_bits_msyncRd_2(),
-    .io_ctrl2top_mrelease_bits_msyncRd_3(),
-    .io_ctrl2top_mrelease_bits_msyncRd_4(),
-    .io_ctrl2top_mrelease_bits_msyncRd_5(),
-    .io_ctrl2top_mrelease_bits_msyncRd_6(),
-    .io_ctrl2top_mrelease_bits_msyncRd_7(),
-    .io_ctrl2top_mrelease_bits_msyncRd_8(),
-    .io_ctrl2top_mrelease_bits_msyncRd_9(),
-    .io_ctrl2top_mrelease_bits_msyncRd_10(),
-    .io_ctrl2top_mrelease_bits_msyncRd_11(),
-    .io_ctrl2top_mrelease_bits_msyncRd_12(),
-    .io_ctrl2top_mrelease_bits_msyncRd_13(),
-    .io_ctrl2top_mrelease_bits_msyncRd_14(),
-    .io_ctrl2top_mrelease_bits_msyncRd_15(),
-    .io_ctrl2top_mrelease_bits_msyncRd_16(),
-    .io_ctrl2top_mrelease_bits_msyncRd_17(),
-    .io_ctrl2top_mrelease_bits_msyncRd_18(),
-    .io_ctrl2top_mrelease_bits_msyncRd_19(),
-    .io_ctrl2top_mrelease_bits_msyncRd_20(),
-    .io_ctrl2top_mrelease_bits_msyncRd_21(),
-    .io_ctrl2top_mrelease_bits_msyncRd_22(),
-    .io_ctrl2top_mrelease_bits_msyncRd_23(),
-    .io_ctrl2top_mrelease_bits_msyncRd_24(),
-    .io_ctrl2top_mrelease_bits_msyncRd_25(),
-    .io_ctrl2top_mrelease_bits_msyncRd_26(),
-    .io_ctrl2top_mrelease_bits_msyncRd_27(),
-    .io_ctrl2top_mrelease_bits_msyncRd_28(),
-    .io_ctrl2top_mrelease_bits_msyncRd_29(),
-    .io_ctrl2top_mrelease_bits_msyncRd_30(),
-    .io_ctrl2top_mrelease_bits_msyncRd_31(),
-    .io_ctrl2top_mrelease_bits_flagsValid(),
-    .io_ctrl2top_mrelease_bits_flags(),
-    .io_matrix_data_in_ready(io_matrix_data_in_ready),
-    .io_matrix_data_in_valid(io_matrix_data_in_valid),
-    .io_matrix_data_in_bits_sourceId(io_matrix_data_in_bits_sourceId),
-    .io_matrix_data_in_bits_data_data(io_matrix_data_in_bits_data_data),
-    .io_matrix_data_in_bits_channel(io_matrix_data_in_bits_channel),
-    .io_verification_task_busy(io_verification_task_busy),
-    .slave_port_0_0_a_ready(slave_port_0_0_a_ready),
-    .slave_port_0_0_a_valid(slave_port_0_0_a_valid),
-    .slave_port_0_0_a_bits_opcode(slave_port_0_0_a_bits_opcode),
-    .slave_port_0_0_a_bits_param(slave_port_0_0_a_bits_param),
-    .slave_port_0_0_a_bits_size(slave_port_0_0_a_bits_size),
-    .slave_port_0_0_a_bits_source(slave_port_0_0_a_bits_source),
-    .slave_port_0_0_a_bits_address(slave_port_0_0_a_bits_address),
-    .slave_port_0_0_a_bits_user_AmeIndex(slave_port_0_0_a_bits_user_AmeIndex),
-    .slave_port_0_0_a_bits_user_matrix(slave_port_0_0_a_bits_user_matrix),
-    .slave_port_0_0_a_bits_mask(slave_port_0_0_a_bits_mask),
-    .slave_port_0_0_a_bits_data(slave_port_0_0_a_bits_data),
-    .slave_port_0_0_a_bits_corrupt(slave_port_0_0_a_bits_corrupt),
-    .slave_port_0_0_d_ready(slave_port_0_0_d_ready),
-    .slave_port_0_0_d_valid(slave_port_0_0_d_valid),
-    .slave_port_0_0_d_bits_opcode(slave_port_0_0_d_bits_opcode),
-    .slave_port_0_0_d_bits_param(slave_port_0_0_d_bits_param),
-    .slave_port_0_0_d_bits_size(slave_port_0_0_d_bits_size),
-    .slave_port_0_0_d_bits_source(slave_port_0_0_d_bits_source),
-    .slave_port_0_0_d_bits_sink(slave_port_0_0_d_bits_sink),
-    .slave_port_0_0_d_bits_denied(slave_port_0_0_d_bits_denied),
-    .slave_port_0_0_d_bits_user_AmeIndex(slave_port_0_0_d_bits_user_AmeIndex),
-    .slave_port_0_0_d_bits_data(slave_port_0_0_d_bits_data),
-    .slave_port_0_0_d_bits_corrupt(slave_port_0_0_d_bits_corrupt)
+    .*
   );
 
   import "DPI-C" function void cute_vcs_init(
