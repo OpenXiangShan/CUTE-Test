@@ -1,0 +1,49 @@
+{
+  "description": "Reset with C load active and TR store reading. Releases 8-15 fence initialization; 16-24 keep recovery commands beyond the in-flight window. Cancel responses and verify fresh TR and C round trips after reset.",
+  "version": 1,
+  "name": "transport-reset-c-load-tr-store",
+  "command_timeout": 4096,
+  "completion": {"release_mask": "0x8", "timeout": 40000},
+  "expect_release_mask": "0xff08",
+  "memory_response_latency": 36,
+  "events": {"reset": [{"after_a_fire": 1, "cycles": 3, "cancel_outstanding_responses": true}]},
+  "coverage_goals": ["runtime_reset_seen", "reset_with_outstanding_seen"],
+  "memory_init": [
+    {"address": "0x500000", "pattern": [90, 165, 204, 51], "size": 64},
+    {"address": "0x510000", "pattern": [15, 240], "size": 4096}
+  ],
+  "operations": [
+    {"type": "mzero", "matrix": 2},
+    {"type": "release", "sync_read": 8},
+    {"type": "release", "sync_read": 9},
+    {"type": "release", "sync_read": 10},
+    {"type": "release", "sync_read": 11},
+    {"type": "release", "sync_read": 12},
+    {"type": "release", "sync_read": 13},
+    {"type": "release", "sync_read": 14},
+    {"type": "release", "sync_read": 15},
+    {"type": "lsu", "label": "load-c1", "target": "acc", "matrix": 1, "address": "0x200000", "stride": 512, "rows": 16, "columns": 128, "element_width": 2},
+    {"type": "lsu", "label": "reset-trigger", "target": "a", "matrix": 3, "address": "0x100000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "store-tr2", "target": "a", "matrix": 2, "address": "0x300000", "stride": 64, "rows": 1, "columns": 64, "element_width": 0, "store": true},
+    {"type": "release", "sync_read": 16},
+    {"type": "release", "sync_read": 17},
+    {"type": "release", "sync_read": 18},
+    {"type": "release", "sync_read": 19},
+    {"type": "release", "sync_read": 20},
+    {"type": "release", "sync_read": 21},
+    {"type": "release", "sync_read": 22},
+    {"type": "release", "sync_read": 23},
+    {"type": "release", "sync_read": 24},
+    {"type": "lsu", "label": "reload-tr2", "target": "a", "matrix": 2, "address": "0x500000", "stride": 64, "rows": 1, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "reload-c1", "target": "acc", "matrix": 1, "address": "0x510000", "stride": 512, "rows": 8, "columns": 128, "element_width": 2},
+    {"type": "lsu", "label": "retry-tr-store", "target": "a", "matrix": 2, "address": "0x520000", "stride": 64, "rows": 1, "columns": 64, "element_width": 0, "store": true},
+    {"type": "lsu", "label": "check-c-load", "target": "acc", "matrix": 1, "address": "0x530000", "stride": 512, "rows": 8, "columns": 128, "element_width": 2, "store": true},
+    {"type": "release", "label": "completion-fence", "sync_read": 3}
+  ],
+  "memory_expect": [
+    {"address": "0x520000", "bytes": [90, 165, 204, 51, 90, 165, 204, 51, 90, 165, 204, 51, 90, 165, 204, 51]},
+    {"address": "0x520030", "bytes": [90, 165, 204, 51, 90, 165, 204, 51, 90, 165, 204, 51, 90, 165, 204, 51]},
+    {"address": "0x530000", "bytes": [15, 240, 15, 240, 15, 240, 15, 240, 15, 240, 15, 240, 15, 240, 15, 240]},
+    {"address": "0x530ff0", "bytes": [15, 240, 15, 240, 15, 240, 15, 240, 15, 240, 15, 240, 15, 240, 15, 240]}
+  ]
+}

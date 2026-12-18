@@ -171,7 +171,7 @@ help:
 		'  BACKEND=verilator (or vcs), TOP=TestTop (or TestTopWithL2), JOBS=8' \
 		'  NEMU=golden enables golden comparisons for test, case, and coverage' \
 		'  TRACE=OFF, RTL_PRINTF=OFF (set to ON to enable)' \
-		'  SUITE=shared selects RTL suites: shared, vcs, mxfp4' \
+		'  SUITE=shared selects RTL suites: shared, vcs, int4, mxfp4, mxfp8' \
 		'  Select multiple suites with SUITE="shared mxfp4"' \
 		'  BUILD_TESTING=OFF disables harness self-tests; SUITE still selects RTL tests' \
 		'  BUILD_TYPE=Release by default; use BUILD_TYPE=Debug for debugging' \

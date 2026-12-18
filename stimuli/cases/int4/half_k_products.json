@@ -1,0 +1,38 @@
+{
+  "description": "Use ff for the first 32 bytes and zero for the second half of each row. Reinterpret the same TRs as I4, E4M3 and U4. Check 64, canonical NaN and 14400, clearing the accumulator on every switch.",
+  "version": 1,
+  "name": "half-k-products",
+  "command_timeout": 4096,
+  "completion": {"release_mask": "0x8", "timeout": 40000},
+  "memory_init": [
+    {"address": "0x100000", "pattern": [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+                                        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "size": 512},
+    {"address": "0x110000", "pattern": [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+                                        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "size": 8192}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "half-a", "target": "a", "matrix": 0, "address": "0x100000", "stride": 64, "rows": 8, "columns": 128, "element_width": 7},
+    {"type": "lsu", "label": "half-b", "target": "b", "matrix": 1, "address": "0x110000", "stride": 64, "rows": 128, "columns": 128, "element_width": 7},
+    {"type": "mzero", "matrix": 4},
+    {"type": "mma", "label": "i4-i4", "source_a": 0, "source_b": 1, "destination": 0, "source_a_type": 7, "source_b_type": 7, "destination_type": 2, "m": 8, "n": 128, "k": 128},
+    {"type": "lsu", "label": "store-i32", "target": "acc", "matrix": 0, "address": "0x200000", "stride": 512, "rows": 8, "columns": 128, "element_width": 2, "store": true},
+    {"type": "mzero", "matrix": 4},
+    {"type": "mma", "label": "e4m3-nan", "source_a": 0, "source_b": 1, "destination": 0, "source_a_type": 4, "source_b_type": 4, "destination_type": 2, "m": 8, "n": 128, "k": 64, "is_fp": true},
+    {"type": "lsu", "label": "store-nan", "target": "acc", "matrix": 0, "address": "0x220000", "stride": 512, "rows": 8, "columns": 128, "element_width": 2, "store": true},
+    {"type": "mzero", "matrix": 4},
+    {"type": "mma", "label": "u4-u4", "source_a": 0, "source_b": 1, "destination": 0, "source_a_type": 3, "source_b_type": 3, "destination_type": 2, "m": 8, "n": 128, "k": 128},
+    {"type": "lsu", "label": "store-u32", "target": "acc", "matrix": 0, "address": "0x210000", "stride": 512, "rows": 8, "columns": 128, "element_width": 2, "store": true},
+    {"type": "release", "label": "completion-fence", "sync_read": 3}
+  ],
+  "memory_expect": [
+    {"address": "0x200000", "bytes": [64, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0]},
+    {"address": "0x2007f8", "bytes": [64, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0]},
+    {"address": "0x200ff0", "bytes": [64, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0]},
+    {"address": "0x220000", "bytes": [0, 0, 192, 127, 0, 0, 192, 127, 0, 0, 192, 127, 0, 0, 192, 127]},
+    {"address": "0x2207f8", "bytes": [0, 0, 192, 127, 0, 0, 192, 127, 0, 0, 192, 127, 0, 0, 192, 127]},
+    {"address": "0x220ff0", "bytes": [0, 0, 192, 127, 0, 0, 192, 127, 0, 0, 192, 127, 0, 0, 192, 127]},
+    {"address": "0x210000", "bytes": [64, 56, 0, 0, 64, 56, 0, 0, 64, 56, 0, 0, 64, 56, 0, 0]},
+    {"address": "0x2107f8", "bytes": [64, 56, 0, 0, 64, 56, 0, 0, 64, 56, 0, 0, 64, 56, 0, 0]},
+    {"address": "0x210ff0", "bytes": [64, 56, 0, 0, 64, 56, 0, 0, 64, 56, 0, 0, 64, 56, 0, 0]}
+  ]
+}

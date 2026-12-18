@@ -1,0 +1,51 @@
+{
+  "description": "Reset with MMA active and C store starting. Releases 8-15 fence initialization; 16-24 keep recovery commands beyond the in-flight window. Cancel responses and check 64 x 3 x 5 after reset.",
+  "version": 1,
+  "name": "transport-reset-mma-c-store",
+  "command_timeout": 4096,
+  "completion": {"release_mask": "0x8", "timeout": 40000},
+  "expect_release_mask": "0xff08",
+  "memory_response_latency": 36,
+  "events": {"reset": [{"after_a_fire": 1, "cycles": 3, "cancel_outstanding_responses": true}]},
+  "coverage_goals": ["runtime_reset_seen", "reset_with_outstanding_seen"],
+  "memory_init": [
+    {"address": "0x500000", "pattern": [3], "size": 512},
+    {"address": "0x510000", "pattern": [5], "size": 8192}
+  ],
+  "operations": [
+    {"type": "mzero", "matrix": 4},
+    {"type": "mzero", "matrix": 6},
+    {"type": "mzero", "matrix": 0},
+    {"type": "mzero", "matrix": 1},
+    {"type": "release", "sync_read": 8},
+    {"type": "release", "sync_read": 9},
+    {"type": "release", "sync_read": 10},
+    {"type": "release", "sync_read": 11},
+    {"type": "release", "sync_read": 12},
+    {"type": "release", "sync_read": 13},
+    {"type": "release", "sync_read": 14},
+    {"type": "release", "sync_read": 15},
+    {"type": "mma", "label": "compute", "source_a": 0, "source_b": 1, "destination": 0, "source_a_type": 0, "source_b_type": 0, "destination_type": 2, "m": 16, "n": 128, "k": 64},
+    {"type": "lsu", "label": "reset-trigger", "target": "a", "matrix": 3, "address": "0x100000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "store-c2", "target": "acc", "matrix": 2, "address": "0x280000", "stride": 512, "rows": 16, "columns": 128, "element_width": 2, "store": true},
+    {"type": "release", "sync_read": 16},
+    {"type": "release", "sync_read": 17},
+    {"type": "release", "sync_read": 18},
+    {"type": "release", "sync_read": 19},
+    {"type": "release", "sync_read": 20},
+    {"type": "release", "sync_read": 21},
+    {"type": "release", "sync_read": 22},
+    {"type": "release", "sync_read": 23},
+    {"type": "release", "sync_read": 24},
+    {"type": "lsu", "label": "reload-a", "target": "a", "matrix": 0, "address": "0x500000", "stride": 64, "rows": 8, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "reload-b", "target": "b", "matrix": 1, "address": "0x510000", "stride": 64, "rows": 64, "columns": 128, "element_width": 0},
+    {"type": "mzero", "matrix": 4},
+    {"type": "mma", "label": "retry-u8", "source_a": 0, "source_b": 1, "destination": 0, "source_a_type": 0, "source_b_type": 0, "destination_type": 2, "m": 8, "n": 128, "k": 64},
+    {"type": "lsu", "label": "store-dot-products", "target": "acc", "matrix": 0, "address": "0x520000", "stride": 512, "rows": 8, "columns": 128, "element_width": 2, "store": true},
+    {"type": "release", "label": "completion-fence", "sync_read": 3}
+  ],
+  "memory_expect": [
+    {"address": "0x520000", "bytes": [192, 3, 0, 0, 192, 3, 0, 0]},
+    {"address": "0x520ff8", "bytes": [192, 3, 0, 0, 192, 3, 0, 0]}
+  ]
+}

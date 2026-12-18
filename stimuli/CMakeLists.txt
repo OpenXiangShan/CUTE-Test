@@ -27,7 +27,7 @@ function(cute_add_sequence_suite suite case_dir)
 endfunction()
 
 set(case_root "${CMAKE_CURRENT_SOURCE_DIR}/cases")
-set(available_suites shared vcs mxfp4)
+set(available_suites shared vcs int4 mxfp4 mxfp8)
 string(REGEX REPLACE "[ \t]+" ";" selected_suites "${CUTE_SUITE}")
 list(FILTER selected_suites EXCLUDE REGEX "^$")
 list(REMOVE_DUPLICATES selected_suites)

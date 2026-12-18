@@ -5,12 +5,14 @@
 - `stimuli/cases/shared/`：普通 RTL 序列，两个后端均可运行，默认注册。
 - `stimuli/cases/vcs/`：接口控制、自检查事件或复位注入，需要 `BACKEND=vcs` 和 `TOP=TestTop`。
 - `stimuli/cases/mxfp4/`：需要支持 MXFP4 的 `TestTop` RTL。
+- `stimuli/cases/mxfp8/`：需要启用 `enableMxfp8Fp32` 的 RTL。
 
-按[快速开始](../../README.md#快速开始)设置 `CUTE_PATH` 后，用 `SUITE` 选择要注册的套件（`shared`、`vcs`、`mxfp4`），多个名称用空格分隔。直接配置 CMake 时可用 `-DCUTE_SUITE="shared;mxfp4"`。框架自测由 `BUILD_TESTING` 单独控制。
+按[快速开始](../../README.md#快速开始)设置 `CUTE_PATH` 后，用 `SUITE` 选择要注册的套件，多个名称用空格分隔。直接配置 CMake 时可用 `-DCUTE_SUITE="shared;mxfp4"`。框架自测由 `BUILD_TESTING` 单独控制。
 
 ```bash
 make test SUITE="shared mxfp4"
 make BACKEND=vcs test SUITE="shared vcs"
+make BACKEND=vcs coverage SUITE="shared vcs mxfp4 mxfp8" JOBS=8
 make case CASE=stimuli/cases/shared/int_mma.json
 ```
 
@@ -60,7 +62,9 @@ make case CASE=stimuli/cases/shared/int_mma.json
 | `release` | `sync_read`（`0..31`） | 指定释放位的编号，例如 `3` 对应掩码 `0x8`。 |
 | `raw_amu_ctrl` | `op`（`0..3`）、`words`（恰好 5 个 32 位无符号整数） | 用于缺少语义操作的原始编码。[Golden](nemu.md) 对原始操作的支持有限。 |
 
-矩阵编号为 `0..15`，维度为 `0..511`，元素宽度、类型和舍入编码为 `0..7`。MXFP4 还可在 `lsu` 中设置 `scale_load`（默认 `false`），在 `lsu` 和 `mma` 中设置 `scale_compute_type`（`0..15`，默认 `0`）。[partial_k33.json](../../stimuli/cases/mxfp4/partial_k33.json) 展示了缩放值的加载和输出边界检查。
+矩阵编号为 `0..15`，维度为 `0..511`，元素宽度、类型和舍入编码为 `0..7`。MXFP4 和 MXFP8 可在 `lsu` 中设置 `scale_load`（默认 `false`），在 `lsu` 和 `mma` 中设置 `scale_compute_type`（`0..15`，默认 `0`）。[partial_k33.json](../../stimuli/cases/mxfp4/partial_k33.json) 展示了缩放值的加载和输出边界检查。
+
+[MXFP8 示例](../../stimuli/cases/mxfp8/precision_cancellation.json)中，`(scale_compute_type, source_a_type, source_b_type)` 对 E4M3 为 `(7, 4, 4)`，对 E5M2 为 `(8, 0, 0)`。A、B 的缩放加载均使用与 MMA 一致的 `scale_compute_type`，`rows` 分别为 M、N，`columns` 为 `ceil(K / 32)`，每个缩放值为一个 E8M0 字节。
 
 ### Stride, rows, columes 三者关系
 

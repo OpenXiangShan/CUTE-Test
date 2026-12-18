@@ -1,0 +1,29 @@
+{
+  "description": "Exercise the zero-row and zero-beat completion paths of both TR loaders and an empty C load. Reuse both TRs and check the first and last bytes stored.",
+  "version": 1,
+  "name": "tr-empty-load-reuse",
+  "command_timeout": 4096,
+  "completion": {"release_mask": "0x8", "timeout": 40000},
+  "memory_init": [
+    {"address": "0x300000", "pattern": [165, 90, 51], "size": 512},
+    {"address": "0x400000", "pattern": [13, 86, 159, 232, 49, 122, 195, 12, 85, 158, 231, 48, 121, 194, 11, 84,
+                                        157, 230, 47, 120, 193, 10, 83, 156, 229, 46, 119, 192, 9, 82, 155, 228,
+                                        45, 118, 191, 8, 81], "size": 512}
+  ],
+  "operations": [
+    {"type": "lsu", "label": "no-a-rows", "target": "a", "matrix": 0, "address": "0x100000", "stride": 64, "rows": 0, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "no-b-k", "target": "b", "matrix": 1, "address": "0x200000", "stride": 64, "rows": 0, "columns": 128, "element_width": 0},
+    {"type": "lsu", "label": "no-c-columns", "target": "acc", "matrix": 0, "address": "0x210000", "stride": 512, "rows": 8, "columns": 0, "element_width": 2},
+    {"type": "lsu", "label": "reload-a", "target": "a", "matrix": 0, "address": "0x300000", "stride": 64, "rows": 8, "columns": 64, "element_width": 0},
+    {"type": "lsu", "label": "reload-b", "target": "b", "matrix": 1, "address": "0x400000", "stride": 64, "rows": 64, "columns": 8, "element_width": 0},
+    {"type": "lsu", "label": "store-a", "target": "a", "matrix": 0, "address": "0x500000", "stride": 64, "rows": 8, "columns": 64, "element_width": 0, "store": true},
+    {"type": "lsu", "label": "store-b", "target": "b", "matrix": 1, "address": "0x600000", "stride": 64, "rows": 64, "columns": 8, "element_width": 0, "store": true},
+    {"type": "release", "label": "completion-fence", "sync_read": 3}
+  ],
+  "memory_expect": [
+    {"address": "0x500000", "bytes": [165, 90, 51, 165, 90, 51, 165, 90, 51, 165, 90, 51, 165, 90, 51, 165]},
+    {"address": "0x5001f0", "bytes": [90, 51, 165, 90, 51, 165, 90, 51, 165, 90, 51, 165, 90, 51, 165, 90]},
+    {"address": "0x600000", "bytes": [13, 86, 159, 232, 49, 122, 195, 12, 85, 158, 231, 48, 121, 194, 11, 84]},
+    {"address": "0x6001f0", "bytes": [84, 157, 230, 47, 120, 193, 10, 83, 156, 229, 46, 119, 192, 9, 82, 155]}
+  ]
+}
