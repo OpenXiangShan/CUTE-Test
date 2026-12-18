@@ -1,32 +1,32 @@
-# NEMU 控制模式工作负载
+# NEMU Control workloads
 
-Control 模式加载启用了 `CONFIG_SHARE_CTRL` 的 NEMU 共享库，执行 RV64 裸机程序，并将 AMU 回调转换为发给 DUT 的 `AmuCtrl` 命令。两个后端都要求 `TOP=TestTop`。
+Control mode loads a NEMU shared library built with `CONFIG_SHARE_CTRL`, runs an RV64 bare-metal program, and translates AMU callbacks into `AmuCtrl` commands for the DUT. Both backends require `TOP=TestTop`.
 
-## 运行自带的冒烟程序
+## Run the bundled smoke test
 
-按[快速开始](../../README.md#快速开始)设置 `CUTE_PATH`，首次使用时执行 `make init`。准备 RISC-V GNU binutils（`as`、`ld`、`objcopy`），默认工具前缀为 `riscv64-unknown-elf-`。
+Set `CUTE_PATH` as described in the [quick start](../../README.md#quick-start) and run `make init` before first use. Install RISC-V GNU binutils (`as`, `ld`, and `objcopy`). The default tool prefix is `riscv64-unknown-elf-`.
 
 ```bash
 make nemu-ctrl
 make ctrl-workloads
 
-# 使用 VCS 和另一套工具前缀
+# Use VCS with a different tool prefix
 make BACKEND=vcs ctrl-workloads RISCV_PREFIX=riscv64-linux-gnu-
 ```
 
-`ctrl-workloads` 调用 [工作负载 Makefile](../../stimuli/workloads/Makefile)，生成 `build/workloads/nemu_ctrl_smoke.bin`，同目录保留 `.elf` 供反汇编。可用 `NEMU_CTRL_LIB=/path/to/ctrl.so` 指定已有的 [Control 库](nemu.md#构建)。
+`ctrl-workloads` invokes the [workload Makefile](../../stimuli/workloads/Makefile) to generate `build/workloads/nemu_ctrl_smoke.bin`. It keeps the `.elf` file in the same directory for disassembly. Use `NEMU_CTRL_LIB=/path/to/ctrl.so` to specify an existing [Control library](nemu.md#build).
 
-## 同步与通过条件
+## Synchronization and pass criteria
 
-- **加载**：每次派发 load 前，运行器根据地址、步长、元素宽度和转置设置，从 NEMU PMEM 逐行复制输入到 DUT 内存。这样能反映客户机在运行中修改的数据。
-- **存储**：目标数据由 DUT 写入。运行器等待 DUT 存储完成，再让 NEMU 回调返回并更新 PMEM。在下一条 AMU 命令或本次 NEMU 执行结束时，逐行比对双方的字节。首次不匹配会报告地址、行号、字节偏移及双方的值。VCS 还会拒绝 TileLink Put 有效写入字节中的未知位。
-- **释放**：每次 `mrelease` 都要等到 DUT 为对应的同步索引发出新的释放脉冲，才调用 `ctrl_msync_advance` 推进 NEMU 中的 `msync` 寄存器。此前同一索引的释放不算本次完成。
+- **Loads:** Before dispatching each load, the runner copies the input from NEMU PMEM to DUT memory one row at a time, accounting for the address, stride, element width, and transpose setting. This captures changes the guest makes at runtime.
+- **Stores:** The DUT writes the destination data. The runner waits for the DUT to finish the store before allowing the NEMU callback to return and PMEM to update. At the next AMU command or the end of the current NEMU run, it compares the bytes on both sides row by row. The first mismatch report includes the address, row number, byte offset, and both values. VCS also rejects unknown bits in enabled bytes of TileLink Put writes.
+- **Releases:** For each `mrelease`, the runner waits for a new release pulse from the DUT for the corresponding synchronization index. It then calls `ctrl_msync_advance` to advance NEMU's `msync` register. An earlier release for the same index cannot satisfy this wait.
 
-Success 要求 NEMU 正常停机（`ctrl_status == 6`）、至少发出一条 AMU 命令、所有命令都被 DUT 接收且写回比对通过。成功消息以 `nemu-ctrl: ok` 开头。
+To pass, NEMU must halt normally (`ctrl_status == 6`), issue at least one AMU command, and have every command accepted by the DUT. All writeback comparisons must pass. The success message starts with `nemu-ctrl: ok`.
 
-## 运行自定义镜像
+## Run a custom image
 
-`make ctrl-workloads` 固定运行自带程序。运行其他扁平二进制镜像时，先构建对应后端的常规 `TestTop` 仿真器，再直接调用控制运行器。以下示例使用默认的 Control 库。
+`make ctrl-workloads` always runs the bundled program. To run another flat binary image, build the regular `TestTop` simulator for your backend and invoke its Control runner directly. The examples below use the default Control library.
 
 ### Verilator
 
@@ -39,7 +39,7 @@ build/verilator/cute_nemu_ctrl_runner \
   --log "$PWD/build/nemu-ctrl.log"
 ```
 
-`--load-addr` 默认 `0x80000000`。修改它只改变镜像放置地址，PC 仍从复位向量 `0x80000000` 开始。`--log` 可选，输出纯文本诊断日志，包含 AMU 事件、加载行字节和存储快照。双方一致时只输出 `Result` 块；不一致时分别输出 `DUT Result` 和 `REF Result`，失败的比较也会保留。
+`--load-addr` defaults to `0x80000000`. Changing it affects only the image location. The PC still starts at the reset vector `0x80000000`. The optional `--log` flag writes a plain-text diagnostic log with AMU events, bytes from loaded rows, and store snapshots. Matching results produce a single `Result` block. Mismatches produce separate `DUT Result` and `REF Result` blocks, and the log retains failed comparisons.
 
 ### VCS
 
@@ -50,13 +50,13 @@ build/vcs/nemu-ctrl/simv \
   +CUTE_WORKLOAD=/path/to/workload.bin
 ```
 
-VCS 使用独立的 Control 仿真器，镜像固定加载到 `0x80000000`。通过 `make BACKEND=vcs ctrl-workloads` 运行时，日志位于 `build/vcs/runs/nemu.ctrl.smoke/simulation.log`。
+VCS uses a separate Control simulator and always loads the image at `0x80000000`. When you run `make BACKEND=vcs ctrl-workloads`, the log is in `build/vcs/runs/nemu.ctrl.smoke/simulation.log`.
 
-### 超时设置
+### Timeouts
 
-两个后端的超时都以 DUT 周期计。Verilator 使用运行器参数，VCS 使用环境变量：
+Both backends measure timeouts in DUT cycles. Verilator uses runner arguments and VCS uses environment variables:
 
-| 等待条件 | 默认周期数 | Verilator | VCS |
+| Wait condition | Default cycles | Verilator | VCS |
 | --- | ---: | --- | --- |
-| 单条 AMU 命令被接收 | `4096` | `--command-timeout` | `CUTE_NEMU_CTRL_COMMAND_TIMEOUT` |
-| `mrelease` 或矩阵存储完成 | `10000` | `--release-timeout` | `CUTE_NEMU_CTRL_RELEASE_TIMEOUT` |
+| The DUT accepts one AMU command | `4096` | `--command-timeout` | `CUTE_NEMU_CTRL_COMMAND_TIMEOUT` |
+| An `mrelease` or matrix store completes | `10000` | `--release-timeout` | `CUTE_NEMU_CTRL_RELEASE_TIMEOUT` |

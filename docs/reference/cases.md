@@ -1,13 +1,13 @@
-# CUTE RTL 用例
+# CUTE RTL test cases
 
-## 套件目录
+## Suite directories
 
-- `stimuli/cases/shared/`：普通 RTL 序列，两个后端均可运行，默认注册。
-- `stimuli/cases/vcs/`：接口控制、自检查事件或复位注入，需要 `BACKEND=vcs` 和 `TOP=TestTop`。
-- `stimuli/cases/mxfp4/`：需要支持 MXFP4 的 `TestTop` RTL。
-- `stimuli/cases/mxfp8/`：需要启用 `enableMxfp8Fp32` 的 RTL。
+- `stimuli/cases/shared/`: General RTL sequences that run on both backends. This suite is registered by default.
+- `stimuli/cases/vcs/`: Interface control, self-checking events, and reset injection. Requires `BACKEND=vcs` and `TOP=TestTop`.
+- `stimuli/cases/mxfp4/`: Requires `TestTop` RTL with MXFP4 support.
+- `stimuli/cases/mxfp8/`: Requires RTL with `enableMxfp8Fp32` enabled.
 
-按[快速开始](../../README.md#快速开始)设置 `CUTE_PATH` 后，用 `SUITE` 选择要注册的套件，多个名称用空格分隔。直接配置 CMake 时可用 `-DCUTE_SUITE="shared;mxfp4"`。框架自测由 `BUILD_TESTING` 单独控制。
+Set `CUTE_PATH` as described in the [quick start](../../README.md#quick-start). Use `SUITE` to select which suites to register, separating multiple names with spaces. When configuring CMake directly, use `-DCUTE_SUITE="shared;mxfp4"`. `BUILD_TESTING` controls the framework self-tests separately.
 
 ```bash
 make test SUITE="shared mxfp4"
@@ -16,11 +16,11 @@ make BACKEND=vcs coverage SUITE="shared vcs mxfp4 mxfp8" JOBS=8
 make case CASE=stimuli/cases/shared/int_mma.json
 ```
 
-`stimuli/repro/` 保存缺陷复现归档，不属于 CTest 套件。`tools/randgen/randgen.py promote` 会将随机测试复现写入 `stimuli/repro/randgen/`；可用 `make case CASE=...` 单独运行归档中的 JSON 文件。随机测试的生成和归档流程见[随机测试文档](randgen.md)。`make case` 按 `BACKEND` 和 `TOP` 选择仿真器，不会根据文件目录自动切换后端。
+`stimuli/repro/` contains archived bug reproducers outside the CTest suites. `tools/randgen/randgen.py promote` saves random test reproducers under `stimuli/repro/randgen/`. Run an archived JSON file individually with `make case CASE=...`. See [random test generation](randgen.md) for details on generating and archiving cases. `make case` selects the simulator using `BACKEND` and `TOP`. The file's directory has no effect on backend selection.
 
-## JSON v1 示例
+## JSON v1 example
 
-下面的序列加载全 1 的 A 和全 2 的 B，清零累加器后执行 `u8 × u8 → i32`，再写回并等待 release。每个点积结果为 `64 × 1 × 2 = 128`。`memory_expect` 只检查首个 i32 的四个小端字节。将内容保存为 `example.json`，运行 `make case CASE=example.json`。
+This sequence loads A with ones and B with twos, clears the accumulator, performs a `u8 × u8 → i32` matrix multiply-accumulate, writes the result back, and waits for release. Each dot product yields `64 × 1 × 2 = 128`. `memory_expect` checks only the four little-endian bytes of the first i32. Save the sequence as `example.json` and run `make case CASE=example.json`.
 
 ```json
 {
@@ -48,30 +48,30 @@ make case CASE=stimuli/cases/shared/int_mma.json
 }
 ```
 
-## 字段与操作
+## Fields and operations
 
-根对象必须包含 `version`（固定为 `1`）、非空字符串 `name` 和非空数组 `operations`。其他字段可选。数值使用非负 JSON 整数，也可用 `0x` 前缀的字符串表示地址、掩码等数值。布尔值使用 `true` 或 `false`。[解析器](../../src/core/sequence_format.cpp)会拒绝未知字段、缺少必填项、无效枚举和超出编码范围的数值。
+The root object requires `version` (always `1`), a nonempty `name` string, and a nonempty `operations` array. All other root fields are optional. Use nonnegative JSON integers for numbers. You can also express values such as addresses and masks as strings prefixed with `0x`. Use `true` or `false` for booleans. The [parser](../../src/core/sequence_format.cpp) rejects unknown fields, missing required fields, invalid enum values, and numbers outside the encoding range.
 
-每条操作都要指定 `type`，可加 `label` 方便定位失败步骤。下表给出编码范围和默认值；具体指令和形状还需所用 RTL 支持。
+Every operation requires a `type`. Add an optional `label` to identify a failing step. The table lists encoding ranges and defaults. The selected RTL must also support the instructions and shapes you use.
 
-| `type` | 其他必填字段 | 说明 |
+| `type` | Other required fields | Description |
 | --- | --- | --- |
-| `lsu` | `target`（`a`、`b`、`acc`）、`matrix`、`address` | 默认加载，`store: true` 改为存储，`transpose: true` 启用转置。`rows`、`columns`、`stride` 默认分别为 `128`、`64`、`32`。地址和行步长以字节计，均为 48 位。`element_width` 默认 `0`，编码 `0..3` 对应 e8/e16/e32/e64。 |
-| `mzero` | `matrix` | 低两位选择物理寄存器，位 2 选择操作数寄存器或累加器。例中 `4` 清零的是累加器 `0`。 |
-| `mma` | `source_a`、`source_b`、`destination` | `m`、`n`、`k` 默认分别为 `128`、`128`、`64`。`source_a_type`、`source_b_type`、`destination_type` 和 `rounding_mode` 默认 `0`；`is_fp`、`saturate` 默认 `false`。 |
-| `release` | `sync_read`（`0..31`） | 指定释放位的编号，例如 `3` 对应掩码 `0x8`。 |
-| `raw_amu_ctrl` | `op`（`0..3`）、`words`（恰好 5 个 32 位无符号整数） | 用于缺少语义操作的原始编码。[Golden](nemu.md) 对原始操作的支持有限。 |
+| `lsu` | `target` (`a`, `b`, or `acc`), `matrix`, `address` | Loads by default. Set `store: true` to store or `transpose: true` to transpose. `rows`, `columns`, and `stride` default to `128`, `64`, and `32`, respectively. The address and row stride are 48-bit values in bytes. `element_width` defaults to `0`. Encodings `0..3` select e8/e16/e32/e64, respectively. |
+| `mzero` | `matrix` | The low two bits select the physical register. Bit 2 selects the operand or accumulator register file. In the example, `4` clears accumulator `0`. |
+| `mma` | `source_a`, `source_b`, `destination` | `m`, `n`, and `k` default to `128`, `128`, and `64`, respectively. `source_a_type`, `source_b_type`, `destination_type`, and `rounding_mode` default to `0`. `is_fp` and `saturate` default to `false`. |
+| `release` | `sync_read` (`0..31`) | Selects the release bit. For example, `3` corresponds to mask `0x8`. |
+| `raw_amu_ctrl` | `op` (`0..3`), `words` (exactly 5 unsigned 32-bit integers) | Supplies a raw encoding for instructions without a corresponding high-level operation. [Golden](nemu.md) has limited support for raw operations. |
 
-矩阵编号为 `0..15`，维度为 `0..511`，元素宽度、类型和舍入编码为 `0..7`。MXFP4 和 MXFP8 可在 `lsu` 中设置 `scale_load`（默认 `false`），在 `lsu` 和 `mma` 中设置 `scale_compute_type`（`0..15`，默认 `0`）。[partial_k33.json](../../stimuli/cases/mxfp4/partial_k33.json) 展示了缩放值的加载和输出边界检查。
+Matrix indices range from `0..15`, dimensions from `0..511`, and element width, type, and rounding codes from `0..7`. For MXFP4 and MXFP8, you can set `scale_load` (default `false`) on `lsu` and `scale_compute_type` (`0..15`, default `0`) on both `lsu` and `mma`. See [partial_k33.json](../../stimuli/cases/mxfp4/partial_k33.json) for an example of loading scales and checking output boundaries.
 
-[MXFP8 示例](../../stimuli/cases/mxfp8/precision_cancellation.json)中，`(scale_compute_type, source_a_type, source_b_type)` 对 E4M3 为 `(7, 4, 4)`，对 E5M2 为 `(8, 0, 0)`。A、B 的缩放加载均使用与 MMA 一致的 `scale_compute_type`，`rows` 分别为 M、N，`columns` 为 `ceil(K / 32)`，每个缩放值为一个 E8M0 字节。
+In the [MXFP8 example](../../stimuli/cases/mxfp8/precision_cancellation.json), `(scale_compute_type, source_a_type, source_b_type)` is `(7, 4, 4)` for E4M3 and `(8, 0, 0)` for E5M2. Scale loads for A and B use the same `scale_compute_type` as the MMA. Set `rows` to M for A and N for B. Set `columns` to `ceil(K / 32)` for both. Each scale occupies one E8M0 byte.
 
-### Stride, rows, columes 三者关系
+### How stride, rows, and columns determine the layout
 
-- 若为 A 矩阵，则 rows 表示 M，columes 表示 K，默认沿 M 行逐行填满 K 个数，每行行首对应的内存地址相差 stride 个字节。
-- 若为 B 矩阵，则 rows 表示 K， columes 表示 N，默认沿 N 行逐行填满 K 个数，每行行首对应的内存地址相差 stride 个字节。
-- M、N、K 表示元素个数，受 `element_width` 影响；`transpose` 将 “默认沿 M/N 行逐行填满 K 个数” 改为 “沿 K 列逐列填满 M/N 个数”。
+- For A, `rows` is M and `columns` is K. The default memory layout has M rows of K elements each.
+- For B, `rows` is K and `columns` is N. The default memory layout has N rows of K elements each.
+- In both layouts, `stride` is the distance in bytes between the starts of consecutive rows. M, N, and K count elements. `element_width` determines how much space those elements occupy. With `transpose` enabled, the layout has K columns of M elements for A or N elements for B, filled one column at a time.
 
-## MXFP4 预期写回参考计算
+## MXFP4 writeback reference calculation
 
-[`tools/mxfp4_expected_memory/`](../../tools/mxfp4_expected_memory/) 中的 `reference.py` 按 CUTE 的 E2M1/E8M0 规则计算 FP32 结果位型；`test_reference.py` 按操作顺序重算 `stimuli/cases/mxfp4/` 中的预期写回，并与每个 JSON 的 `memory_expect` 比较。
+In [`tools/mxfp4_expected_memory/`](../../tools/mxfp4_expected_memory/), `reference.py` computes FP32 result bit patterns using CUTE's E2M1/E8M0 rules. `test_reference.py` recomputes the expected writebacks in operation order for the cases in `stimuli/cases/mxfp4/` and compares them with each JSON file's `memory_expect`.

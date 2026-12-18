@@ -1,24 +1,24 @@
-# C 矩阵 17×17 e32 写回不完整，任务仍正常释放
+# A 17×17 e32 C matrix writeback is incomplete despite normal task release
 
-**多通道 C Store 只写到了前 8 行，且覆盖了行尾填充区。** [原用例](../../stimuli/repro/c_nonzero_tail.json)在 Verilator `TestTop` 上复现（CUTE `9dde3ae`，本地 `TestTop` 有改动）。
+**The multichannel C Store writes only to the first 8 rows and overwrites the row padding.** The [original case](../../stimuli/repro/c_nonzero_tail.json) reproduces the failure on Verilator `TestTop` (CUTE `9dde3ae` with local changes to `TestTop`).
 
 ```bash
 CUTE_DEBUG_SEQ=1 make case CASE=stimuli/repro/c_nonzero_tail.json
 ```
 
-## 失败特征
+## Symptoms
 
-- 第 102 周期收到 `release_mask=0x80000`，第 104 周期任务空闲。首元素正确，末元素 `C[16,16]` 位于 `0x4a0000 + 16×128 + 16×4 = 0x4a0840`，期望 `00 00 80 3f`，实测仍为预填的 `a5 a5 a5 a5`。额外排空 512 周期结果相同。
-- TileLink 接收了 34 个 Get，包含 `0x1a0840`。写回端只有 23 个 PutFull（每个两拍），仅覆盖 `0x4a0000` 至 `0x4a03c0` 的 16 个不同块地址。另将首行填充区预填为 `0xa5` 后，确认 `0x4a0044` 起的 60 字节全被写成了零。
+- The runner received `release_mask=0x80000` at cycle 102, and the task went idle at cycle 104. The first element was correct. The last element, `C[16,16]` at `0x4a0000 + 16×128 + 16×4 = 0x4a0840`, still held the prefill bytes `a5 a5 a5 a5` instead of the expected `00 00 80 3f`. Draining for another 512 cycles gave the same result.
+- TileLink accepted 34 Get requests, including one for `0x1a0840`. The writeback path issued only 23 PutFull requests (two beats each), covering just 16 distinct block addresses from `0x4a0000` through `0x4a03c0`. Prefilling the first row's padding with `0xa5` confirmed that the store zeroed all 60 bytes starting at `0x4a0044`.
 
-## 原因与修复建议
+## Causes and recommended fixes
 
-定位到外部 CUTE 的 `src/main/scala/MultiChannelAccMLS.scala`，以下行号对应上述版本。
+The line numbers below refer to `src/main/scala/MultiChannelAccMLS.scala` in the external CUTE revision listed above.
 
-1. **换行条件无法命中**（933–961 行）。每次写 64 字节，列计数按 `0, 16, 32, …` 递增，却要求等于 `17−16=1` 才切换到下一组 8 行。列偏移到 128 字节时又与相邻行首地址重合。建议按每行块数换行，尾块的 `RequestMask` 只使能低 4 字节，避免全掩码写坏填充区。
-2. **完成门槛偏低**（969–1058 行）。`Max_Store_Memory_Time` 按总字节数下取整，`StoreAckDone` 只需 `⌊17×68/64⌋=18` 个应答。各 bank 发出 `⌊18/8⌋=2` 个请求即置 `end`，仍可继续发请求。应按有效行分配各 bank 的读写次数，最后一组仅启用 bank 0，全部 `17×⌈68/64⌉=34` 个写请求收到应答后再完成。
-3. **寄存器寻址不一致**（518–520、880–882、998 行）。Load 每组 8 行在 bank 内跨 16 个条目，末元素落在 bank 0 的条目 `2×16+2=34`。Store 从 0 连续读，每个 bank 最多读 6 个条目，取不到该值。应复用 Load 的行组和块地址映射。
+1. **The condition for advancing to the next row group is unreachable (lines 933–961).** Each write transfers 64 bytes. The column counter advances through `0, 16, 32, …`, but must equal `17−16=1` to advance to the next group of 8 rows. At a byte offset of 128, the write address coincides with the start of the next row. Advance based on the number of blocks per row. For the last block, enable only the low 4 bytes in `RequestMask` to protect the padding.
+2. **The completion threshold is too low (lines 969–1058).** `Max_Store_Memory_Time` rounds down the total byte count to whole blocks, so `StoreAckDone` requires only `⌊17×68/64⌋=18` acknowledgments. Each bank sets `end` after issuing `⌊18/8⌋=2` requests and can still issue more. Assign read and write counts to each bank based on valid rows. Enable only bank 0 for the final group and wait for acknowledgments for all `17×⌈68/64⌉=34` writes before signaling completion.
+3. **Load and store use different register addresses (lines 518–520, 880–882, and 998).** The load advances 16 entries per bank for each group of 8 rows, placing the last element in bank 0 at entry `2×16+2=34`. The store reads sequentially from entry 0, reading at most 6 entries per bank, so it never reaches that value. Reuse the load mapping for row groups and block addresses.
 
-## 回归建议
+## Recommended regression tests
 
-对照测试中，`8×16` 通过，`8×17` 每行漏写末元素，`16×16` 写地址齐全但从第 9 行起数据错误。修复后建议用各行可区分的数据重跑这三组尺寸和原用例，逐行检查有效值和填充区。
+In control runs, `8×16` passed, `8×17` missed the last element of every row, and `16×16` wrote to all the correct addresses but produced incorrect data starting at row 9. After the fix, rerun all three sizes and the original case with distinct data in each row. Check both the valid data and the padding in every row.

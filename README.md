@@ -1,61 +1,65 @@
 # CUTE Test
 
-CUTE Test 是 CUTE 矩阵加速器的 RTL 仿真与验证框架。它使用 Verilator 或 Synopsys VCS 运行 JSON 指令序列并收集覆盖率，提供随机激励生成工具，也可接入 NEMU 进行结果比对或运行裸机工作负载。
+English | [Chinese (Simplified)](README.zh-CN.md)
 
-## 平台结构
+CUTE Test is an RTL simulation and verification framework for the CUTE matrix accelerator. It runs JSON instruction sequences and collects coverage with Verilator or Synopsys VCS. It also generates random test cases and integrates with NEMU to check results or run bare-metal workloads.
 
-- `include/` 定义仿真封装、协议代理、序列格式和结果检查等公共接口；
-- `src/core/` 实现两个后端共用的序列解析、TileLink 内存模型和记分板；
-- `src/verilator/` 与 `src/vcs/` 分别连接 Verilator 模型和 VCS/DPI 测试平台；
-- `src/nemu/` 提供 NEMU Golden 与 Control 适配器。
-- 验证输入集中在 `stimuli/`
-  - `cases/` 保存注册为 RTL 套件的 JSON 用例；
-  - `repro/` 保存缺陷复现归档，可用 `make case` 单独运行，不参与 CTest 套件；
-  - `workloads/` 保存 NEMU 裸机程序。
-- `tools/randgen/` 提供随机测试生成、校验、仿真和报告工具；
-- `tools/mxfp4_expected_memory/` 提供 MXFP4 软件参考计算和预期写回校验；
-- `tests/` 放验证框架自身的单元和集成测试；
-- `cmake/` 放构建、运行器及覆盖率处理脚本；
-- `docs/` 放详细使用说明。
+## Repository layout
 
-CUTE RTL 从 `CUTE_PATH` 指向的外部源码树生成，NEMU 源码作为 `third_party/NEMU` 子模块提供；仿真器、生成 RTL、运行日志和覆盖率报告等构建产物统一放在 `build/` 下。
+- `include/` defines the public interfaces for simulation wrappers, protocol agents, sequence formats, and result checkers.
+- `src/core/` implements the sequence parser, TileLink memory model, and scoreboard shared by both backends.
+- `src/verilator/` and `src/vcs/` connect the framework to the Verilator model and the VCS/DPI testbench, respectively.
+- `src/nemu/` provides the NEMU Golden and Control adapters.
+- `stimuli/` contains verification inputs:
+  - `cases/` contains JSON cases registered as RTL test suites.
+  - `repro/` contains archived bug reproducers. Run them individually with `make case`. CTest excludes them from its suites.
+  - `workloads/` contains bare-metal programs for NEMU.
+- `tools/randgen/` generates, validates, and simulates random tests and reports the results.
+- `tools/mxfp4_expected_memory/` computes MXFP4 reference results in software and checks expected writeback data.
+- `tests/` contains unit and integration tests for the framework itself.
+- `cmake/` contains scripts for building, running tests, and processing coverage data.
+- `docs/` contains detailed usage guides.
 
-## 快速开始
+The build generates CUTE RTL from the external source tree specified by `CUTE_PATH`. NEMU is available as a submodule at `third_party/NEMU`. Simulators, generated RTL, run logs, and coverage reports go under `build/`.
 
-准备 GNU Make、CMake 3.27 或更新版本、JDK、Mill、C++ 编译器和所选仿真器。默认使用 Verilator，需要支持 C++17 的编译器。使用 VCS 时，请先在运行命令的主机上配置工具和许可证。
+## Quick start
 
-`CUTE_PATH` 指向单独检出且已初始化子模块的 CUTE 源码目录，需要在其中手动创建一个 `build` 目录。在本仓库根目录运行：
+Install GNU Make, CMake 3.27 or later, a JDK, Mill, a C++ compiler, and your chosen simulator. The default backend, Verilator, requires a C++17 compiler. For VCS, configure the tools and license on the host where you will run the commands.
+
+Check out CUTE separately, initialize its submodules, and manually create a `build` directory in that checkout. From the root of this repository, set `CUTE_PATH` to the CUTE checkout and run:
 
 ```bash
 export CUTE_PATH=/path/to/CUTE
 make test
 ```
 
-这会按需生成拆分的 SystemVerilog 和 SRAM 模型，构建 `TestTop` 仿真器，再用 CTest 运行 `stimuli/cases/shared/` 中的 JSON 用例。构建默认使用 Release 优化仿真速度。需要用调试器时，运行 `make test BUILD_TYPE=Debug`。下文和参考文档沿用上面的环境变量，也可将常用设置写入由 direnv 加载的 `.envrc`。
+This generates split SystemVerilog files and SRAM models as needed, builds the `TestTop` simulator, and runs the JSON cases in `stimuli/cases/shared/` through CTest. The default `Release` build optimizes simulation speed. To use a debugger, run `make test BUILD_TYPE=Debug`.
 
-## 注意事项
+The examples below and in the reference guides assume that `CUTE_PATH` is set. You can also put frequently used settings in an `.envrc` file loaded by direnv.
 
-- 不建议使用 Verilator 的 coverage 测试，有严重性能问题。
+## Known limitation
 
-## 常用命令
+Verilator coverage collection can severely slow down simulation. Avoid enabling it for routine testing.
+
+## Common commands
 
 ```bash
-# 单独运行一个 JSON 文件，无需注册到 CTest
+# Run a single JSON file without registering it with CTest
 make case CASE=stimuli/cases/shared/int_mma.json
 
-# 为单个用例记录 VCD，输出路径使用绝对路径
+# Record a VCD trace for one case using an absolute output path
 make case CASE=stimuli/cases/shared/int_mma.json TRACE=ON \
   CUTE_WAVE_BEGIN=0 CUTE_WAVE_END=1000 CUTE_WAVE_FILE="$PWD/build/int_mma.vcd"
 
-# 切换顶层，或选择 VCS 专用的接口激励
+# Switch top-level modules or include VCS-specific interface stimuli
 make TOP=TestTopWithL2 test
 make BACKEND=vcs test SUITE="shared vcs" JOBS=4
 
-# 在独立的覆盖率构建目录中重新运行所选套件
+# Rerun the selected suites in a separate coverage build directory
 make coverage SUITE=shared
 make BACKEND=vcs coverage SUITE="shared vcs"
 
-# 可选：初始化本仓库的子模块，分别构建并使用两种 NEMU 库
+# Optional: initialize the submodules, then build and use each NEMU library
 make init
 make nemu-golden
 make case CASE=tests/data/nemu_golden_smoke.json NEMU=golden
@@ -63,34 +67,34 @@ make nemu-ctrl
 make BACKEND=vcs ctrl-workloads
 ```
 
-## 构建选项与产物
+## Build options and outputs
 
-| Make 变量 | 默认值 | 用途 |
+| Make variable | Default | Description |
 | --- | --- | --- |
-| `BACKEND` | `verilator` | 选择 `verilator` 或 `vcs`。两个后端都在当前主机运行。 |
-| `TOP` | `TestTop` | `TestTop` 使用 TileLink，`TestTopWithL2` 使用 CHI，后者需要对应的 `TestTopWithL2.scala`。 |
-| `SUITE` | `shared` | 选择 [RTL 套件](docs/reference/cases.md)，多个名称用空格分隔，如 `SUITE="shared mxfp4"`。 |
-| `JOBS` | `8` | 控制编译和 CTest 并行度。共享主机上可按内存和许可证数量调低。 |
-| `BUILD_TYPE` | `Release` | 设置 CMake 构建类型，调试时可设为 `Debug`。 |
-| `BUILD_TESTING` | `OFF` | `ON` 额外启用框架自测，需要 Python 3.7 或更新版本，GoogleTest 可选。此开关不影响 RTL 套件。 |
-| `TRACE` / `RTL_PRINTF` | `OFF` | `TRACE=ON` 编译 Verilator VCD 支持；`RTL_PRINTF=ON` 恢复 RTL 调试打印。 |
-| `NEMU` | `off` | `golden` 为 JSON 用例增加参考结果比对。建议先单独验证功能，再收集覆盖率。`ctrl-workloads` 直接使用 Control 库。 |
-| `CMAKE_ARGS` | 空 | 传入额外的 CMake 参数，如 `CMAKE_ARGS="-G Ninja -DCMAKE_CXX_COMPILER=/path/to/g++"`。首次配置时选择生成器和编译器。 |
+| `BACKEND` | `verilator` | Choose `verilator` or `vcs`. Both run on the current host. |
+| `TOP` | `TestTop` | `TestTop` uses TileLink. `TestTopWithL2` uses CHI and requires the corresponding `TestTopWithL2.scala`. |
+| `SUITE` | `shared` | Select [RTL suites](docs/reference/cases.md). Separate multiple names with spaces, e.g. `SUITE="shared mxfp4"`. |
+| `JOBS` | `8` | Set parallelism for compilation and CTest. On shared hosts, lower this value to fit the available memory and license count. |
+| `BUILD_TYPE` | `Release` | Set the CMake build type. Use `Debug` for debugging. |
+| `BUILD_TESTING` | `OFF` | `ON` also enables framework self-tests. These require Python 3.7 or later. GoogleTest is optional. This setting leaves the RTL suites unchanged. |
+| `TRACE` / `RTL_PRINTF` | `OFF` | `TRACE=ON` compiles VCD support into the Verilator model. `RTL_PRINTF=ON` restores RTL debug output. |
+| `NEMU` | `off` | `golden` checks JSON results against the reference model. Verify functionality separately before collecting coverage. `ctrl-workloads` uses the Control library directly. |
+| `CMAKE_ARGS` | Empty | Pass additional CMake arguments, e.g. `CMAKE_ARGS="-G Ninja -DCMAKE_CXX_COMPILER=/path/to/g++"`. Select the generator and compiler on the first configuration. |
 
-`make rtl` 只生成 RTL。Scala 输入、`CUTE_PATH`、`TOP` 或 `MILL_HOME` 变化后，Make 会重新生成共用的 `build/rtl/`；也可用 `make rtl-force` 强制刷新。
+`make rtl` generates only the RTL. Make regenerates the shared `build/rtl/` directory when the Scala inputs, `CUTE_PATH`, `TOP`, or `MILL_HOME` change. Use `make rtl-force` to force regeneration.
 
-| 后端 | 常规构建 | 覆盖率构建 | 主要报告 |
+| Backend | Regular build | Coverage build | Main reports |
 | --- | --- | --- | --- |
-| Verilator | `build/verilator/` | `build/verilator-coverage/` | `coverage/cute.info`、`coverage-history.csv` |
+| Verilator | `build/verilator/` | `build/verilator-coverage/` | `coverage/cute.info`, `coverage-history.csv` |
 | VCS | `build/vcs/` | `build/vcs-coverage/` | `report/dashboard.html` |
 
-报告路径相对于对应的覆盖率构建目录。`make coverage` 会先清理上次的覆盖率分片，再运行所选测试并尝试合并本轮已生成的数据。即使部分用例失败，也会尝试生成报告；命令最终仍以非零状态报告测试失败。`make clean` 删除整个 `build/`，包括报告和历史记录。
+Report paths are relative to the corresponding coverage build directory. `make coverage` removes coverage files from the previous run, runs the selected tests, and tries to merge the data from the current run. If any tests fail, it still attempts to generate a report and then exits with a nonzero status. `make clean` deletes the entire `build/` directory, including reports and history.
 
-## 参考文档
+## Reference guides
 
-- [JSON 用例](docs/reference/cases.md)：编写 v1 序列。
-- [随机测试生成](docs/reference/randgen.md)：生成、运行、检查和归档随机用例。
-- [JSON 用例套件](docs/reference/platform.md): 等待任务完成、检查写回和设置内存时序。
-- [Verilator 后端](docs/reference/verilator.md)：运行器、波形、覆盖率、C++ 端口级测试和记分板。
-- [VCS 后端](docs/reference/vcs.md)：DPI 回归、外部接口激励、日志与 URG 覆盖率口径。
-- [NEMU 联合验证](docs/reference/nemu.md) 与 [Control 工作负载](docs/reference/workloads.md)：Golden 比对、运行裸机镜像和排查写回差异。
+- [JSON test cases](docs/reference/cases.md): Write v1 sequences and select test suites.
+- [Random test generation](docs/reference/randgen.md): Generate, run, validate, and archive random tests.
+- [Execution and memory model](docs/reference/platform.md): Wait for task completion, check writebacks, and configure memory timing.
+- [Verilator backend](docs/reference/verilator.md): Use the runner, capture waveforms, collect coverage, write C++ port-level tests, and use the scoreboard.
+- [VCS backend](docs/reference/vcs.md): Run DPI regressions, drive external interfaces, find logs, and interpret URG coverage.
+- [NEMU co-verification](docs/reference/nemu.md) and [Control workloads](docs/reference/workloads.md): Compare results with Golden, run bare-metal images, and diagnose writeback mismatches.

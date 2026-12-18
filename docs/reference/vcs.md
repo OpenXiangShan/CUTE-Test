@@ -1,6 +1,6 @@
-# VCS 后端
+# VCS backend
 
-在有许可证的 EDA 主机上按[快速开始](../../README.md#快速开始)设置 `CUTE_PATH`。`BACKEND=vcs` 使用当前环境中的 64 位 VCS，覆盖率测试额外需要 `urg` 和 `awk`。DPI 使用 CMake 选定的 C++ 编译器，可在首次配置时用 `CXX=/path/to/g++` 指定与本机 VCS 兼容的版本。
+On an EDA host with a VCS license, set `CUTE_PATH` as described in the [quick start](../../README.md#quick-start). `BACKEND=vcs` uses the 64-bit VCS installation in the current environment. Coverage runs also require `urg` and `awk`. DPI uses the C++ compiler selected by CMake. On the first configuration, set `CXX=/path/to/g++` to select a compiler version compatible with the local VCS installation.
 
 ```bash
 make BACKEND=vcs build
@@ -10,13 +10,13 @@ make BACKEND=vcs TOP=TestTopWithL2 test SUITE=shared
 make BACKEND=vcs coverage SUITE="shared vcs"
 ```
 
-常规构建目录是 `build/vcs/`，覆盖率构建目录是 `build/vcs-coverage/`。编译失败先查 `compile.log`。回归日志为 `runs/<CTest 名称>/simulation.log`，`make case` 的日志为 `runs/case/simulation.log`。
+Regular builds use `build/vcs/` and coverage builds use `build/vcs-coverage/`. If compilation fails, check `compile.log` first. Regression logs are in `runs/<CTest-name>/simulation.log`. The log for `make case` is in `runs/case/simulation.log`.
 
-## 专用激励
+## VCS-specific stimuli
 
-在 [JSON v1](cases.md#json-v1-示例) 的根对象中加入 `transport`、`events` 或 `coverage_goals`。这些字段只由 VCS 的 `TestTop` DPI 运行器执行。Verilator 单例虽能解析这些字段，却不会施加激励或检查目标。因此专用用例应放在 [`stimuli/cases/vcs/`](../../stimuli/cases/vcs/)，单跑时也要指定 `BACKEND=vcs`。
+Add `transport`, `events`, or `coverage_goals` to the root object of a [JSON v1 sequence](cases.md#json-v1-example). Only the VCS `TestTop` DPI runner acts on these fields. The Verilator single-case runner can parse them but does not apply the stimuli or check the goals. Keep these cases in [`stimuli/cases/vcs/`](../../stimuli/cases/vcs/) and specify `BACKEND=vcs` even when running a single case.
 
-例如，[用例](../../stimuli/cases/vcs/transport_matrix_priority.json)让首个 Get 的矩阵数据与第二个 Get 的 D 响应末拍同时到达 `Cute2TL`。
+In [this example](../../stimuli/cases/vcs/transport_matrix_priority.json), the matrix data for the first Get reaches `Cute2TL` in the same cycle as the final beat of the second Get's channel D response.
 
 ```json
 {
@@ -30,53 +30,53 @@ make BACKEND=vcs coverage SUITE="shared vcs"
 }
 ```
 
-索引按实际发生的 TileLink A 通道握手从 `0` 计数，每个传输拍占一个索引。响应的源 ID 来自已接收的请求。
+Request indices start at `0` and follow the order of actual TileLink channel A handshakes. Each beat consumes one index. Responses use the source ID of the accepted request.
 
-| 字段（均为数组） | 规则 |
+| Field (all arrays) | Rules |
 | --- | --- |
-| `transport.a_stalls` | 如 `{"before_request": 0, "cycles": 4}`，在首个请求握手前拉低 `a_ready`，累计阻塞 4 个 `a_valid` 周期。[反压示例](../../stimuli/cases/vcs/transport_a_backpressure.json) |
-| `transport.responses` | 指定 `request_index` 和 `delay`，使用普通 D 通道响应。Get 从内存取数并经 D 返回，替代默认的矩阵入口；Put 仍按协议确认。可用不同延迟制造[跨源重排](../../stimuli/cases/vcs/transport_cross_source_reorder.json)。 |
-| `transport.matrix_responses` | 只允许指向 Get。按 `delay` 延迟，从矩阵入口返回 `data`，不再发送 D 响应。`data` 用 `bytes` 或 `pattern size` 描述恰好 64 字节。`sourceId` 和通道按 [TestTop 映射](platform.md#内存与响应时序)还原。 |
-| `events.reset` | 如 `{"after_a_fire": 1, "cycles": 3}`，在第 1 次 A 握手后同时拉高两个复位输入 3 周期。默认取消在途响应，设置 `cancel_outstanding_responses: false` 可保留。[运行时复位示例](../../stimuli/cases/vcs/transport_runtime_reset.json) |
+| `transport.a_stalls` | For example, `{"before_request": 0, "cycles": 4}` drives `a_ready` low before the first request handshake, stalling for a total of 4 cycles with `a_valid` asserted. See the [backpressure example](../../stimuli/cases/vcs/transport_a_backpressure.json). |
+| `transport.responses` | Set `request_index` and `delay` to use a regular channel D response. A Get reads memory and returns data through D in place of the default matrix ingress. A Put still receives the protocol acknowledgment. Use different delays to cause [reordering across sources](../../stimuli/cases/vcs/transport_cross_source_reorder.json). |
+| `transport.matrix_responses` | Only Get requests are eligible. After `delay` cycles, the runner returns `data` through the matrix ingress and sends no D response. Specify exactly 64 bytes of `data` using `bytes` or `pattern` with `size`. The runner reconstructs `sourceId` and the channel using the [TestTop mapping](platform.md#memory-and-response-timing). |
+| `events.reset` | For example, `{"after_a_fire": 1, "cycles": 3}` asserts both reset inputs for 3 cycles after the first A handshake. Reset cancels outstanding responses by default. Set `cancel_outstanding_responses: false` to keep them. See the [runtime reset example](../../stimuli/cases/vcs/transport_runtime_reset.json). |
 
-同一请求只能指定一条响应规则，普通响应和矩阵响应互斥。复位的 `after_a_fire` 是已握手的**数量**，区别于请求索引。
+Each request can have at most one response rule. Regular and matrix responses are mutually exclusive. For resets, `after_a_fire` is the **count** of completed handshakes, whereas request indices start at zero.
 
-`coverage_goals` 是用例的通过条件。任一目标未命中即失败，成功日志会列出已命中的目标。
+`coverage_goals` defines pass criteria for the case. Missing any goal fails the case. The success log lists the goals met.
 
-| 目标 | 必须观察到的事件 |
+| Goal | Required observation |
 | --- | --- |
-| `a_stalled` | A 通道 `valid` 为高、`ready` 为低。 |
-| `cross_source_reordered` | 不同源的普通 D 响应相对请求顺序发生重排。 |
-| `matrix_response_seen` | 矩阵入口完成握手。 |
-| `matrix_response_raced` | 矩阵入口和 D 通道同周期有效，无需两者同时握手。 |
-| `runtime_reset_seen` | 注入的运行时复位已结束。 |
-| `reset_with_outstanding_seen` | 触发运行时复位时仍有在途响应。 |
+| `a_stalled` | Channel A has `valid` high and `ready` low. |
+| `cross_source_reordered` | Regular D responses from different sources arrive in a different order from their requests. |
+| `matrix_response_seen` | The matrix ingress completes a handshake. |
+| `matrix_response_raced` | The matrix ingress and channel D are valid in the same cycle. Simultaneous handshakes are optional. |
+| `runtime_reset_seen` | An injected runtime reset has ended. |
+| `reset_with_outstanding_seen` | Responses are still outstanding when a runtime reset starts. |
 
-扩展检查时，优先用端口握手、完成条件和最终内存结果判断。若必须观测内部条件，可通过 VCS `bind` 添加只读监视器，并在 [JSON 解析器](../../src/core/sequence_format.cpp)和 [DPI 运行器](../../src/vcs/cute_vcs_dpi.cpp)中增加对应的目标与检查。
+When adding checks, prefer port handshakes, completion conditions, and final memory contents. If a check requires internal signals, use VCS `bind` to add a read-only monitor and implement the corresponding goal and check in the [JSON parser](../../src/core/sequence_format.cpp) and [DPI runner](../../src/vcs/cute_vcs_dpi.cpp).
 
-## 覆盖率
+## Coverage
 
-`make BACKEND=vcs coverage` 启用行、条件、FSM 和翻转覆盖率（`line+cond+fsm+tgl`）。每个 RTL 用例会复制出独立的 `runs/<CTest 名称>/test.vdb`。回归结束后 URG 会合并本轮已生成的 VDB；即使部分用例失败，也会尝试生成首页 **`build/vcs-coverage/report/dashboard.html`**，而 `make` 仍以非零状态报告回归失败。
+`make BACKEND=vcs coverage` enables line, condition, FSM, and toggle coverage (`line+cond+fsm+tgl`). Each RTL case gets its own copy of `runs/<CTest-name>/test.vdb`. After the regression, URG merges the VDBs produced by the current run. Even if some cases fail, the build still attempts to generate **`build/vcs-coverage/report/dashboard.html`**. In that case, `make` returns a nonzero exit status to report the regression failure.
 
-VCS 的 `-cm_hier` 和 URG 的 `-hier` 共用[层次白名单](../../src/vcs/policy/cute_coverage.hier)。只统计 `cute_vcs_tb.dut.cute`（`CUTEV2Top`）和 `cute_vcs_tb.dut.cute_tl`（`Cute2TL`）两棵子树。外围模块和测试平台均在统计范围之外。
+VCS `-cm_hier` and URG `-hier` share a [hierarchy allowlist](../../src/vcs/policy/cute_coverage.hier). Coverage includes only the `cute_vcs_tb.dut.cute` (`CUTEV2Top`) and `cute_vcs_tb.dut.cute_tl` (`Cute2TL`) subtrees. Surrounding modules and the testbench are outside the measured hierarchy.
 
-编译前，[过滤脚本](../../src/vcs/policy/exclude_nonsynth_coverage.awk)只在 `build/vcs-coverage/rtl/` 的副本中给 firtool 生成的 `` `ifndef SYNTHESIS `` 块添加成对的 `//VCS coverage off` 和 `//VCS coverage on`。断言和诊断仍参与仿真，非综合块从四项统计中排除。
+Before compilation, the [filter script](../../src/vcs/policy/exclude_nonsynth_coverage.awk) wraps firtool-generated `` `ifndef SYNTHESIS `` blocks in paired `//VCS coverage off` and `//VCS coverage on` directives. It edits only the copies in `build/vcs-coverage/rtl/`. Assertions and diagnostics remain active during simulation, while all four metrics exclude the non-synthesizable blocks.
 
-### 可选的 FSM 排除规则
+### Optional FSM exclusions
 
-`CUTE_VCS_FSM_EXCLUSIONS` **默认关闭**。要复现已审查 RTL 的统计口径，可在覆盖率构建时启用：
+`CUTE_VCS_FSM_EXCLUSIONS` is **off by default**. To reproduce the coverage policy for the reviewed RTL, enable it in the coverage build:
 
 ```bash
 make BACKEND=vcs coverage SUITE="shared vcs" CMAKE_ARGS=-DCUTE_VCS_FSM_EXCLUSIONS=ON
 ```
 
-[排除规则](../../src/vcs/policy/fsm_exclusions.el)剔除两类转换：一类只有运行时复位才能触发；另一类从活动态直接跳到任务初始化，因控制器只在空闲时接受新任务而不可达。任务正常完成后返回空闲的转换仍计入。规则只在 URG 报告阶段通过 `-elfile` 应用，原始 VDB 保留。
+The [exclusion rules](../../src/vcs/policy/fsm_exclusions.el) remove two kinds of transitions: those triggered only by a runtime reset, and direct transitions from an active state to task initialization. The latter are unreachable because the controller accepts new tasks only when idle. Normal transitions back to idle after task completion still count. URG applies the rules through `-elfile` only when generating reports, preserving the raw VDBs.
 
-为防止 URG 静默忽略过期规则，[校验脚本](../../cmake/vcs_fsm_policy.cmake)在编译和合并前用 [SHA-256 清单](../../src/vcs/policy/fsm_exclusions.sha256)核对全部 6 个相关 RTL 模块，结果不符时目标失败。**RTL 更新后需重新审查规则和校验值**。
+To prevent URG from silently ignoring stale rules, the [validation script](../../cmake/vcs_fsm_policy.cmake) checks all 6 affected RTL modules against the [SHA-256 manifest](../../src/vcs/policy/fsm_exclusions.sha256) before compilation and merging. A mismatch fails the target. **Review the rules and checksums after every RTL update.**
 
-### 更新 FSM 排除规则
+### Update the FSM exclusions
 
-更新 RTL 后，先在已配置 VCS 和许可证的主机上运行一次不带 FSM 排除的覆盖率，取得当前 RTL 的 FSM 信息和完整 VDB：
+After updating the RTL, run coverage once with FSM exclusions disabled on a host with VCS and its license configured. This gives you the FSM information and complete VDB for the current RTL:
 
 ```bash
 make rtl-force
@@ -84,9 +84,9 @@ make BACKEND=vcs coverage SUITE="shared vcs" \
   CMAKE_ARGS=-DCUTE_VCS_FSM_EXCLUSIONS=OFF
 ```
 
-根据这次运行生成的 `build/vcs-coverage/` 数据，在 VCS/Verdi 中导出新的 FSM exclusion 模板，再对照 `template.vdb/snps/coverage/db/shape/fsm.verilog.generated_config.txt` 和 URG 报告，人工确认哪些跳转确实不属于目标工作负载。保留工具生成的模块和 FSM 校验字段，只在 `.el` 中填写经过审查的跳转；不要把未命中的跳转自动全部排除。`generated_config.txt` 用来查看当前识别出的 FSM 和跳转，本身不是 URG 使用的 `.el` 文件。
+Use the data from this run in `build/vcs-coverage/` to export a new FSM exclusion template from VCS/Verdi. Compare it with `template.vdb/snps/coverage/db/shape/fsm.verilog.generated_config.txt` and the URG report. Manually verify which transitions fall outside the target workload. Keep the tool-generated module and FSM checksum fields and add only reviewed transitions to the `.el` file. Do not automatically exclude every missed transition. Use `generated_config.txt` to inspect the detected FSMs and transitions. URG requires a separate `.el` file.
 
-`.el` 中模块对应的 VCS/URG `CHECKSUM` 由新模板提供；`fsm_exclusions.sha256` 则从 `build/rtl/` 中对应的生成 RTL 计算：
+The new template supplies the VCS/URG `CHECKSUM` for each module in the `.el` file. Compute `fsm_exclusions.sha256` from the corresponding generated RTL in `build/rtl/`:
 
 ```bash
 (
@@ -98,15 +98,15 @@ make BACKEND=vcs coverage SUITE="shared vcs" \
 ) > src/vcs/policy/fsm_exclusions.sha256
 ```
 
-确认清单中的模块和 `.el` 完全一致后，启用规则重新运行覆盖率：
+Confirm that the manifest and `.el` file list exactly the same modules, then rerun coverage with the rules enabled:
 
 ```bash
 make BACKEND=vcs coverage SUITE="shared vcs" \
   CMAKE_ARGS=-DCUTE_VCS_FSM_EXCLUSIONS=ON
 ```
 
-若模块、FSM 或排除跳转数量变化，还需同步更新 FSM 策略测试和报告中的数量检查。
+If the number of modules, FSMs, or excluded transitions changes, update the corresponding count checks in the FSM policy tests and reports.
 
-## NEMU 接口
+## NEMU interface
 
-JSON 序列用 `make BACKEND=vcs case NEMU=golden CASE=tests/data/nemu_golden_smoke.json` 启用 [Golden 比对](nemu.md)。常规 `TestTop` 构建还会生成独立的 `build/vcs/nemu-ctrl/simv`，供 `make BACKEND=vcs ctrl-workloads` [自定义裸机镜像](workloads.md)使用。
+To enable [Golden comparison](nemu.md) for a JSON sequence, run `make BACKEND=vcs case NEMU=golden CASE=tests/data/nemu_golden_smoke.json`. A regular `TestTop` build also produces a separate `build/vcs/nemu-ctrl/simv` for `make BACKEND=vcs ctrl-workloads` and [custom bare-metal images](workloads.md).

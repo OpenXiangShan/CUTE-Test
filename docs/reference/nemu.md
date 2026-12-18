@@ -1,49 +1,49 @@
-# NEMU 联合验证
+# NEMU co-verification
 
-| 模式 | 激励来源 | 检查时机 | 支持的顶层 |
+| Mode | Stimulus source | When results are checked | Supported top-level modules |
 | --- | --- | --- | --- |
-| Golden | DUT 和参考模型执行同一份 [JSON 操作序列](cases.md) | 序列结束后，比对所有矩阵存储区域的最终字节 | Verilator 支持两种顶层；VCS 要求 `TestTop` |
-| [Control](workloads.md) | NEMU 执行 RV64 裸机镜像，AMU 回调驱动 DUT | 逐次同步矩阵写回和 `mrelease` | 两个后端均要求 `TestTop` |
+| Golden | The DUT and reference model execute the same [JSON sequence](cases.md). | At the end of the sequence, the runner compares the final bytes in all regions written by matrix stores. | Verilator supports both top-level modules. VCS requires `TestTop`. |
+| [Control](workloads.md) | NEMU runs an RV64 bare-metal image. AMU callbacks drive the DUT. | The runner synchronizes each matrix writeback and `mrelease` individually. | Both backends require `TestTop`. |
 
-## 构建
+## Build
 
-在仓库根目录执行 `make init` 初始化子模块，再按模式选择下表中的构建命令。
+Run `make init` from the repository root to initialize the submodules. Then run the build command for the selected mode.
 
-| 构建命令 | NEMU 配置 | 默认共享库（相对于 `third_party/NEMU/build/`） | 预构建库变量 |
+| Build command | NEMU configuration | Default shared library (relative to `third_party/NEMU/build/`) | Variable for a prebuilt library |
 | --- | --- | --- | --- |
 | `make nemu-golden` | `riscv64-matrix-xs-golden_defconfig` | `riscv64-nemu-golden-so` | `NEMU_GOLDEN_LIB` |
 | `make nemu-ctrl` | `riscv64-matrix-xs-ctrl_defconfig` | `riscv64-nemu-interpreter-so` | `NEMU_CTRL_LIB` |
 
-两个目标直接调用 `third_party/NEMU/Makefile`，共用 NEMU 的 `.config` 和 `build/`，切换模式时重新应用配置。适配器和运行器随仿真器构建。`test`、`case` 和 `ctrl-workloads` 在运行时加载共享库，需提前构建或指定已有的库路径。
+Both targets invoke `third_party/NEMU/Makefile` directly. They share NEMU's `.config` and `build/` directory and reapply the configuration when switching modes. The adapters and runners build with the simulator. `test`, `case`, and `ctrl-workloads` load the shared library at runtime, so build it in advance or specify the path to an existing library.
 
-## Golden 比对
+## Golden comparison
 
 ```bash
 make nemu-golden
 make case CASE=tests/data/nemu_golden_smoke.json NEMU=golden
 
-# 对选中套件的每个 JSON 启用比对
+# Enable comparison for every JSON case in the selected suite
 make test SUITE=shared NEMU=golden
 
-# 换用 VCS 和预构建的 Golden 库
+# Use VCS with a prebuilt Golden library
 make BACKEND=vcs case CASE=tests/data/nemu_golden_smoke.json \
   NEMU=golden NEMU_GOLDEN_LIB=/path/to/golden.so
 ```
 
-`NEMU` 默认为 `off`。`NEMU=golden` 适用于 `test`、`case` 和 `coverage`，只改变运行时参数，不会重复注册 CTest 用例，也不会自动过滤参考模型不支持的操作。
+`NEMU` defaults to `off`. `NEMU=golden` applies to `test`, `case`, and `coverage` and changes only the runtime arguments. It neither registers duplicate CTest cases nor automatically filters out operations the reference model does not support.
 
-### 如何解读结果
+### Interpreting results
 
-1. 运行器用 `memory_init` 初始化独立的稀疏参考内存，未写入的字节读为零。NEMU 通过读写回调访问这份内存，保留完整的 48 位 CUTE 地址。
-2. 参考模型按顺序同步执行解码后的 `lsu`、`mma`、`mzero` 和 `release`。运行器记录每个 store 的地址、行数、步长和行宽。B 矩阵先交换行列以恢复内存布局，再按 `transpose` 决定是否转置。
-3. 所有操作执行完后，运行器从参考内存按行提取**最终内容**，用 `Scoreboard::expect_memory()` 登记期望。DUT 完成并排空后，逐字节比对这些行和 JSON 显式给出的 `memory_expect`。
+1. The runner uses `memory_init` to initialize a separate sparse reference memory. Unwritten bytes read as zero. NEMU accesses this memory through read and write callbacks that preserve the full 48-bit CUTE address.
+2. The reference model executes the decoded `lsu`, `mma`, `mzero`, and `release` operations synchronously and in order. The runner records the address, row count, stride, and row width of each store. For matrix B, it first swaps rows and columns to recover the memory layout, then applies transposition if `transpose` is set.
+3. After all operations finish, the runner reads the **final contents** of each stored row from reference memory and registers them with `Scoreboard::expect_memory()`. After the DUT finishes and drains, the scoreboard checks these rows and the explicit JSON `memory_expect` entries byte by byte.
 
-成功消息中的 `NEMU compared N store row(s)` 表示登记的存储行数。[整数冒烟用例](../../tests/data/nemu_golden_smoke.json)写回 8 行，适合检查整条比对路径。若 `N` 为 `0`，即使两个模型都完成执行，也没有通过 Golden 验证写回结果。
+The success message `NEMU compared N store row(s)` reports how many rows the runner registered. The [integer smoke test](../../tests/data/nemu_golden_smoke.json) writes back 8 rows and exercises the entire comparison path. If `N` is `0`, Golden has checked no writeback data, even if both models finished execution.
 
-### 接口与支持范围
+### Interface and supported operations
 
-[`cute_nemu_golden`](../../src/nemu/golden/nemu_golden_model.cpp) 通过 [C ABI](../../include/nemu_golden_model_api.h) 动态加载参考库并检查 ABI 版本。NEMU 状态是进程全局的，同一进程同时只能有一个已初始化的 Golden 实例；不同 CTest 进程可并行运行。
+[`cute_nemu_golden`](../../src/nemu/golden/nemu_golden_model.cpp) dynamically loads the reference library through the [C ABI](../../include/nemu_golden_model_api.h) and checks the ABI version. NEMU state is global to the process, so each process can have only one initialized Golden instance at a time. Separate CTest processes can run in parallel.
 
-由于 NEMU 的源码也一直在更新，这里不详细写 NEMU 的支持范围，有需要的可以参考 NEMU 库的文档。
+Supported operations change as NEMU evolves. Consult the documentation for your version of the NEMU library.
 
-启用 `BUILD_TESTING=ON` 且找到 GoogleTest 时，CTest 使用测试替身验证动态库接口、内存比对和可用的 Verilator 控制运行器。`nemu.golden.provider` 自测仅在启用 Golden 时加载真实库。裸机程序的构建和调试见 [Control 工作负载](workloads.md)。
+With `BUILD_TESTING=ON` and GoogleTest available, CTest uses test doubles to verify the shared library interface, memory comparisons, and the Verilator Control runner when available. The `nemu.golden.provider` self-test loads the real library only when Golden is enabled. See [Control workloads](workloads.md) for instructions on building and debugging bare-metal programs.

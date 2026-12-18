@@ -1,25 +1,25 @@
-# 128×128 e8、e16 转置 C Store 按 e32 写回
+# Transposed 128×128 e8 and e16 C Stores write back as e32
 
-**按实际行长设置步长会触发断言，增至 512 字节后任务正常释放，但 128 行的填充区全部被覆盖。** [原用例](../../stimuli/cases/shared/c_transpose_store_widths.json)在 Verilator `TestTop` 上复现（CUTE `9daeab6`，Legacy ACC）。
+**Setting the stride to the actual row length triggers an assertion. Increasing it to 512 bytes lets the task release normally, but overwrites the padding in all 128 rows.** The [original case](../../stimuli/cases/shared/c_transpose_store_widths.json) reproduces the failure on Verilator `TestTop` (CUTE `9daeab6`, Legacy ACC).
 
 ```bash
 CUTE_DEBUG_SEQ=1 make case CASE=stimuli/cases/shared/c_transpose_store_widths.json
 ```
 
-## 失败特征
+## Symptoms
 
-分别单跑 e8 和 e16 转置写回，步长 128 和 256 字节均满足 64 字节对齐，却都在 `AccMemoryLS.scala:952` 触发 `Unaligned or overlapping ACC store rows`。
+Separate runs of transposed e8 and e16 stores used strides of 128 and 256 bytes, respectively. Both strides are 64-byte aligned, yet both runs triggered `Unaligned or overlapping ACC store rows` at `AccMemoryLS.scala:952`.
 
-将步长改为 512 字节，目标区预填 `0xa5`，再写回清零后的 C4。三种位宽每行都发出 8 个 64 字节 PutFull，关闭转置后结果相同。
+With a 512-byte stride, the test prefilled the destination with `0xa5` and stored a zeroed C4. All three element widths issued eight 64-byte PutFull requests per row. Disabling transposition produced the same result.
 
-| 位宽 | 每行应写 / 实写字节 | 总计多写字节 | 首个被覆盖的填充字节 |
+| Element width | Expected / actual bytes per row | Total excess bytes written | First padding byte overwritten |
 | --- | ---: | ---: | --- |
-| e8 | 128 / 512 | 49,152 | `0x7a0080`：`a5 → 00` |
-| e16 | 256 / 512 | 32,768 | `0x7b0100`：`a5 → 00` |
-| e32 对照 | 512 / 512 | 0 | 全部匹配 |
+| e8 | 128 / 512 | 49,152 | `0x7a0080`: `a5 → 00` |
+| e16 | 256 / 512 | 32,768 | `0x7b0100`: `a5 → 00` |
+| e32 control | 512 / 512 | 0 | All bytes matched |
 
-## 原因与修复建议
+## Cause and recommended fix
 
-外部 CUTE 的 `TaskController.scala:1065–1074` 已译出指令位宽，但 `AccMemoryLS.scala:229–238,814–818` 未将其传给 `driveAccStore`。该函数固定按 `ResultWidthByte=4` 计算行长，要求步长至少为 `128 × 4 = 512` 字节，写掩码全开（929–969 行）。
+In the external CUTE checkout, `TaskController.scala:1065–1074` decodes the instruction's element width, but `AccMemoryLS.scala:229–238,814–818` does not pass it to `driveAccStore`. That function uses a fixed `ResultWidthByte=4` to compute the row length, requires a stride of at least `128 × 4 = 512` bytes, and enables every bit of the write mask (lines 929–969).
 
-建议将指令位宽传入 `driveAccStore`，据此计算行长、转置粒度、请求数和写掩码。若仅支持 e32，应在发出写请求前拒绝窄位宽。
+Pass the instruction's element width to `driveAccStore` and use it to compute the row length, transpose granularity, request count, and write mask. If the hardware supports only e32, reject narrower widths before issuing any write requests.
