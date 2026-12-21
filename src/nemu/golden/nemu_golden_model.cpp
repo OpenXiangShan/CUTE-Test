@@ -71,6 +71,10 @@ bool validate_operation(const SequenceOperation& operation,
   constexpr uint64_t kMaximumAddress = (uint64_t{1} << 48) - 1;
   switch (operation.kind) {
     case SequenceOperationKind::kLsu:
+      if (operation.lsu.element_width == LsuOperation::kScaleWidth) {
+        set_error(error, prefix + " scale transfers are not supported by NEMU Golden");
+        return false;
+      }
       if (operation.lsu.address > kMaximumAddress) {
         set_error(error, prefix + " address exceeds the 48-bit CUTE encoding");
         return false;
@@ -93,6 +97,10 @@ bool validate_operation(const SequenceOperation& operation,
       set_error(error, prefix + " contains an invalid matrix target");
       return false;
     case SequenceOperationKind::kMma:
+      if (operation.mma.block_scaled) {
+        set_error(error, prefix + " block-scaled MMA is not supported by NEMU Golden");
+        return false;
+      }
       if (operation.mma.m > 511 || operation.mma.n > 511 ||
           operation.mma.k > 511 || operation.mma.source_a > 15 ||
           operation.mma.source_b > 15 || operation.mma.destination > 15 ||

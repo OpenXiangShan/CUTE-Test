@@ -10,7 +10,7 @@ module cute_vcs_tb;
   wire io_ctrl2top_amuCtrl_ready;
   logic io_ctrl2top_amuCtrl_valid;
   logic [1:0] io_ctrl2top_amuCtrl_bits_op;
-  logic [149:0] io_ctrl2top_amuCtrl_bits_data;
+  logic [125:0] io_ctrl2top_amuCtrl_bits_data;
   wire io_ctrl2top_mrelease_ready = 1'b1;
   wire io_ctrl2top_mrelease_valid;
   wire io_ctrl2top_mrelease_bits_msyncRd_0;
@@ -115,11 +115,7 @@ module cute_vcs_tb;
   };
 
   // Optional ports connect by name when present in the generated TestTop.
-  TestTop dut (
-    // Explicit connection allows the simulator to adjust the payload width.
-    .io_ctrl2top_amuCtrl_bits_data(io_ctrl2top_amuCtrl_bits_data),
-    .*
-  );
+  TestTop dut (.*);
 
   import "DPI-C" function void cute_vcs_init(
     input string case_path, input string nemu_golden_path
@@ -127,7 +123,7 @@ module cute_vcs_tb;
   import "DPI-C" function void cute_vcs_drive(
     output logic reset, output logic ctrl_reset,
     output logic amu_valid, output logic [1:0] amu_op,
-    output logic [149:0] amu_data,
+    output logic [125:0] amu_data,
     output logic matrix_valid, output logic [63:0] matrix_source,
     output logic [511:0] matrix_data, output logic [2:0] matrix_channel,
     output logic a_ready,

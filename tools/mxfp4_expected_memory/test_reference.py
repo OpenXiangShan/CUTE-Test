@@ -57,11 +57,9 @@ class TestMxfp4Reference(unittest.TestCase):
                         for row in range(rows)]
                 else:
                     self.assertIn(target, ("a", "b"))
-                    scale = operation.get("scale_load", False)
-                    self.assertEqual(operation.get("element_width", 0), 0 if scale else 7)
-                    if scale:
-                        self.assertEqual(operation["scale_compute_type"], 10)
-                    elif target == "b":
+                    self.assertIn(operation["element_width"], (4, 7))
+                    scale = operation["element_width"] == 4
+                    if not scale and target == "b":
                         rows, columns = columns, rows
                     row_bytes = columns if scale else (columns + 1) // 2
                     operands[target, matrix, scale] = [
@@ -76,8 +74,8 @@ class TestMxfp4Reference(unittest.TestCase):
                 m, n = operation["m"], operation["n"]
                 self.assertTrue(operation["is_fp"])
                 self.assertEqual((operation["source_a_type"], operation["source_b_type"],
-                                  operation["destination_type"]), (7, 7, 2))
-                self.assertEqual(operation["scale_compute_type"], 10)
+                                  operation["destination_type"]), (1, 1, 2))
+                self.assertTrue(operation["block_scaled"])
                 self.assertEqual(operation.get("rounding_mode", 0), 0)
                 self.assertEqual(len(operands["a", a, False]), m)
                 self.assertEqual(len(operands["b", b, False]), n)

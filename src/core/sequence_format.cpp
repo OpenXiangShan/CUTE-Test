@@ -17,7 +17,7 @@ namespace {
 
 using json = nlohmann::json;
 
-void set_field(std::array<uint32_t, 5>& words, unsigned offset,
+void set_field(AmuCtrl::Data& words, unsigned offset,
                unsigned width, uint64_t value) {
   for (unsigned bit = 0; bit < width; ++bit) {
     const unsigned absolute = offset + bit;
@@ -186,8 +186,7 @@ LsuOperation::Target parse_target(const json& value, const std::string& path) {
 SequenceOperation parse_lsu(const json& value, const std::string& path) {
   check_keys(value, path,
              {"type", "label", "store", "target", "matrix", "address",
-              "rows", "columns", "stride", "element_width", "transpose",
-              "scale_load", "scale_compute_type"});
+              "rows", "columns", "stride", "element_width", "transpose"});
   LsuOperation operation;
   operation.store = optional_bool(value, "store", path, false);
   operation.transpose = optional_bool(value, "transpose", path, false);
@@ -201,9 +200,10 @@ SequenceOperation parse_lsu(const json& value, const std::string& path) {
   operation.stride = optional_unsigned<uint64_t>(value, "stride", path, 32,
                                                   (uint64_t{1} << 48) - 1);
   operation.element_width = optional_unsigned<uint8_t>(value, "element_width", path, 0, 7);
-  operation.scale_load = optional_bool(value, "scale_load", path, false);
-  operation.scale_compute_type = optional_unsigned<uint8_t>(
-      value, "scale_compute_type", path, 0, 15);
+  if (operation.element_width == LsuOperation::kScaleWidth &&
+      operation.target == LsuOperation::Target::kAcc) {
+    schema_error(path + ".target", "scale transfers require 'a' or 'b'");
+  }
   return SequenceOperation::from_lsu(optional_label(value, path), operation);
 }
 
@@ -211,7 +211,7 @@ SequenceOperation parse_mma(const json& value, const std::string& path) {
   check_keys(value, path,
              {"type", "label", "source_a", "source_b", "destination", "m", "n",
               "k", "source_a_type", "source_b_type", "destination_type", "is_fp",
-              "saturate", "rounding_mode", "scale_compute_type"});
+              "saturate", "rounding_mode", "block_scaled"});
   MmaOperation operation;
   operation.source_a = static_cast<uint8_t>(
       parse_unsigned(required(value, "source_a", path), path + ".source_a", 15));
@@ -222,14 +222,21 @@ SequenceOperation parse_mma(const json& value, const std::string& path) {
   operation.m = optional_unsigned<uint16_t>(value, "m", path, 128, 511);
   operation.n = optional_unsigned<uint16_t>(value, "n", path, 128, 511);
   operation.k = optional_unsigned<uint16_t>(value, "k", path, 64, 511);
-  operation.source_a_type = optional_unsigned<uint8_t>(value, "source_a_type", path, 0, 7);
-  operation.source_b_type = optional_unsigned<uint8_t>(value, "source_b_type", path, 0, 7);
+  operation.block_scaled = optional_bool(value, "block_scaled", path, false);
+  const uint8_t max_source_type = operation.block_scaled ? 4 : 7;
+  operation.source_a_type = optional_unsigned<uint8_t>(
+      value, "source_a_type", path, 0, max_source_type);
+  operation.source_b_type = optional_unsigned<uint8_t>(
+      value, "source_b_type", path, 0, max_source_type);
+  if (operation.block_scaled &&
+      operation.source_a_type != operation.source_b_type) {
+    schema_error(path + ".source_b_type",
+                 "must match source_a_type for block-scaled MMA");
+  }
   operation.destination_type = optional_unsigned<uint8_t>(value, "destination_type", path, 0, 7);
   operation.is_fp = optional_bool(value, "is_fp", path, false);
   operation.saturate = optional_bool(value, "saturate", path, false);
   operation.rounding_mode = optional_unsigned<uint8_t>(value, "rounding_mode", path, 0, 7);
-  operation.scale_compute_type = optional_unsigned<uint8_t>(
-      value, "scale_compute_type", path, 0, 15);
   return SequenceOperation::from_mma(optional_label(value, path), operation);
 }
 
@@ -254,12 +261,14 @@ SequenceOperation parse_raw_amu_ctrl(const json& value, const std::string& path)
       parse_unsigned(required(value, "op", path), path + ".op", 3));
   const json& words = required(value, "words", path);
   if (!words.is_array() || words.size() != command.data.size()) {
-    schema_error(path + ".words", "must be an array of exactly five 32-bit words");
+    schema_error(path + ".words", "must be an array of exactly four 32-bit words");
   }
   for (size_t index = 0; index < command.data.size(); ++index) {
-    command.data[index] = static_cast<uint32_t>(
-        parse_unsigned(words[index], path + ".words[" + std::to_string(index) + "]",
-                       std::numeric_limits<uint32_t>::max()));
+    const uint32_t maximum = index == command.data.size() - 1
+                                 ? AmuCtrl::kHighWordMask
+                                 : std::numeric_limits<uint32_t>::max();
+    command.data[index] = static_cast<uint32_t>(parse_unsigned(
+        words[index], path + ".words[" + std::to_string(index) + "]", maximum));
   }
   return SequenceOperation::from_raw(optional_label(value, path), command);
 }
@@ -298,8 +307,6 @@ AmuCtrl make_lsu(const LsuOperation& operation) {
   set_field(command.data, 120, 1, operation.transpose);
   set_field(command.data, 121, 1, operation.store);
   set_field(command.data, 122, 4, operation.matrix);
-  set_field(command.data, 126, 1, operation.scale_load);
-  set_field(command.data, 127, 4, operation.scale_compute_type);
   return command;
 }
 
@@ -326,7 +333,7 @@ AmuCtrl make_mma(const MmaOperation& operation) {
   set_field(command.data, 45, 1, operation.saturate);
   set_field(command.data, 46, 4, operation.destination);
   set_field(command.data, 50, 3, operation.rounding_mode);
-  set_field(command.data, 53, 4, operation.scale_compute_type);
+  set_field(command.data, 53, 1, operation.block_scaled);
   return command;
 }
 

@@ -7,11 +7,11 @@
 
 namespace cute::verification {
 
-// The generated port can be narrower than the shared command payload.
 template <std::size_t Words>
 static void drive_amu_payload(VlWide<Words>& port, const AmuCtrl& command) {
   static_assert(Words <= AmuCtrl{}.data.size(), "AMU port exceeds the command payload");
   std::copy_n(command.data.begin(), Words, port.data());
+  port[Words - 1] &= AmuCtrl::kHighWordMask;
 }
 
 CuteAgent::CuteAgent(CUTE_MODEL_CLASS* dut) : dut_(dut) { reset_inputs(); }
