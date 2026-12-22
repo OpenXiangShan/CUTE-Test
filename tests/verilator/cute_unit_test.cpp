@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <vector>
@@ -642,40 +641,63 @@ TEST(CuteSequence, SemanticEncodersMatchAmuBitLayout) {
   EXPECT_EQ(mma.data[1], 0x00008028u);
 }
 
+TEST(CuteSequence, BlockScaledBitIsIndependentOfSourceAndRoundingCodes) {
+  MmaOperation mma;
+  mma.rounding_mode = 7;
+  mma.is_fp = true;
+  mma.destination_type = 2;
+  for (uint8_t code = 0; code <= 4; ++code) {
+    SCOPED_TRACE(static_cast<int>(code));
+    mma.source_a_type = mma.source_b_type = code;
+    mma.block_scaled = true;
+    const auto scaled = make_mma(mma);
+    EXPECT_EQ(scaled.data[0] & 0x3ffu, 5u | (code << 4) | (code << 7));
+    EXPECT_EQ(scaled.data[1], 0x003c8028u);
+    mma.block_scaled = false;
+    EXPECT_EQ(make_mma(mma).data[1], 0x001c8028u);
+  }
+}
+
 TEST(CuteSequence, Mxfp4FieldsMatchAmuBitLayout) {
   const auto path = sequence_test_data("mxfp4_smoke.json");
   const Sequence sequence = load_sequence_json(path.string());
   ASSERT_EQ(sequence.operations.size(), 8u);
-  EXPECT_FALSE(sequence.operations[0].lsu.scale_load);
-  EXPECT_EQ(sequence.operations[0].lsu.scale_compute_type, 0);
+  EXPECT_EQ(sequence.operations[0].lsu.element_width, 7);
+  EXPECT_EQ(sequence.operations[2].lsu.element_width, 4);
+  EXPECT_TRUE(sequence.operations[5].mma.block_scaled);
 
   const auto expect_encoding = [&](size_t index, uint8_t op,
-                                   const std::array<uint32_t, 5>& words) {
+                                   const AmuCtrl::Data& words) {
     const SequenceOperation& operation = sequence.operations[index];
     SCOPED_TRACE(operation.label);
     const AmuCtrl command = operation.encode();
     EXPECT_EQ(command.op, op);
     EXPECT_EQ(command.data, words);
   };
-  expect_encoding(2, 1, {0x00408010, 0, 0x02400000, 0x40400000, 5});
-  expect_encoding(3, 1, {0x00410010, 0, 0x02600000, 0x44200000, 5});
-  expect_encoding(5, 0, {0x808103f5, 0x01400020, 0, 0, 0});
+  expect_encoding(2, 1, {0x00408014, 0, 0x02400000, 0x00400000});
+  expect_encoding(3, 1, {0x00410014, 0, 0x02600000, 0x04200000});
+  expect_encoding(5, 0, {0x80810095, 0x00200020, 0, 0});
 }
 
-TEST(CuteSequence, StrictJsonParserRejectsInvalidScaleMetadata) {
+TEST(CuteSequence, StrictJsonParserRejectsInvalidAmuFields) {
   const auto expect_error = [](const char* fixture, const char* expected) {
     SCOPED_TRACE(fixture);
     try {
       (void)load_sequence_json(sequence_test_data(fixture).string());
-      FAIL() << "invalid scale metadata must be rejected";
+      FAIL() << "invalid AMU fields must be rejected";
     } catch (const SequenceParseError& error) {
       EXPECT_NE(std::string(error.what()).find(expected), std::string::npos)
           << error.what();
     }
   };
-  expect_error("sequence_bad_scale_load.json", ".scale_load: must be a boolean");
-  expect_error("sequence_bad_lsu_scale_type.json", ".scale_compute_type: is out of range");
-  expect_error("sequence_bad_mma_scale_type.json", ".scale_compute_type: is out of range");
+  expect_error("sequence_bad_scale_load.json", ".scale_load: is not a supported field");
+  expect_error("sequence_bad_lsu_scale_type.json", ".target: scale transfers require");
+  expect_error("sequence_bad_mma_scale_type.json", ".source_a_type: is out of range");
+  expect_error("sequence_bad_block_scaled.json", ".block_scaled: must be a boolean");
+  expect_error("sequence_mixed_scale_types.json", ".source_b_type: must match");
+  expect_error("sequence_old_mma.json", ".scale_compute_type: is not a supported field");
+  expect_error("sequence_bad_raw_size.json", ".words: must be an array of exactly four");
+  expect_error("sequence_bad_raw_high_bits.json", ".words[3]: is out of range");
 }
 
 TEST(CuteSequence, StrictJsonParserLoadsRawOperation) {
@@ -688,6 +710,11 @@ TEST(CuteSequence, StrictJsonParserLoadsRawOperation) {
   EXPECT_EQ(sequence.operations[0].kind, SequenceOperationKind::kRawAmuCtrl);
   EXPECT_EQ(sequence.operations[0].encode().op, 2);
   EXPECT_EQ(sequence.operations[0].encode().data[0], 4u);
+
+  const auto toggles = load_sequence_json(
+      (sequence_case_directory() / "shared/task_payload_toggle_threshold.json").string());
+  EXPECT_EQ(toggles.operations.front().encode().data,
+            (AmuCtrl::Data{0xffffffff, 0xffffffff, 0xffffffff, 0x3fffffff}));
 }
 
 TEST(CuteSequence, PatternMemoryInitializerExpandsToRequestedSize) {

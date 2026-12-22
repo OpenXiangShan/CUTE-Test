@@ -8,7 +8,7 @@
       "type": "raw_amu_ctrl",
       "label": "raw-release",
       "op": 2,
-      "words": [4, 0, 0, 0, 0]
+      "words": [4, 0, 0, 0]
     }
   ]
 }

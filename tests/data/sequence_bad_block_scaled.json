@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "invalid-block-scaled-flag",
+  "operations": [
+    {"type": "mma", "source_a": 0, "source_b": 1, "destination": 0, "block_scaled": 1}
+  ]
+}

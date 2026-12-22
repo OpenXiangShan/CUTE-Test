@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "name": "oversized-raw-payload",
+  "operations": [{"type": "raw_amu_ctrl", "op": 3, "words": [0, 0, 0, 0, 0]}]
+}

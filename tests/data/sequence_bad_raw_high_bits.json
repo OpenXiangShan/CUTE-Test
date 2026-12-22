@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "name": "raw-bit-126-set",
+  "operations": [{"type": "raw_amu_ctrl", "op": 3, "words": [0, 0, 0, "0x40000000"]}]
+}
