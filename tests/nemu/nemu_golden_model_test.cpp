@@ -209,6 +209,67 @@ TEST(NemuGoldenModel, RejectsScalingUnsupportedByProviderAbi) {
   EXPECT_NE(error.find("block-scaled MMA"), std::string::npos);
 }
 
+TEST(NemuGoldenModel, NegotiatesExtensionsAndFallsBackAfterReopen) {
+  SparseTestMemory memory;
+  NemuGoldenModel model;
+  std::string error;
+  ASSERT_TRUE(model.open(CUTE_TEST_EXTENDED_GOLDEN_MODEL, &error)) << error;
+  ASSERT_TRUE(model.initialize(callbacks_for(&memory), &error, GoldenMode::kTestTop)) << error;
+  ASSERT_TRUE(model.uses_testtop_geometry());
+  LsuOperation scales;
+  scales.target = LsuOperation::Target::kB;
+  scales.element_width = LsuOperation::kScaleWidth;
+  scales.rows = 128;
+  scales.columns = 4;
+  ASSERT_TRUE(model.execute(SequenceOperation::from_lsu("scales", scales), 0, &error)) << error;
+  MmaOperation mma;
+  mma.block_scaled = true;
+  mma.is_fp = true;
+  mma.source_a_type = mma.source_b_type = 2;
+  mma.destination_type = 2;
+  ASSERT_TRUE(model.execute(SequenceOperation::from_mma("mxint4", mma), 1, &error)) << error;
+  LsuOperation store;
+  store.store = true;
+  store.element_width = 7;
+  ASSERT_TRUE(model.execute(SequenceOperation::from_lsu("trace", store), 2, &error)) << error;
+  EXPECT_EQ(memory.bytes[0], 0x53);  // Distinct scaled entry point.
+  EXPECT_EQ(memory.bytes[4], 4);
+  EXPECT_EQ(memory.bytes[7], 7);
+  EXPECT_EQ(memory.bytes[8], 128);
+  EXPECT_EQ(memory.bytes[10], 4);
+  EXPECT_EQ(memory.bytes[23], 2);
+
+  ASSERT_TRUE(model.open(CUTE_TEST_FAKE_GOLDEN_MODEL, &error)) << error;
+  ASSERT_TRUE(model.initialize(callbacks_for(&memory), &error, GoldenMode::kTestTop)) << error;
+  EXPECT_FALSE(model.uses_testtop_geometry());
+  EXPECT_FALSE(model.execute(SequenceOperation::from_mma("mxint4", mma), 3, &error));
+  EXPECT_FALSE(model.execute(SequenceOperation::from_lsu("packed", store), 4, &error));
+
+  ASSERT_TRUE(model.open(CUTE_TEST_EXTENDED_GOLDEN_MODEL, &error)) << error;
+  ASSERT_TRUE(model.initialize(callbacks_for(&memory), &error, GoldenMode::kTestTopWithL2)) << error;
+  EXPECT_FALSE(model.execute(SequenceOperation::from_mma("mxint4", mma), 5, &error));
+  EXPECT_NE(error.find("TestTopWithL2"), std::string::npos);
+}
+
+TEST(NemuGoldenModel, RejectsMissingStoreBytesAndRuntimeResets) {
+  Sequence sequence;
+  LsuOperation store;
+  store.store = true;
+  store.rows = 1;
+  store.columns = 64;  // The fake provider writes only 40 bytes.
+  sequence.operations.push_back(SequenceOperation::from_lsu("short-store", store));
+  std::vector<SequenceMemoryExpect> expectations;
+  std::string error;
+  EXPECT_FALSE(generate_nemu_golden_expectations(sequence, CUTE_TEST_FAKE_GOLDEN_MODEL,
+                                                &expectations, &error));
+  EXPECT_NE(error.find("short-store"), std::string::npos);
+  EXPECT_TRUE(expectations.empty());
+  sequence.reset_events.emplace_back();
+  EXPECT_FALSE(generate_nemu_golden_expectations(sequence, CUTE_TEST_FAKE_GOLDEN_MODEL,
+                                                &expectations, &error));
+  EXPECT_NE(error.find("runtime reset"), std::string::npos);
+}
+
 TEST(NemuGoldenModel, RejectsRawOperationsBeforeCallingProvider) {
   SparseTestMemory memory;
   NemuGoldenModel model;
@@ -428,6 +489,245 @@ TEST(NemuGoldenReference, TransposesGoldenLoadsWithRealNemu) {
   ASSERT_EQ(expectations.size(), 2u);
   EXPECT_EQ(expectations[0].bytes, (std::vector<uint8_t>{1, 3, 5}));
   EXPECT_EQ(expectations[1].bytes, (std::vector<uint8_t>{2, 4, 6}));
+}
+
+TEST(NemuGoldenReference, ComputesDefaultProfileFormatsWithRealNemu) {
+  const char* provider = std::getenv("NEMU_GOLDEN_LIB");
+  ASSERT_NE(provider, nullptr);
+  SparseTestMemory memory;
+  NemuGoldenModel model;
+  std::string error;
+  ASSERT_TRUE(model.open(provider, &error)) << error;
+  ASSERT_TRUE(model.initialize(callbacks_for(&memory), &error, GoldenMode::kTestTop)) << error;
+  if (!model.uses_testtop_geometry()) GTEST_SKIP() << "Legacy v1 provider";
+
+  // Each row spans two ReducePE vectors. Integer inputs are all-ones bit
+  // patterns; floating inputs and scales encode +1 in the respective format.
+  struct Case {
+    uint8_t a, b, width;
+    uint16_t k;
+    bool fp;
+    uint8_t scale;
+    std::vector<uint8_t> pattern;
+    uint32_t expected;
+  };
+  const Case cases[] = {
+      {0, 0, 0, 64, false, 0, {255}, 64 * 255 * 255},
+      {4, 0, 0, 64, false, 0, {255}, uint32_t(-64 * 255)},
+      {0, 4, 0, 64, false, 0, {255}, uint32_t(-64 * 255)},
+      {4, 4, 0, 64, false, 0, {255}, 64},
+      {3, 3, 7, 128, false, 0, {255}, 128 * 15 * 15},
+      {7, 3, 7, 128, false, 0, {255}, uint32_t(-128 * 15)},
+      {3, 7, 7, 128, false, 0, {255}, uint32_t(-128 * 15)},
+      {7, 7, 7, 128, false, 0, {255}, 128},
+      {0, 0, 0, 64, true, 0, {0x3c}, 0x42800000},
+      {4, 4, 0, 64, true, 0, {0x38}, 0x42800000},
+      {1, 1, 1, 32, true, 0, {0, 0x3c}, 0x42000000},
+      {5, 5, 1, 32, true, 0, {0x80, 0x3f}, 0x42000000},
+      {6, 6, 2, 16, true, 0, {0xff, 0x1f, 0x80, 0x3f}, 0x41800000},
+      {0, 0, 7, 128, true, 0x38, {0x22}, 0x43000000},
+      {1, 1, 7, 128, true, 0x7f, {0x22}, 0x43000000},
+      {2, 2, 7, 128, true, 0x7f, {0x44}, 0x43000000},
+      {3, 3, 0, 64, true, 0x7f, {0x3c}, 0x42800000},
+      {4, 4, 0, 64, true, 0x7f, {0x38}, 0x42800000},
+  };
+  for (const auto& item : cases) {
+    SCOPED_TRACE(::testing::Message() << "types=" << +item.a << ',' << +item.b
+                                     << " fp=" << item.fp << " scale=" << +item.scale);
+    ASSERT_TRUE(model.reset(&error)) << error;
+    for (size_t i = 0; i < 16 * 64; ++i) memory.bytes[i] = item.pattern[i % item.pattern.size()];
+    for (size_t i = 0; i < 16 * 8; ++i) memory.bytes[0x1000 + i] = item.scale;
+    for (unsigned b = 0; b < 2; ++b) {
+      LsuOperation load;
+      load.target = b ? LsuOperation::Target::kB : LsuOperation::Target::kA;
+      load.matrix = b;
+      load.rows = b ? item.k : 8;
+      load.columns = b ? 16 : item.k;
+      load.element_width = item.width;
+      load.stride = 64;
+      ASSERT_TRUE(model.execute(SequenceOperation::from_lsu("data", load), b, &error)) << error;
+      if (item.scale) {
+        load.address = 0x1000;
+        load.rows = b ? 16 : 8;
+        load.columns = load.stride = 8;
+        load.element_width = LsuOperation::kScaleWidth;
+        ASSERT_TRUE(model.execute(SequenceOperation::from_lsu("scales", load), b + 2, &error)) << error;
+      }
+    }
+    MmaOperation mma;
+    mma.m = 8;
+    mma.n = 16;
+    mma.k = item.k;
+    mma.source_a_type = item.a;
+    mma.source_b_type = item.b;
+    mma.destination_type = 2;
+    mma.is_fp = item.fp;
+    mma.block_scaled = item.scale != 0;
+    ASSERT_TRUE(model.execute(SequenceOperation::from_mma("compute", mma), 4, &error)) << error;
+    LsuOperation store;
+    store.store = true;
+    store.matrix = mma.destination;
+    store.target = LsuOperation::Target::kAcc;
+    store.rows = mma.m;
+    store.columns = mma.n;
+    store.address = 0x2000;
+    store.stride = 64;
+    store.element_width = 2;
+    ASSERT_TRUE(model.execute(SequenceOperation::from_lsu("store", store), 5, &error)) << error;
+    for (unsigned i = 0; i < 8 * 64; ++i) {
+      EXPECT_EQ(memory.bytes.at(0x2000 + i), uint8_t(item.expected >> (8 * (i % 4))));
+    }
+  }
+}
+
+TEST(NemuGoldenReference, ChecksScalePaddingAndMzeroWithRealNemu) {
+  const char* provider = std::getenv("NEMU_GOLDEN_LIB");
+  ASSERT_NE(provider, nullptr);
+  std::string error;
+  {
+    SparseTestMemory memory;
+    NemuGoldenModel model;
+    ASSERT_TRUE(model.open(provider, &error)) << error;
+    ASSERT_TRUE(model.initialize(callbacks_for(&memory), &error, GoldenMode::kTestTop)) << error;
+    if (!model.uses_testtop_geometry()) GTEST_SKIP() << "Legacy v1 provider";
+  }
+  Sequence sequence;
+  sequence.memory_init.emplace_back();
+  sequence.memory_init.back().bytes = {1, 2, 3, 4, 5, 6};
+  LsuOperation scale;
+  scale.target = LsuOperation::Target::kB;
+  scale.matrix = 1;
+  scale.rows = 3;
+  scale.columns = scale.stride = 2;
+  scale.element_width = LsuOperation::kScaleWidth;
+  sequence.operations.push_back(SequenceOperation::from_lsu("load", scale));
+  scale.store = true;
+  scale.address = 0x1000;
+  sequence.operations.push_back(SequenceOperation::from_lsu("compact", scale));
+  sequence.operations.push_back(SequenceOperation::from_mzero("zero-tr", 1));
+  scale.address = 0x2000;
+  scale.stride = 64;
+  sequence.operations.push_back(SequenceOperation::from_lsu("strided", scale));
+  std::vector<SequenceMemoryExpect> rows;
+  ASSERT_TRUE(generate_nemu_golden_expectations(sequence, provider, &rows, &error,
+                                               GoldenMode::kTestTop)) << error;
+  ASSERT_EQ(rows.size(), 6u);
+  EXPECT_EQ(rows[0].bytes, (std::vector<uint8_t>{1, 2}));
+  EXPECT_EQ(rows[1].bytes, (std::vector<uint8_t>{3, 4}));
+  std::vector<uint8_t> tail(60, 0);
+  tail[0] = 5;
+  tail[1] = 6;
+  EXPECT_EQ(rows[2].bytes, tail);
+  for (unsigned i = 0; i < 3; ++i) {
+    EXPECT_EQ(rows[3 + i].address, 0x2000 + 64 * i);
+    EXPECT_EQ(rows[3 + i].bytes, std::vector<uint8_t>(64, 0));
+  }
+}
+
+TEST(NemuGoldenReference, ReducesWholeVectorsAndWrapsInTestTop) {
+  const char* provider = std::getenv("NEMU_GOLDEN_LIB");
+  ASSERT_NE(provider, nullptr);
+  SparseTestMemory memory;
+  NemuGoldenModel model;
+  std::string error;
+  ASSERT_TRUE(model.open(provider, &error)) << error;
+  ASSERT_TRUE(model.initialize(callbacks_for(&memory), &error, GoldenMode::kTestTop)) << error;
+  if (!model.uses_testtop_geometry()) GTEST_SKIP() << "Legacy v1 provider";
+
+  LsuOperation data;
+  data.rows = 16;
+  data.columns = data.stride = 64;
+  LsuOperation acc = data;
+  acc.target = LsuOperation::Target::kAcc;
+  acc.element_width = 2;
+  acc.address = 0x1000;
+  acc.rows = 8;
+  acc.columns = 16;
+  LsuOperation store = acc;
+  store.store = true;
+  store.address = 0x2000;
+  MmaOperation mma;
+  mma.m = 8;
+  mma.n = 16;
+  mma.destination = 0;
+  mma.destination_type = 2;
+  mma.saturate = true;
+  mma.rounding_mode = 7;
+  for (bool fp : {false, true}) {
+    // FP16: 1 + two products of 2^-12 * 2^-12 is exactly one FP32 ulp
+    // above 1. A seventeenth product must not start another reduction.
+    // UINT8: 0x7fffffff + 1 wraps even with the sat control bit set.
+    memory.bytes.clear();
+    if (fp) {
+      memory.bytes[1] = memory.bytes[3] = 0x0c;
+      memory.bytes[33] = 0x3c;
+      memory.bytes[0x1002] = 0x80;
+      memory.bytes[0x1003] = 0x3f;
+    } else {
+      memory.bytes[0] = 1;
+      memory.bytes[0x1000] = memory.bytes[0x1001] = memory.bytes[0x1002] = 0xff;
+      memory.bytes[0x1003] = 0x7f;
+    }
+    for (unsigned reg = 0; reg < 2; ++reg) {
+      data.matrix = reg;
+      ASSERT_TRUE(model.execute(SequenceOperation::from_lsu("operand", data), reg, &error)) << error;
+    }
+    mma.is_fp = fp;
+    mma.source_a_type = mma.source_b_type = fp ? 1 : 0;
+    mma.k = fp ? 17 : 32;
+    ASSERT_TRUE(model.execute(SequenceOperation::from_lsu("acc", acc), 2, &error)) << error;
+    ASSERT_TRUE(model.execute(SequenceOperation::from_mma("mma", mma), 3, &error)) << error;
+    ASSERT_TRUE(model.execute(SequenceOperation::from_lsu("store", store), 4, &error)) << error;
+    const std::vector<uint8_t> expected = fp ? std::vector<uint8_t>{1, 0, 0x80, 0x3f}
+                                             : std::vector<uint8_t>{0, 0, 0, 0x80};
+    EXPECT_EQ(memory.get(0x2000, 4), expected);
+  }
+}
+
+TEST(NemuGoldenReference, PackedTransposePreservesOddNibbleAndRejectsOverflow) {
+  const char* provider = std::getenv("NEMU_GOLDEN_LIB");
+  ASSERT_NE(provider, nullptr);
+  SparseTestMemory memory;
+  NemuGoldenModel model;
+  std::string error;
+  ASSERT_TRUE(model.open(provider, &error)) << error;
+  ASSERT_TRUE(model.initialize(callbacks_for(&memory), &error, GoldenMode::kTestTop)) << error;
+  if (!model.uses_testtop_geometry()) GTEST_SKIP() << "Legacy v1 provider";
+  LsuOperation op;
+  op.store = true;
+  op.rows = 2;
+  op.columns = 128;
+  op.stride = 64;
+  op.element_width = 7;
+  op.address = (uint64_t{1} << 48) - 64;
+  EXPECT_FALSE(model.execute(SequenceOperation::from_lsu("overflow", op), 0, &error));
+  EXPECT_TRUE(memory.bytes.empty());  // Check the whole transfer before writing row 0.
+  op.address = 0;
+  op.columns = 127;
+  EXPECT_FALSE(model.execute(SequenceOperation::from_lsu("partial", op), 1, &error));
+  model.close();
+
+  Sequence sequence;
+  sequence.memory_init.emplace_back();
+  sequence.memory_init.back().bytes = {0x41, 0x52, 0x63};
+  sequence.memory_init.emplace_back();
+  sequence.memory_init.back().address = 0x100;
+  sequence.memory_init.back().bytes = {0, 0xa0, 0, 0xb0};
+  op.store = false;
+  op.transpose = true;
+  op.columns = 3;
+  op.stride = 1;
+  sequence.operations.push_back(SequenceOperation::from_lsu("load", op));
+  op.store = true;
+  op.transpose = false;
+  op.address = 0x100;
+  op.stride = 2;
+  sequence.operations.push_back(SequenceOperation::from_lsu("store", op));
+  std::vector<SequenceMemoryExpect> rows;
+  ASSERT_TRUE(generate_nemu_golden_expectations(sequence, provider, &rows, &error)) << error;
+  ASSERT_EQ(rows.size(), 2u);
+  EXPECT_EQ(rows[0].bytes, (std::vector<uint8_t>{0x21, 0xa3}));
+  EXPECT_EQ(rows[1].bytes, (std::vector<uint8_t>{0x54, 0xb6}));
 }
 
 TEST(SequenceOperation, SemanticOperationIsTheEncodingSourceOfTruth) {

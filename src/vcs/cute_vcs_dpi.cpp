@@ -80,7 +80,8 @@ class Runner {
         std::vector<cute::verification::SequenceMemoryExpect> expectations;
         std::string error;
         if (!cute::verification::generate_nemu_golden_expectations(
-                test_, nemu_golden_path, &expectations, &error)) {
+                test_, nemu_golden_path, &expectations, &error,
+                cute::verification::GoldenMode::kTestTop)) {
           fail("NEMU golden model failed: " + error);
           return;
         }
