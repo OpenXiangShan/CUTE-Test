@@ -71,9 +71,11 @@ int main(int argc, char** argv) {
         golden_expectations;
     if (!nemu_golden_path.empty()) {
       std::string golden_error;
+      using cute::verification::GoldenMode;
+      const auto mode = CUTE_TEST_WITH_L2 ? GoldenMode::kTestTopWithL2 : GoldenMode::kTestTop;
       if (!cute::verification::generate_nemu_golden_expectations(
               sequence, nemu_golden_path, &golden_expectations,
-              &golden_error)) {
+              &golden_error, mode)) {
         std::cerr << case_path << ": NEMU golden model failed: "
                   << golden_error << '\n';
         return 1;
