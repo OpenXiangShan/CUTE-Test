@@ -19,7 +19,7 @@ CASE			?=
 # Golden comparisons run under test and case; ctrl-workloads always uses Control.
 NEMU            ?= off
 NEMU_DIR        ?= $(root)/third_party/NEMU
-NEMU_GOLDEN_LIB ?= $(nemu_dir)/build/riscv64-nemu-golden-so
+NEMU_GOLDEN_LIB ?= $(root)/third_party/riscv64-nemu-golden-so
 NEMU_CTRL_LIB   ?= $(nemu_dir)/build/riscv64-nemu-interpreter-so
 
 # Build paths.
