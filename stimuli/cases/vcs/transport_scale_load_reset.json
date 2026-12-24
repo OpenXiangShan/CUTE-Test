@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "name": "transport-scale-load-reset",
+  "description": "Interrupt two strided scale loads after two Gets, then two transposed 128x2 loads after all eight Gets but before any response. Releases separate the requests from recovery across the command FIFO. Refill both planes from different addresses and check the first and last packed rows.",
+  "command_timeout": 4096,
+  "completion": {"release_mask": "0x8", "timeout": 10000},
+  "memory_response_latency": 80,
+  "events": {"reset": [{"after_a_fire": 2, "cycles": 3}, {"after_a_fire": 10, "cycles": 3}]},
+  "coverage_goals": ["runtime_reset_seen", "reset_with_outstanding_seen", "matrix_response_seen"],
+  "memory_init": [
+    {"address": "0x100000", "pattern": [165], "size": 8192},
+    {"address": "0x110000", "pattern": [90], "size": 8192},
+    {"address": "0x120000", "pattern": [1, 254, 2, 253], "size": 256},
+    {"address": "0x130000", "pattern": [3, 252, 4, 251], "size": 256}
+  ],
+  "operations": [
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x100000", "stride": 64, "rows": 128, "columns": 8, "element_width": 4},
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x110000", "stride": 64, "rows": 128, "columns": 8, "element_width": 4},
+    {"type": "release", "sync_read": 8}, {"type": "release", "sync_read": 9},
+    {"type": "release", "sync_read": 10}, {"type": "release", "sync_read": 11},
+    {"type": "release", "sync_read": 12}, {"type": "release", "sync_read": 13},
+    {"type": "release", "sync_read": 14}, {"type": "release", "sync_read": 15},
+    {"type": "release", "sync_read": 16}, {"type": "release", "sync_read": 17},
+    {"type": "release", "sync_read": 18}, {"type": "release", "sync_read": 19},
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x100000", "stride": 128, "rows": 128, "columns": 2, "element_width": 4, "transpose": true},
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x110000", "stride": 128, "rows": 128, "columns": 2, "element_width": 4, "transpose": true},
+    {"type": "release", "sync_read": 8}, {"type": "release", "sync_read": 9},
+    {"type": "release", "sync_read": 10}, {"type": "release", "sync_read": 11},
+    {"type": "release", "sync_read": 12}, {"type": "release", "sync_read": 13},
+    {"type": "release", "sync_read": 14}, {"type": "release", "sync_read": 15},
+    {"type": "release", "sync_read": 16}, {"type": "release", "sync_read": 17},
+    {"type": "release", "sync_read": 18}, {"type": "release", "sync_read": 19},
+    {"type": "release", "sync_read": 20}, {"type": "release", "sync_read": 21},
+    {"type": "release", "sync_read": 22}, {"type": "release", "sync_read": 23},
+    {"type": "release", "sync_read": 24}, {"type": "release", "sync_read": 25},
+    {"type": "release", "sync_read": 26}, {"type": "release", "sync_read": 27},
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x120000", "stride": 2, "rows": 128, "columns": 2, "element_width": 4},
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x130000", "stride": 2, "rows": 128, "columns": 2, "element_width": 4},
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x200000", "stride": 2, "rows": 128, "columns": 2, "element_width": 4, "store": true},
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x210000", "stride": 2, "rows": 128, "columns": 2, "element_width": 4, "store": true},
+    {"type": "release", "sync_read": 3}
+  ],
+  "memory_expect": [
+    {"address": "0x200000", "bytes": [1, 254, 2, 253]},
+    {"address": "0x2000fc", "bytes": [1, 254, 2, 253]},
+    {"address": "0x210000", "bytes": [3, 252, 4, 251]},
+    {"address": "0x2100fc", "bytes": [3, 252, 4, 251]}
+  ]
+}
