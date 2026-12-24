@@ -41,6 +41,8 @@ The examples below and in the reference guides assume that `CUTE_PATH` is set. Y
 
 Verilator coverage collection can severely slow down simulation. Avoid enabling it for routine testing.
 
+Upstream NEMU has yet to merge `nemu-golden`. `NEMU=golden` uses the prebuilt library at `third_party/riscv64-nemu-golden-so` by default, so you can skip `make nemu-golden` below.
+
 ## Common commands
 
 ```bash
