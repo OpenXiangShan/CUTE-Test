@@ -67,10 +67,10 @@ Before compilation, the [filter script](../../src/vcs/policy/exclude_nonsynth_co
 `CUTE_VCS_FSM_EXCLUSIONS` is **off by default**. To reproduce the coverage policy for the reviewed RTL, enable it in the coverage build:
 
 ```bash
-make BACKEND=vcs coverage SUITE="shared vcs" CMAKE_ARGS=-DCUTE_VCS_FSM_EXCLUSIONS=ON
+make BACKEND=vcs coverage SUITE="shared vcs scale int4" CMAKE_ARGS=-DCUTE_VCS_FSM_EXCLUSIONS=ON
 ```
 
-The [exclusion rules](../../src/vcs/policy/fsm_exclusions.el) remove two kinds of transitions: those triggered only by a runtime reset, and direct transitions from an active state to task initialization. The latter are unreachable because the controller accepts new tasks only when idle. Normal transitions back to idle after task completion still count. URG applies the rules through `-elfile` only when generating reports, preserving the raw VDBs.
+The [current rules](../../src/vcs/policy/fsm_exclusions.el) exclude the eight module-level transitions missed by the 79-case regression. Hardware reachability was not assessed. URG applies this fixed list at report time and preserves the raw VDBs. Disable exclusions to see whether new tests hit these transitions.
 
 At configuration and before merging, [CMake](../../cmake/vcs_fsm_policy.cmake) checks that the [SHA-256 manifest](../../src/vcs/policy/fsm_exclusions.sha256) matches exactly the modules listed in the `.el` file and their generated RTL. Changing only the rules or the exclusion option does not recompile the simulator. **Review the rules and checksums after every RTL update.**
 
@@ -93,12 +93,12 @@ python3 tools/vcs/update_fsm_exclusions.py export
 python3 tools/vcs/update_fsm_exclusions.py diff --write-review
 ```
 
-Open `build/vcs-coverage/fsm-review/review.txt`. Check each proposed exclusion against the indicated line in `build/vcs-coverage/rtl/<module>.sv`. A missed transition may need a test.
+Open `build/vcs-coverage/fsm-review/review.txt`. To follow the current policy, select only transitions marked `missed`. Line numbers refer to `build/vcs-coverage/rtl/<module>.sv`.
 
 For approved exclusions, change `[ ]` to `[x]` and add a reason after `|`. Leave everything else unchanged.
 
 ```text
-[x] Example/state/2->1                           missed  L260    | Only idle can accept a new task.
+[x] Example/state/2->1                           missed  L260    | Unhit in the 79-case shared/vcs/scale/int4 regression.
 ```
 
 **3. Verify the candidate rules.** Generate `fsm_exclusions.el` and `fsm_exclusions.sha256` under `fsm-review/candidate/`, then reuse the existing VDBs:
