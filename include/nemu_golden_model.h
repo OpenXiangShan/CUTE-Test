@@ -10,6 +10,8 @@
 namespace cute {
 namespace verification {
 
+enum class GoldenMode { kSemantic, kTestTop, kTestTopWithL2 };
+
 struct GoldenMemoryCallbacks {
   using Read = std::function<bool(uint64_t, uint8_t*, size_t)>;
   using Write = std::function<bool(uint64_t, const uint8_t*, size_t)>;
@@ -30,7 +32,8 @@ class NemuGoldenModel {
   NemuGoldenModel& operator=(const NemuGoldenModel&) = delete;
 
   bool open(const std::string& library_path, std::string* error);
-  bool initialize(const GoldenMemoryCallbacks& callbacks, std::string* error);
+  bool initialize(const GoldenMemoryCallbacks& callbacks, std::string* error,
+                  GoldenMode mode = GoldenMode::kSemantic);
   bool reset(std::string* error);
   bool execute(const SequenceOperation& operation, size_t operation_index,
                std::string* error);
@@ -38,6 +41,7 @@ class NemuGoldenModel {
 
   bool is_open() const;
   bool is_initialized() const;
+  bool uses_testtop_geometry() const;
 
  private:
   class Impl;

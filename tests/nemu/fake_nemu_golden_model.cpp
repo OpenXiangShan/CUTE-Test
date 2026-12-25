@@ -148,3 +148,22 @@ extern "C" void cute_nemu_golden_destroy(void) {
   initialized = false;
   callbacks = {};
 }
+
+#ifdef CUTE_FAKE_GOLDEN_EXTENSIONS
+extern "C" uint64_t cute_nemu_golden_capabilities(void) {
+  return CUTE_NEMU_GOLDEN_CAP_SCALE_LSU | CUTE_NEMU_GOLDEN_CAP_SCALED_MMA |
+         CUTE_NEMU_GOLDEN_CAP_PACKED_E4 | CUTE_NEMU_GOLDEN_CAP_TESTTOP;
+}
+
+extern "C" int32_t cute_nemu_golden_initialize_testtop(
+    const cute_nemu_golden_memory_callbacks_t* value) {
+  return cute_nemu_golden_initialize(value);
+}
+
+extern "C" int32_t cute_nemu_golden_execute_scaled_mma(
+    const cute_nemu_golden_mma_operation_t* op) {
+  const int32_t result = cute_nemu_golden_execute_mma(op);
+  if (result == 0) trace_bytes[0] = 0x53;
+  return result;
+}
+#endif
