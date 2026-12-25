@@ -7,8 +7,12 @@ namespace cute {
 namespace verification {
 
 struct AmuCtrl {
+  // AmuCtrlIO.data is a 126-bit UInt, stored least significant word first.
+  using Data = std::array<uint32_t, 4>;
+  static constexpr uint32_t kHighWordMask = 0x3fffffffu;
+
   uint8_t op = 0;
-  std::array<uint32_t, 5> data{};  // 150-bit Chisel UInt, little-endian words
+  Data data{};
 };
 
 struct MatrixData {

@@ -192,6 +192,23 @@ TEST(NemuGoldenModel, ReportsMemoryCallbackFailureWithOperationContext) {
             std::string::npos);
 }
 
+TEST(NemuGoldenModel, RejectsScalingUnsupportedByProviderAbi) {
+  SparseTestMemory memory;
+  NemuGoldenModel model;
+  std::string error;
+  ASSERT_TRUE(model.open(CUTE_TEST_FAKE_GOLDEN_MODEL, &error)) << error;
+  ASSERT_TRUE(model.initialize(callbacks_for(&memory), &error)) << error;
+
+  LsuOperation scales;
+  scales.element_width = LsuOperation::kScaleWidth;
+  EXPECT_FALSE(model.execute(SequenceOperation::from_lsu("scales", scales), 0, &error));
+  EXPECT_NE(error.find("scale transfers"), std::string::npos);
+  MmaOperation mma;
+  mma.block_scaled = true;
+  EXPECT_FALSE(model.execute(SequenceOperation::from_mma("scaled", mma), 1, &error));
+  EXPECT_NE(error.find("block-scaled MMA"), std::string::npos);
+}
+
 TEST(NemuGoldenModel, RejectsRawOperationsBeforeCallingProvider) {
   SparseTestMemory memory;
   NemuGoldenModel model;

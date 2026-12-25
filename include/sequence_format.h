@@ -14,6 +14,7 @@ namespace verification {
 
 struct LsuOperation {
   enum class Target { kA, kB, kAcc };
+  static constexpr uint8_t kScaleWidth = 4;  // MSew.scale, for either A or B.
 
   bool store = false;
   bool transpose = false;
@@ -24,8 +25,6 @@ struct LsuOperation {
   uint16_t columns = 64;
   uint64_t stride = 32;
   uint64_t address = 0;
-  bool scale_load = false;
-  uint8_t scale_compute_type = 0;
 };
 
 struct MmaOperation {
@@ -41,7 +40,9 @@ struct MmaOperation {
   uint8_t source_b = 1;
   uint8_t destination = 2;
   uint8_t rounding_mode = 0;
-  uint8_t scale_compute_type = 0;
+  // When set, both source types use AmuScaleType (NVFP4, MXFP4, MXINT4,
+  // MXFP8 E5M2, MXFP8 E4M3 = 0..4) instead of the unscaled type codes.
+  bool block_scaled = false;
 };
 
 struct MzeroOperation {

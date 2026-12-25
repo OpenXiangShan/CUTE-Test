@@ -21,7 +21,7 @@ module cute_vcs_tb_l2;
   wire  io_ctrl2top_amuCtrl_ready;
   logic  io_ctrl2top_amuCtrl_valid;
   logic [1:0] io_ctrl2top_amuCtrl_bits_op;
-  logic [149:0] io_ctrl2top_amuCtrl_bits_data;
+  logic [125:0] io_ctrl2top_amuCtrl_bits_data;
   wire  io_ctrl2top_mrelease_valid;
   wire  io_ctrl2top_mrelease_bits_msyncRd_0;
   wire  io_ctrl2top_mrelease_bits_msyncRd_1;
@@ -552,7 +552,7 @@ module cute_vcs_tb_l2;
   import "DPI-C" function void cute_vcs_l2_drive(
     output logic reset, output logic ctrl_reset,
     output logic amu_valid, output logic [1:0] amu_op,
-    output logic [149:0] amu_data,
+    output logic [125:0] amu_data,
     output logic tx_req_ready, output logic tx_rsp_ready,
     output logic tx_dat_ready,
     output logic rx_rsp_valid, output logic [4:0] rx_rsp_opcode,

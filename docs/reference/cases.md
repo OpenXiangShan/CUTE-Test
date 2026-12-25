@@ -56,22 +56,36 @@ Every operation requires a `type`. Add an optional `label` to identify a failing
 
 | `type` | Other required fields | Description |
 | --- | --- | --- |
-| `lsu` | `target` (`a`, `b`, or `acc`), `matrix`, `address` | Loads by default. Set `store: true` to store or `transpose: true` to transpose. `rows`, `columns`, and `stride` default to `128`, `64`, and `32`, respectively. The address and row stride are 48-bit values in bytes. `element_width` defaults to `0`. Encodings `0..3` select e8/e16/e32/e64, respectively. |
+| `lsu` | `target` (`a`, `b`, or `acc`), `matrix`, `address` | Loads by default. Set `store: true` to store or `transpose: true` to transpose. `rows`, `columns`, and `stride` default to `128`, `64`, and `32`, respectively. The address and row stride are 48-bit values in bytes. `element_width` defaults to `0`. Codes `0..3` select e8/e16/e32/e64, `4` selects scales, and `7` selects packed e4. Codes `5` and `6` are reserved. |
 | `mzero` | `matrix` | The low two bits select the physical register. Bit 2 selects the operand or accumulator register file. In the example, `4` clears accumulator `0`. |
-| `mma` | `source_a`, `source_b`, `destination` | `m`, `n`, and `k` default to `128`, `128`, and `64`, respectively. `source_a_type`, `source_b_type`, `destination_type`, and `rounding_mode` default to `0`. `is_fp` and `saturate` default to `false`. |
+| `mma` | `source_a`, `source_b`, `destination` | `m`, `n`, and `k` default to `128`, `128`, and `64`, respectively. `source_a_type`, `source_b_type`, `destination_type`, and `rounding_mode` default to `0`. `is_fp`, `saturate`, and `block_scaled` default to `false`. |
 | `release` | `sync_read` (`0..31`) | Selects the release bit. For example, `3` corresponds to mask `0x8`. |
-| `raw_amu_ctrl` | `op` (`0..3`), `words` (exactly 5 unsigned 32-bit integers) | Supplies a raw encoding for instructions without a corresponding high-level operation. [Golden](nemu.md) has limited support for raw operations. |
+| `raw_amu_ctrl` | `op` (`0..3`), `words` (exactly 4 unsigned 32-bit integers) | Supplies the 126-bit AMU data payload, least significant word first. `words[3]` must be at most `0x3fffffff`. [Golden](nemu.md) has limited support for raw operations. |
 
-Matrix indices range from `0..15`, dimensions from `0..511`, and element width, type, and rounding codes from `0..7`. For MXFP4 and MXFP8, you can set `scale_load` (default `false`) on `lsu` and `scale_compute_type` (`0..15`, default `0`) on both `lsu` and `mma`. See [partial_k33.json](../../stimuli/cases/mxfp4/partial_k33.json) for an example of loading scales and checking output boundaries.
+Matrix indices range from `0..15`, dimensions from `0..511`, and element width, type, and rounding codes from `0..7`. The encoder sends the dimensions and strides you specify.
 
-In the [MXFP8 example](../../stimuli/cases/mxfp8/precision_cancellation.json), `(scale_compute_type, source_a_type, source_b_type)` is `(7, 4, 4)` for E4M3 and `(8, 0, 0)` for E5M2. Scale loads for A and B use the same `scale_compute_type` as the MMA. Set `rows` to M for A and N for B. Set `columns` to `ceil(K / 32)` for both. Each scale occupies one E8M0 byte.
+### Block-scaled MMA
+
+Use `element_width: 4` for scale transfers to or from `a` and `b`. Both targets share the scale registers indexed by `matrix`. For both A and B scales, `rows` counts logical rows in the scale matrix and `columns` counts scales per row. Each scale takes one byte. Use `store: true` for scale writeback.
+
+Set `block_scaled: true` to set AMU data bit 53. Set both source types to the same code from the table, `is_fp: true` and `destination_type: 2` for FP32 output.
+
+| Format | `source_a_type` and `source_b_type` | Data `element_width` | Scale | Elements per scale |
+| --- | ---: | ---: | --- | ---: |
+| NVFP4 | 0 | 7 | E4M3 | 16 |
+| MXFP4 | 1 | 7 | E8M0 | 32 |
+| MXINT4 | 2 | 7 | E8M0 | 32 |
+| MXFP8 E5M2 | 3 | 0 | E8M0 | 32 |
+| MXFP8 E4M3 | 4 | 0 | E8M0 | 32 |
+
+See [partial_k33.json](../../stimuli/cases/mxfp4/partial_k33.json) for an MXFP4 MMA with K=33 and [precision_cancellation.json](../../stimuli/cases/mxfp8/precision_cancellation.json) for both MXFP8 formats.
 
 ### How stride, rows, and columns determine the layout
 
-- For A, `rows` is M and `columns` is K. The default memory layout has M rows of K elements each.
-- For B, `rows` is K and `columns` is N. The default memory layout has N rows of K elements each.
+- For A data, `rows` is M and `columns` is K. The default memory layout has M rows of K elements each.
+- For B data, `rows` is K and `columns` is N. The default memory layout has N rows of K elements each.
 - In both layouts, `stride` is the distance in bytes between the starts of consecutive rows. M, N, and K count elements. `element_width` determines how much space those elements occupy. With `transpose` enabled, the layout has K columns of M elements for A or N elements for B, filled one column at a time.
 
 ## MXFP4 writeback reference calculation
 
-In [`tools/mxfp4_expected_memory/`](../../tools/mxfp4_expected_memory/), `reference.py` computes FP32 result bit patterns using CUTE's E2M1/E8M0 rules. `test_reference.py` recomputes the expected writebacks in operation order for the cases in `stimuli/cases/mxfp4/` and compares them with each JSON file's `memory_expect`.
+In [`tools/mxfp4_expected_memory/`](../../tools/mxfp4_expected_memory/), `reference.py` computes E2M1/E8M0 dot products with FP32 round-to-nearest-even after each live 32-element block. `test_reference.py` uses each MMA's `m`, `n`, and `k` and checks every expected writeback byte in `stimuli/cases/mxfp4/`. Run it with `python3 -m unittest tools.mxfp4_expected_memory.test_reference`.

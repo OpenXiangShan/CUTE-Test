@@ -114,7 +114,8 @@ class Runner {
     put_scalar(amu_valid, amu_pending_ && !in_reset);
     const uint32_t op_word = amu_pending_ ? current_command_.op : 0;
     put_vector(amu_op, 1, &op_word, 1);
-    put_vector(amu_data, 5, current_command_.data.data(), current_command_.data.size());
+    put_vector(amu_data, current_command_.data.size(), current_command_.data.data(),
+               current_command_.data.size());
 
     activate_ready_matrix_response();
     put_scalar(matrix_valid, !in_reset && matrix_active_);

@@ -187,7 +187,8 @@ class Runner {
     put_scalar(amu_valid, issue);
     const uint32_t op = issue ? event_command_.op : 0;
     put_vector(amu_op, 1, &op, 1);
-    put_vector(amu_data, 5, issue ? event_command_.data.data() : nullptr,
+    put_vector(amu_data, event_command_.data.size(),
+               issue ? event_command_.data.data() : nullptr,
                issue ? event_command_.data.size() : 0);
 
     activate_matrix_response();
