@@ -12,6 +12,9 @@
     {"address": "0x720000", "pattern": [1, 2, 4, 8, 16, 32, 64, 128], "size": 65536}
   ],
   "operations": [
+    {"type": "mzero", "label": "zero-a2", "matrix": 2},
+    {"type": "mzero", "label": "zero-b3", "matrix": 3},
+    {"type": "mzero", "label": "zero-acc3", "matrix": 7},
     {"type": "lsu", "label": "load-a-one-row-wide-tf32", "target": "a", "matrix": 2, "address": "0x700000", "stride": 64, "rows": 1, "columns": 16, "element_width": 2},
     {"type": "lsu", "label": "load-b-one-column-wide-tf32", "target": "b", "matrix": 3, "address": "0x710000", "stride": 64, "rows": 16, "columns": 1, "element_width": 2},
     {"type": "lsu", "label": "load-c-one-row-block", "target": "acc", "matrix": 3, "address": "0x720000", "stride": 512, "rows": 8, "columns": 128, "element_width": 2},
