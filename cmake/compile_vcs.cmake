@@ -6,10 +6,6 @@ set(staged_rtl "${SIM_DIR}/rtl")
 file(REAL_PATH "${RTL_DIR}" source_rtl)
 
 set(policy_dir "${SOURCE_DIR}/src/vcs/policy")
-if(COVERAGE AND FSM_EXCLUSIONS)
-  include("${CMAKE_CURRENT_LIST_DIR}/vcs_fsm_policy.cmake")
-  cute_check_fsm_rtl("${policy_dir}" "${source_rtl}")
-endif()
 
 # VCS's csrc cache does not reliably track DPI header changes.
 file(REMOVE "${SIM_DIR}/simv")

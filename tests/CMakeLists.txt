@@ -47,8 +47,9 @@ add_test(NAME vcs_nonsynth_coverage_filter
     "${PROJECT_SOURCE_DIR}/src/vcs/policy/exclude_nonsynth_coverage.awk"
 )
 add_test(NAME vcs_fsm_exclusions
-  COMMAND "${CUTE_TEST_BASH}" "${CMAKE_CURRENT_SOURCE_DIR}/vcs/test_vcs_fsm_exclusions.sh"
-    "${PROJECT_SOURCE_DIR}/src/vcs/policy/fsm_exclusions.el"
+  COMMAND "${CMAKE_COMMAND}"
+    "-DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/vcs/fsm-test"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/vcs/test_fsm_exclusions.cmake"
 )
 add_test(NAME vcs_fsm_exclusion_tool
   COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/vcs/test_update_fsm_exclusions.py"

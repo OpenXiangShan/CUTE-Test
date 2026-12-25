@@ -72,7 +72,7 @@ make BACKEND=vcs coverage SUITE="shared vcs" CMAKE_ARGS=-DCUTE_VCS_FSM_EXCLUSION
 
 The [exclusion rules](../../src/vcs/policy/fsm_exclusions.el) remove two kinds of transitions: those triggered only by a runtime reset, and direct transitions from an active state to task initialization. The latter are unreachable because the controller accepts new tasks only when idle. Normal transitions back to idle after task completion still count. URG applies the rules through `-elfile` only when generating reports, preserving the raw VDBs.
 
-To prevent URG from silently ignoring stale rules, the [validation script](../../cmake/vcs_fsm_policy.cmake) checks all 6 affected RTL modules against the [SHA-256 manifest](../../src/vcs/policy/fsm_exclusions.sha256) before compilation and merging. A mismatch fails the target. **Review the rules and checksums after every RTL update.**
+At configuration and before merging, [CMake](../../cmake/vcs_fsm_policy.cmake) checks that the [SHA-256 manifest](../../src/vcs/policy/fsm_exclusions.sha256) matches exactly the modules listed in the `.el` file and their generated RTL. Changing only the rules or the exclusion option does not recompile the simulator. **Review the rules and checksums after every RTL update.**
 
 ### Update the FSM exclusions
 
@@ -113,11 +113,10 @@ urg -dir "$cov"/runs/*/test.vdb -hier src/vcs/policy/cute_coverage.hier \
 
 Compare `fsm-review/report/` and `fsm-review/filtered/`. URG should mark only the selected transitions as `Excluded`.
 
-**4. Apply the verified rules and rerun coverage.** If the expected transitions or totals changed, update the [policy test](../../tests/vcs/test_vcs_fsm_exclusions.sh) and [report checks](../../cmake/vcs_fsm_policy.cmake) first.
+**4. Apply the verified rules and rerun coverage.** Only the `.el` and `.sha256` files need updating.
 
 ```bash
 python3 tools/vcs/update_fsm_exclusions.py generate --output-dir src/vcs/policy
-bash tests/vcs/test_vcs_fsm_exclusions.sh src/vcs/policy/fsm_exclusions.el
 make BACKEND=vcs coverage SUITE="shared vcs scale int4" \
   CMAKE_ARGS=-DCUTE_VCS_FSM_EXCLUSIONS=ON
 ```
