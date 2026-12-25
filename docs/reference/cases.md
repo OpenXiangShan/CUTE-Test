@@ -4,15 +4,14 @@
 
 - `stimuli/cases/shared/`: General RTL sequences that run on both backends. This suite is registered by default.
 - `stimuli/cases/vcs/`: Interface control, self-checking events, and reset injection. Requires `BACKEND=vcs` and `TOP=TestTop`.
-- `stimuli/cases/mxfp4/`: Requires `TestTop` RTL with MXFP4 support.
-- `stimuli/cases/mxfp8/`: Requires RTL with `enableMxfp8Fp32` enabled.
+- `stimuli/cases/scale/`: Scale transfers and block-scaled MMA. `SUITE=scale` also runs the reset cases in `scale/vcs/` when `BACKEND=vcs` and `TOP=TestTop`.
 
-Set `CUTE_PATH` as described in the [quick start](../../README.md#quick-start). Use `SUITE` to select which suites to register, separating multiple names with spaces. When configuring CMake directly, use `-DCUTE_SUITE="shared;mxfp4"`. `BUILD_TESTING` controls the framework self-tests separately.
+Set `CUTE_PATH` as described in the [quick start](../../README.md#quick-start). Use `SUITE` to select which suites to register, separating multiple names with spaces. When configuring CMake directly, use `-DCUTE_SUITE="shared;scale"`. `BUILD_TESTING` controls the framework self-tests separately.
 
 ```bash
-make test SUITE="shared mxfp4"
+make test SUITE="shared scale"
 make BACKEND=vcs test SUITE="shared vcs"
-make BACKEND=vcs coverage SUITE="shared vcs mxfp4 mxfp8" JOBS=8
+make BACKEND=vcs coverage SUITE="shared vcs scale" JOBS=8
 make case CASE=stimuli/cases/shared/int_mma.json
 ```
 
@@ -68,24 +67,10 @@ Matrix indices range from `0..15`, dimensions from `0..511`, and element width, 
 
 Use `element_width: 4` for scale transfers to or from `a` and `b`. Both targets share the scale registers indexed by `matrix`. For both A and B scales, `rows` counts logical rows in the scale matrix and `columns` counts scales per row. Each scale takes one byte. Use `store: true` for scale writeback.
 
-Set `block_scaled: true` to set AMU data bit 53. Set both source types to the same code from the table, `is_fp: true` and `destination_type: 2` for FP32 output.
-
-| Format | `source_a_type` and `source_b_type` | Data `element_width` | Scale | Elements per scale |
-| --- | ---: | ---: | --- | ---: |
-| NVFP4 | 0 | 7 | E4M3 | 16 |
-| MXFP4 | 1 | 7 | E8M0 | 32 |
-| MXINT4 | 2 | 7 | E8M0 | 32 |
-| MXFP8 E5M2 | 3 | 0 | E8M0 | 32 |
-| MXFP8 E4M3 | 4 | 0 | E8M0 | 32 |
-
-See [partial_k33.json](../../stimuli/cases/mxfp4/partial_k33.json) for an MXFP4 MMA with K=33 and [precision_cancellation.json](../../stimuli/cases/mxfp8/precision_cancellation.json) for both MXFP8 formats.
+Set `block_scaled: true` to set AMU data bit 53. Use the same code (`0..4`) for `source_a_type` and `source_b_type`. For FP32 output, set `is_fp: true` and `destination_type: 2`. See [scale_group_switch.json](../../stimuli/cases/scale/scale_group_switch.json) for an example that changes the number of scale groups per row.
 
 ### How stride, rows, and columns determine the layout
 
 - For A data, `rows` is M and `columns` is K. The default memory layout has M rows of K elements each.
 - For B data, `rows` is K and `columns` is N. The default memory layout has N rows of K elements each.
 - In both layouts, `stride` is the distance in bytes between the starts of consecutive rows. M, N, and K count elements. `element_width` determines how much space those elements occupy. With `transpose` enabled, the layout has K columns of M elements for A or N elements for B, filled one column at a time.
-
-## MXFP4 writeback reference calculation
-
-In [`tools/mxfp4_expected_memory/`](../../tools/mxfp4_expected_memory/), `reference.py` computes E2M1/E8M0 dot products with FP32 round-to-nearest-even after each live 32-element block. `test_reference.py` uses each MMA's `m`, `n`, and `k` and checks every expected writeback byte in `stimuli/cases/mxfp4/`. Run it with `python3 -m unittest tools.mxfp4_expected_memory.test_reference`.

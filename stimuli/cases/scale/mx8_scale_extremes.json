@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "mx8-scale-extremes",
+  "description": "Reuse the same bytes as E5M2 and E4M3 with two independent E8M0 groups per 64-element row. The unscaled block sums are 12 and 20. Check zero rows, swapped exponent pairs, active NaN scale and the last row/column after an exponent sweep.",
+  "command_timeout": 4096,
+  "completion": {"release_mask": "0x8", "timeout": 50000},
+  "memory_init": [
+    {"address": "0x100000", "pattern": [0], "size": 512},
+    {"address": "0x100200", "pattern": [60, 56], "size": 7680},
+    {"address": "0x110000", "pattern": [60, 184], "size": 8192},
+    {"address": "0x120000", "pattern": [127, 127], "size": 16},
+    {"address": "0x120010", "pattern": [127, 128], "size": 16},
+    {"address": "0x120020", "pattern": [255, 127], "size": 16},
+    {"address": "0x120030", "pattern": [0, 254, 127, 129, 130, 124, 125, 129, 127, 128, 126, 127, 64, 192, 63, 191, 128], "size": 192},
+    {"address": "0x1200f0", "pattern": [129, 125], "size": 16},
+    {"address": "0x130000", "pattern": [126, 128], "size": 16},
+    {"address": "0x130010", "pattern": [128, 126], "size": 16},
+    {"address": "0x130020", "pattern": [254, 0, 129, 125, 31, 223, 1, 253, 126, 128, 127, 63, 191, 64, 192, 32, 222, 130, 124], "size": 208},
+    {"address": "0x1300f0", "pattern": [127, 127], "size": 16},
+    {"address": "0x200000", "pattern": [165], "size": 64},
+    {"address": "0x210000", "pattern": [165], "size": 64}
+  ],
+  "operations": [
+    {"type": "lsu", "target": "a", "matrix": 3, "address": "0x120000", "stride": 2, "rows": 128, "columns": 2, "element_width": 4},
+    {"type": "lsu", "target": "b", "matrix": 0, "address": "0x130000", "stride": 2, "rows": 128, "columns": 2, "element_width": 4},
+    {"type": "lsu", "target": "a", "matrix": 3, "address": "0x100000", "stride": 64, "rows": 128, "columns": 64},
+    {"type": "lsu", "target": "b", "matrix": 0, "address": "0x110000", "stride": 64, "rows": 64, "columns": 128},
+    {"type": "mzero", "matrix": 4},
+    {"type": "mma", "label": "mx-e5m2", "source_a": 3, "source_b": 0, "destination": 0, "source_a_type": 3, "source_b_type": 3, "destination_type": 2,
+     "is_fp": true, "block_scaled": true, "m": 128, "n": 128, "k": 64},
+    {"type": "lsu", "target": "acc", "matrix": 0, "store": true, "address": "0x200000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2},
+    {"type": "mzero", "matrix": 7},
+    {"type": "mma", "label": "mx-e4m3", "source_a": 3, "source_b": 0, "destination": 3, "source_a_type": 4, "source_b_type": 4, "destination_type": 2,
+     "is_fp": true, "block_scaled": true, "m": 128, "n": 128, "k": 64},
+    {"type": "lsu", "target": "acc", "matrix": 3, "store": true, "address": "0x210000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2},
+    {"type": "release", "sync_read": 3}
+  ],
+  "memory_expect": [
+    {"address": "0x200000", "bytes": [0, 0, 0, 0]},
+    {"address": "0x201000", "bytes": [0, 0, 88, 66]},
+    {"address": "0x201020", "bytes": [0, 0, 16, 66]},
+    {"address": "0x202000", "bytes": [0, 0, 192, 127]},
+    {"address": "0x20fffc", "bytes": [0, 0, 76, 66]},
+    {"address": "0x210000", "bytes": [0, 0, 0, 0]},
+    {"address": "0x211000", "bytes": [0, 0, 180, 66]},
+    {"address": "0x211020", "bytes": [0, 0, 112, 66]},
+    {"address": "0x212000", "bytes": [0, 0, 192, 127]},
+    {"address": "0x21fffc", "bytes": [0, 0, 170, 66]}
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "name": "scale-xor-roundtrip",
+  "description": "Exercise all four full 128x8 scale planes. Load two packed and two transposed (base offsets 13 and 61); check packed SS0 output across rows 63/64 and also transpose the first plane on store. Period 17 distinguishes adjacent rows, groups and beats.",
+  "command_timeout": 4096,
+  "completion": {"release_mask": "0x8", "timeout": 40000},
+  "memory_response_latency": 32,
+  "memory_response_source_delay": 1,
+  "memory_init": [
+    {"address": "0x100000", "pattern": [0, 255, 85, 170, 51, 204, 15, 240, 1, 254, 128, 127, 18, 237, 153, 102, 90], "size": 1024},
+    {"address": "0x110000", "pattern": [255, 85, 170, 51, 204, 15, 240, 1, 254, 128, 127, 18, 237, 153, 102, 90, 0], "size": 1024},
+    {"address": "0x12000d", "pattern": [85, 170, 51, 204, 15, 240, 1, 254, 128, 127, 18, 237, 153, 102, 90, 0, 255], "size": 1024},
+    {"address": "0x13003d", "pattern": [170, 51, 204, 15, 240, 1, 254, 128, 127, 18, 237, 153, 102, 90, 0, 255, 85], "size": 1024},
+    {"address": "0x240400", "pattern": [165], "size": 64}
+  ],
+  "operations": [
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x100000", "stride": 8, "rows": 128, "columns": 8, "element_width": 4},
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x110000", "stride": 8, "rows": 128, "columns": 8, "element_width": 4},
+    {"type": "lsu", "target": "a", "matrix": 2, "address": "0x12000d", "stride": 128, "rows": 128, "columns": 8, "element_width": 4, "transpose": true},
+    {"type": "lsu", "target": "b", "matrix": 3, "address": "0x13003d", "stride": 128, "rows": 128, "columns": 8, "element_width": 4, "transpose": true},
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x200000", "stride": 8, "rows": 128, "columns": 8, "element_width": 4, "store": true},
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x210000", "stride": 8, "rows": 128, "columns": 8, "element_width": 4, "store": true},
+    {"type": "lsu", "target": "a", "matrix": 2, "address": "0x220000", "stride": 8, "rows": 128, "columns": 8, "element_width": 4, "store": true},
+    {"type": "lsu", "target": "b", "matrix": 3, "address": "0x230000", "stride": 8, "rows": 128, "columns": 8, "element_width": 4, "store": true},
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x240000", "stride": 128, "rows": 128, "columns": 8, "element_width": 4, "store": true, "transpose": true},
+    {"type": "release", "sync_read": 3}
+  ],
+  "memory_expect": [
+    {"address": "0x200000", "bytes": [0, 255, 85, 170, 51, 204, 15, 240]},
+    {"address": "0x2001f8", "bytes": [127, 18, 237, 153, 102, 90, 0, 255]},
+    {"address": "0x200200", "bytes": [85, 170, 51, 204, 15, 240, 1, 254]},
+    {"address": "0x2003f8", "bytes": [237, 153, 102, 90, 0, 255, 85, 170]},
+    {"address": "0x210000", "bytes": [255, 85, 170, 51, 204, 15, 240, 1]},
+    {"address": "0x2101f8", "bytes": [18, 237, 153, 102, 90, 0, 255, 85]},
+    {"address": "0x210200", "bytes": [170, 51, 204, 15, 240, 1, 254, 128]},
+    {"address": "0x2103f8", "bytes": [153, 102, 90, 0, 255, 85, 170, 51]},
+    {"address": "0x220000", "bytes": [85, 127, 170, 18, 51, 237, 204, 153]},
+    {"address": "0x2201f8", "bytes": [153, 15, 102, 240, 90, 1, 0, 254]},
+    {"address": "0x220200", "bytes": [102, 240, 90, 1, 0, 254, 255, 128]},
+    {"address": "0x2203f8", "bytes": [128, 85, 127, 170, 18, 51, 237, 204]},
+    {"address": "0x230000", "bytes": [170, 18, 51, 237, 204, 153, 15, 102]},
+    {"address": "0x2301f8", "bytes": [102, 240, 90, 1, 0, 254, 255, 128]},
+    {"address": "0x230200", "bytes": [90, 1, 0, 254, 255, 128, 85, 127]},
+    {"address": "0x2303f8", "bytes": [127, 170, 18, 51, 237, 204, 153, 15]},
+    {"address": "0x240000", "bytes": [0, 1, 90, 240, 102, 15, 153, 204]},
+    {"address": "0x240078", "bytes": [1, 90, 240, 102, 15, 153, 204, 237]},
+    {"address": "0x240080", "bytes": [255, 254, 0, 1, 90, 240, 102, 15]},
+    {"address": "0x2403f8", "bytes": [102, 15, 153, 204, 237, 51, 18, 170]},
+    {"address": "0x240400", "bytes": [165, 165, 165, 165]}
+  ]
+}

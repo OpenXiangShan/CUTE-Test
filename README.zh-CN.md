@@ -71,7 +71,7 @@ make BACKEND=vcs ctrl-workloads
 | --- | --- | --- |
 | `BACKEND` | `verilator` | 选择 `verilator` 或 `vcs`。两个后端都在当前主机运行。 |
 | `TOP` | `TestTop` | `TestTop` 使用 TileLink，`TestTopWithL2` 使用 CHI，后者需要对应的 `TestTopWithL2.scala`。 |
-| `SUITE` | `shared` | 选择 [RTL 套件](docs/reference/cases.md)，多个名称用空格分隔，如 `SUITE="shared mxfp4"`。 |
+| `SUITE` | `shared` | 选择 [RTL 套件](docs/reference/cases.md)，多个名称用空格分隔，如 `SUITE="shared scale"`。 |
 | `JOBS` | `8` | 控制编译和 CTest 并行度。共享主机上可按内存和许可证数量调低。 |
 | `BUILD_TYPE` | `Release` | 设置 CMake 构建类型，调试时可设为 `Debug`。 |
 | `BUILD_TESTING` | `OFF` | `ON` 额外启用框架自测，需要 Python 3.7 或更新版本，GoogleTest 可选。此开关不影响 RTL 套件。 |

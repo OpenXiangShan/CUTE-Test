@@ -73,7 +73,7 @@ make BACKEND=vcs ctrl-workloads
 | --- | --- | --- |
 | `BACKEND` | `verilator` | Choose `verilator` or `vcs`. Both run on the current host. |
 | `TOP` | `TestTop` | `TestTop` uses TileLink. `TestTopWithL2` uses CHI and requires the corresponding `TestTopWithL2.scala`. |
-| `SUITE` | `shared` | Select [RTL suites](docs/reference/cases.md). Separate multiple names with spaces, e.g. `SUITE="shared mxfp4"`. |
+| `SUITE` | `shared` | Select [RTL suites](docs/reference/cases.md). Separate multiple names with spaces, e.g. `SUITE="shared scale"`. |
 | `JOBS` | `8` | Set parallelism for compilation and CTest. On shared hosts, lower this value to fit the available memory and license count. |
 | `BUILD_TYPE` | `Release` | Set the CMake build type. Use `Debug` for debugging. |
 | `BUILD_TESTING` | `OFF` | `ON` also enables framework self-tests. These require Python 3.7 or later. GoogleTest is optional. This setting leaves the RTL suites unchanged. |

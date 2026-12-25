@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "mx4-compact-scales",
+  "description": "Reuse the same full tiles as MXINT4 (signed nibble / 4) and MXFP4 (E2M1). Both loaders unpack 16 rows of four E8M0 scales per beat. Read back compact A and padded B scales, then check zero rows and finite dots for both decodes.",
+  "command_timeout": 4096,
+  "completion": {"release_mask": "0x8", "timeout": 50000},
+  "memory_init": [
+    {"address": "0x100000", "pattern": [0], "size": 512},
+    {"address": "0x100200", "pattern": [34, 85, 170, 0, 122, 182, 205, 78, 248, 238, 152, 36, 210, 58, 27, 111, 230], "size": 7680},
+    {"address": "0x110000", "pattern": [52, 239, 34, 68, 109, 112, 120], "size": 8192},
+    {"address": "0x120000", "pattern": [127, 128, 126, 129, 125, 127, 130], "size": 512},
+    {"address": "0x130000", "pattern": [129, 127, 126, 124, 128, 126, 127, 125, 130], "size": 512},
+    {"address": "0x200000", "pattern": [165], "size": 64},
+    {"address": "0x210000", "pattern": [165], "size": 64}
+  ],
+  "operations": [
+    {"type": "lsu", "target": "a", "matrix": 2, "address": "0x120000", "stride": 4, "rows": 128, "columns": 4, "element_width": 4},
+    {"type": "lsu", "target": "b", "matrix": 3, "address": "0x130000", "stride": 4, "rows": 128, "columns": 4, "element_width": 4},
+    {"type": "lsu", "target": "a", "matrix": 2, "address": "0x100000", "stride": 64, "rows": 128, "columns": 128, "element_width": 7},
+    {"type": "lsu", "target": "b", "matrix": 3, "address": "0x110000", "stride": 64, "rows": 128, "columns": 128, "element_width": 7},
+    {"type": "lsu", "target": "a", "matrix": 2, "address": "0x300000", "stride": 4, "rows": 128, "columns": 4, "element_width": 4, "store": true},
+    {"type": "lsu", "target": "b", "matrix": 3, "address": "0x310000", "stride": 64, "rows": 128, "columns": 4, "element_width": 4, "store": true},
+    {"type": "mzero", "matrix": 5},
+    {"type": "mma", "label": "mxint4", "source_a": 2, "source_b": 3, "destination": 1, "source_a_type": 2, "source_b_type": 2, "destination_type": 2,
+     "block_scaled": true, "is_fp": true, "m": 128, "n": 128, "k": 128},
+    {"type": "lsu", "target": "acc", "matrix": 1, "address": "0x200000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2, "store": true},
+    {"type": "mzero", "matrix": 6},
+    {"type": "mma", "label": "mxfp4", "source_a": 2, "source_b": 3, "destination": 2, "source_a_type": 1, "source_b_type": 1, "destination_type": 2,
+     "block_scaled": true, "is_fp": true, "m": 128, "n": 128, "k": 128},
+    {"type": "lsu", "target": "acc", "matrix": 2, "address": "0x210000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2, "store": true},
+    {"type": "release", "sync_read": 3}
+  ],
+  "memory_expect": [
+    {"address": "0x300000", "bytes": [127, 128, 126, 129]},
+    {"address": "0x30003c", "bytes": [125, 127, 130, 127, 128, 126, 129, 125]},
+    {"address": "0x3001fc", "bytes": [125, 127, 130, 127]},
+    {"address": "0x310000", "bytes": [129, 127, 126, 124]},
+    {"address": "0x3103c0", "bytes": [127, 125, 130, 129]},
+    {"address": "0x310400", "bytes": [127, 126, 124, 128]},
+    {"address": "0x311fc0", "bytes": [128, 126, 127, 125]},
+    {"address": "0x200000", "bytes": [0, 0, 0, 0]},
+    {"address": "0x201000", "bytes": [0, 0, 236, 63, 0, 160, 162, 193, 0, 0, 13, 194, 0, 56, 145, 65]},
+    {"address": "0x208100", "bytes": [0, 64, 93, 65, 0, 192, 165, 193, 0, 20, 179, 65, 0, 224, 23, 193]},
+    {"address": "0x20fff0", "bytes": [0, 128, 84, 193, 0, 80, 16, 194, 0, 0, 236, 63, 0, 160, 162, 193]},
+    {"address": "0x210000", "bytes": [0, 0, 0, 0]},
+    {"address": "0x211000", "bytes": [0, 200, 48, 67, 0, 112, 104, 195, 0, 192, 254, 66, 0, 176, 85, 67]},
+    {"address": "0x218100", "bytes": [0, 160, 254, 195, 0, 0, 216, 195, 0, 0, 32, 65, 0, 132, 222, 68]},
+    {"address": "0x21fff0", "bytes": [0, 0, 234, 194, 0, 0, 27, 67, 0, 200, 48, 67, 0, 112, 104, 195]}
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "name": "nvfp4-int4-switch",
+  "description": "Switch I4 to NVFP4 and back without reloading TR. 0x77 and 0xff mean +7 and -1 for I4, +6 and -6 for E2M1. Sweep E4M3 mantissas; corner scales of 1.875 give +/-16200. Clear C0 between formats.",
+  "command_timeout": 4096,
+  "completion": {"release_mask": "0x8", "timeout": 50000},
+  "memory_init": [
+    {"address": "0x100000", "pattern": [119], "size": 4096},
+    {"address": "0x101000", "pattern": [255], "size": 4096},
+    {"address": "0x110000", "pattern": [119], "size": 8192},
+    {"address": "0x120000", "pattern": [63], "size": 64},
+    {"address": "0x120040", "pattern": [57, 58, 59, 60, 61, 62, 63, 55, 53, 51, 47, 71, 69, 67, 65, 63, 54], "size": 896},
+    {"address": "0x1203c0", "pattern": [63], "size": 64},
+    {"address": "0x130000", "pattern": [63], "size": 64},
+    {"address": "0x130040", "pattern": [63, 61, 59, 57, 55, 53, 51, 49, 47, 45, 43, 41, 70, 68, 66, 64, 62, 60, 58], "size": 896},
+    {"address": "0x1303c0", "pattern": [63], "size": 64}
+  ],
+  "operations": [
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x100000", "rows": 128, "columns": 128, "stride": 64, "element_width": 7},
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x110000", "rows": 128, "columns": 128, "stride": 64, "element_width": 7},
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x120000", "rows": 128, "columns": 8, "stride": 8, "element_width": 4},
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x130000", "rows": 128, "columns": 8, "stride": 8, "element_width": 4},
+    {"type": "mzero", "matrix": 4},
+    {"type": "mma", "source_a": 0, "source_b": 1, "destination": 0, "destination_type": 2, "m": 128, "n": 128, "k": 128, "source_a_type": 7, "source_b_type": 7},
+    {"type": "lsu", "target": "acc", "matrix": 0, "address": "0x200000", "rows": 128, "columns": 128, "stride": 512, "element_width": 2, "store": true},
+    {"type": "mzero", "matrix": 4},
+    {"type": "mma", "source_a": 0, "source_b": 1, "destination": 0, "destination_type": 2, "m": 128, "n": 128, "k": 128, "source_a_type": 0, "source_b_type": 0, "is_fp": true, "block_scaled": true},
+    {"type": "lsu", "target": "acc", "matrix": 0, "address": "0x210000", "rows": 128, "columns": 128, "stride": 512, "element_width": 2, "store": true},
+    {"type": "mzero", "matrix": 4},
+    {"type": "mma", "source_a": 0, "source_b": 1, "destination": 0, "destination_type": 2, "m": 128, "n": 128, "k": 128, "source_a_type": 7, "source_b_type": 7},
+    {"type": "lsu", "target": "acc", "matrix": 0, "address": "0x220000", "rows": 128, "columns": 128, "stride": 512, "element_width": 2, "store": true},
+    {"type": "release", "sync_read": 3}
+  ],
+  "memory_expect": [
+    {"address": "0x200000", "bytes": [128, 24, 0, 0]},
+    {"address": "0x207efc", "bytes": [128, 24, 0, 0]},
+    {"address": "0x208100", "bytes": [128, 252, 255, 255]},
+    {"address": "0x20fffc", "bytes": [128, 252, 255, 255]},
+    {"address": "0x210000", "bytes": [0, 32, 125, 70]},
+    {"address": "0x217efc", "bytes": [0, 242, 133, 69]},
+    {"address": "0x218100", "bytes": [0, 255, 85, 198]},
+    {"address": "0x21fffc", "bytes": [0, 32, 125, 198]},
+    {"address": "0x220000", "bytes": [128, 24, 0, 0]},
+    {"address": "0x227efc", "bytes": [128, 24, 0, 0]},
+    {"address": "0x228100", "bytes": [128, 252, 255, 255]},
+    {"address": "0x22fffc", "bytes": [128, 252, 255, 255]}
+  ]
+}

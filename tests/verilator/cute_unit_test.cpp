@@ -811,8 +811,7 @@ TEST(CuteSequence, AllRegisteredCasesPassStrictParsing) {
   EXPECT_GE(parse_suite("shared"), 6u);
   EXPECT_GT(parse_suite("vcs"), 0u);
   EXPECT_GT(parse_suite("int4"), 0u);
-  EXPECT_GT(parse_suite("mxfp4"), 0u);
-  EXPECT_GT(parse_suite("mxfp8"), 0u);
+  EXPECT_GT(parse_suite("scale"), 0u);
 }
 
 TEST(CuteSequence, StrictJsonParserRejectsUnknownFields) {

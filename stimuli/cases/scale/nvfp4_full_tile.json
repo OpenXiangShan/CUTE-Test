@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "name": "nvfp4-full-tile",
+  "description": "128x128x128 NVFP4 with independent 17/19-byte E2M1 periods and 13/11-byte E4M3 scale periods. Sweep both nibble exponents on every PE and suppress individual 16-element blocks with zero scales. Check exact FP32 dots on both sides of the scale bank boundary.",
+  "command_timeout": 4096,
+  "completion": {"release_mask": "0x8", "timeout": 40000},
+  "memory_init": [
+    {"address": "0x100000", "pattern": [0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255, 18], "size": 8192},
+    {"address": "0x110000", "pattern": [112, 97, 82, 67, 52, 37, 22, 7, 143, 158, 173, 188, 203, 218, 233, 248, 151, 69, 239], "size": 8192},
+    {"address": "0x120000", "pattern": [56, 64, 48, 60, 52, 0, 40, 68, 32, 62, 58, 46, 59], "size": 1024},
+    {"address": "0x130000", "pattern": [62, 56, 64, 0, 56, 48, 68, 52, 54, 58, 40], "size": 1024}
+  ],
+  "operations": [
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x100000", "stride": 64, "rows": 128, "columns": 128, "element_width": 7},
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x110000", "stride": 64, "rows": 128, "columns": 128, "element_width": 7},
+    {"type": "lsu", "target": "a", "matrix": 0, "address": "0x120000", "stride": 8, "rows": 128, "columns": 8, "element_width": 4},
+    {"type": "lsu", "target": "b", "matrix": 1, "address": "0x130000", "stride": 8, "rows": 128, "columns": 8, "element_width": 4},
+    {"type": "mzero", "matrix": 4},
+    {"type": "mma", "label": "nvfp4-e4m3", "source_a": 0, "source_b": 1, "destination": 0, "source_a_type": 0, "source_b_type": 0, "destination_type": 2,
+     "is_fp": true, "block_scaled": true, "m": 128, "n": 128, "k": 128},
+    {"type": "lsu", "target": "acc", "matrix": 0, "address": "0x200000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2, "store": true},
+    {"type": "release", "sync_read": 3}
+  ],
+  "memory_expect": [
+    {"address": "0x200000", "bytes": [0, 224, 213, 67, 0, 96, 97, 195, 0, 48, 114, 194, 0, 23, 198, 67, 0, 148, 61, 196, 0, 220, 77, 67, 0, 146, 153, 67, 0, 114, 15, 196]},
+    {"address": "0x200fe0", "bytes": [128, 140, 188, 67, 0, 160, 142, 67, 128, 196, 10, 196, 0, 196, 127, 67, 0, 4, 12, 194, 0, 76, 162, 195, 0, 245, 151, 67, 0, 143, 68, 195]},
+    {"address": "0x207ee0", "bytes": [0, 106, 136, 195, 0, 98, 62, 67, 0, 32, 7, 68, 128, 12, 186, 195, 0, 39, 205, 67, 0, 72, 55, 195, 0, 173, 133, 195, 64, 174, 21, 68]},
+    {"address": "0x208100", "bytes": [0, 176, 207, 195, 0, 159, 142, 67, 0, 186, 121, 195, 0, 88, 126, 194, 128, 58, 132, 67, 0, 234, 251, 195, 0, 60, 19, 67, 0, 188, 134, 66]},
+    {"address": "0x20ffe0", "bytes": [0, 234, 79, 67, 0, 4, 167, 195, 0, 192, 51, 193, 0, 220, 41, 67, 0, 6, 152, 195, 0, 12, 101, 67, 0, 228, 43, 195, 0, 188, 1, 196]}
+  ]
+}
