@@ -21,6 +21,12 @@ endif()
 set(core_dir "${PROJECT_SOURCE_DIR}/src/core")
 set(scripts "${PROJECT_SOURCE_DIR}/cmake")
 set(policy_dir "${CMAKE_CURRENT_SOURCE_DIR}/policy")
+# Check early, but keep URG-only settings out of the simulator build inputs.
+if(CUTE_COVERAGE AND CUTE_VCS_FSM_EXCLUSIONS)
+  include("${scripts}/vcs_fsm_policy.cmake")
+  cute_check_fsm_rtl("${policy_dir}" "${CUTE_RTL_DIR}")
+endif()
+
 file(GLOB_RECURSE rtl_inputs LIST_DIRECTORIES false CONFIGURE_DEPENDS
   "${CUTE_RTL_DIR}/*.sv" "${CUTE_RTL_DIR}/*.v" "${CUTE_RTL_DIR}/*.svh" "${CUTE_RTL_DIR}/*.vh")
 file(GLOB dpi_headers LIST_DIRECTORIES false CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*.h")
@@ -49,14 +55,11 @@ function(cute_add_vcs_simulator target sim_dir control_mode)
   set(policy_inputs)
   if(CUTE_COVERAGE)
     list(APPEND policy_inputs "${policy_dir}/cute_coverage.hier" "${policy_dir}/exclude_nonsynth_coverage.awk")
-    if(CUTE_VCS_FSM_EXCLUSIONS)
-      list(APPEND policy_inputs "${policy_dir}/fsm_exclusions.el" "${policy_dir}/fsm_exclusions.sha256")
-    endif()
   endif()
 
   # Track command changes with both Makefile and Ninja generators.
   string(JOIN "\n" compile_config "${CUTE_VCS}" "${CMAKE_CXX_COMPILER}" "${CUTE_RTL_DIR}"
-    "${CUTE_VCS_JOBS}" "${CUTE_RTL_PRINTF}" "${CUTE_COVERAGE}" "${CUTE_VCS_FSM_EXCLUSIONS}"
+    "${CUTE_VCS_JOBS}" "${CUTE_RTL_PRINTF}" "${CUTE_COVERAGE}"
     "${CUTE_VCS_AWK}" "${control_mode}" "${testbench}" "${rtl_inputs}" "${dpi_sources}")
   set(config_file "${sim_dir}/compile.flags")
   file(CONFIGURE OUTPUT "${config_file}" CONTENT "${compile_config}\n" @ONLY)
@@ -67,11 +70,11 @@ function(cute_add_vcs_simulator target sim_dir control_mode)
       "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DRTL_DIR=${CUTE_RTL_DIR}" "-DSIM_DIR=${sim_dir}"
       "-DTESTBENCH=${testbench}" "-DTOP=${testbench_top}" "-DDPI_SOURCES=${dpi_sources}"
       "-DRTL_PRINTF=${CUTE_RTL_PRINTF}" "-DCOVERAGE=${CUTE_COVERAGE}" "-DAWK=${CUTE_VCS_AWK}"
-      "-DFSM_EXCLUSIONS=${CUTE_VCS_FSM_EXCLUSIONS}" "-DNEMU_CTRL=${control_mode}"
+      "-DNEMU_CTRL=${control_mode}"
       -P "${scripts}/compile_vcs.cmake"
     DEPENDS "${config_file}" "${rtl_filelist}" ${rtl_inputs} "${testbench}" ${dpi_sources}
       ${dpi_headers} ${policy_inputs} "${CUTE_VCS}" "${CMAKE_CXX_COMPILER}"
-      "${scripts}/compile_vcs.cmake" "${scripts}/vcs_fsm_policy.cmake"
+      "${scripts}/compile_vcs.cmake"
     COMMENT "Building ${target} (${CUTE_TEST_TOP})"
     VERBATIM
   )
@@ -89,7 +92,7 @@ if(CUTE_COVERAGE)
 
   add_custom_target(cute_coverage
     COMMAND "${CMAKE_COMMAND}"
-      "-DURG=${CUTE_URG}" "-DAWK=${CUTE_VCS_AWK}"
+      "-DURG=${CUTE_URG}"
       "-DPOLICY_DIR=${policy_dir}" "-DFSM_EXCLUSIONS=${CUTE_VCS_FSM_EXCLUSIONS}"
       "-DRTL_DIR=${CUTE_RTL_DIR}" "-DSIM_DIR=${PROJECT_BINARY_DIR}"
       -P "${scripts}/merge_vcs_coverage.cmake"

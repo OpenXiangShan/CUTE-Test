@@ -17,7 +17,4 @@ execute_process(COMMAND "${URG}" ${args} -report "${report}" COMMAND_ERROR_IS_FA
 if(NOT EXISTS "${report}/dashboard.html")
   message(FATAL_ERROR "URG did not write '${report}/dashboard.html'.")
 endif()
-if(FSM_EXCLUSIONS)
-  cute_check_fsm_report("${report}" "${AWK}")
-endif()
 message(STATUS "VCS coverage report: ${report}/dashboard.html")
