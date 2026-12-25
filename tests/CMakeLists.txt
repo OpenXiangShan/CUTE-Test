@@ -50,6 +50,9 @@ add_test(NAME vcs_fsm_exclusions
   COMMAND "${CUTE_TEST_BASH}" "${CMAKE_CURRENT_SOURCE_DIR}/vcs/test_vcs_fsm_exclusions.sh"
     "${PROJECT_SOURCE_DIR}/src/vcs/policy/fsm_exclusions.el"
 )
+add_test(NAME vcs_fsm_exclusion_tool
+  COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/vcs/test_update_fsm_exclusions.py"
+)
 add_test(NAME vcs_run_case
   COMMAND "${CMAKE_COMMAND}" "-DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/vcs/runner-test"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/vcs/test_run_case.cmake"

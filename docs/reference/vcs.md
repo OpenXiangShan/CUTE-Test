@@ -76,36 +76,51 @@ To prevent URG from silently ignoring stale rules, the [validation script](../..
 
 ### Update the FSM exclusions
 
-After updating the RTL, run coverage once with FSM exclusions disabled on a host with VCS and its license configured. This gives you the FSM information and complete VDB for the current RTL:
+**1. Export the current FSMs.** Run the [tool](../../tools/vcs/update_fsm_exclusions.py) from the repository root on a licensed VCS host with Python 3 and `awk`.
+
+If `build/vcs-coverage/fsm-review/` already contains the current FSM dump and report, skip to step 2. Move any older review directory aside before exporting.
 
 ```bash
 make rtl-force
-make BACKEND=vcs coverage SUITE="shared vcs" \
+make BACKEND=vcs coverage SUITE="shared vcs scale int4" \
   CMAKE_ARGS=-DCUTE_VCS_FSM_EXCLUSIONS=OFF
+python3 tools/vcs/update_fsm_exclusions.py export
 ```
 
-Use the data from this run in `build/vcs-coverage/` to export a new FSM exclusion template from VCS/Verdi. Compare it with `template.vdb/snps/coverage/db/shape/fsm.verilog.generated_config.txt` and the URG report. Manually verify which transitions fall outside the target workload. Keep the tool-generated module and FSM checksum fields and add only reviewed transitions to the `.el` file. Do not automatically exclude every missed transition. Use `generated_config.txt` to inspect the detected FSMs and transitions. URG requires a separate `.el` file.
-
-The new template supplies the VCS/URG `CHECKSUM` for each module in the `.el` file. Compute `fsm_exclusions.sha256` from the corresponding generated RTL in `build/rtl/`:
+**2. Review the transitions.** Compare the export with the checked-in rules and create a checklist:
 
 ```bash
-(
-  cd build/rtl
-  awk '/^MODULE: / { print $2 ".sv" }' \
-    ../../src/vcs/policy/fsm_exclusions.el |
-    sort -u |
-    xargs sha256sum
-) > src/vcs/policy/fsm_exclusions.sha256
+python3 tools/vcs/update_fsm_exclusions.py diff --write-review
 ```
 
-Confirm that the manifest and `.el` file list exactly the same modules, then rerun coverage with the rules enabled:
+Open `build/vcs-coverage/fsm-review/review.txt`. Check each proposed exclusion against the indicated line in `build/vcs-coverage/rtl/<module>.sv`. A missed transition may need a test.
+
+For approved exclusions, change `[ ]` to `[x]` and add a reason after `|`. Leave everything else unchanged.
+
+```text
+[x] Example/state/2->1                           missed  L260    | Only idle can accept a new task.
+```
+
+**3. Verify the candidate rules.** Generate `fsm_exclusions.el` and `fsm_exclusions.sha256` under `fsm-review/candidate/`, then reuse the existing VDBs:
 
 ```bash
-make BACKEND=vcs coverage SUITE="shared vcs" \
+python3 tools/vcs/update_fsm_exclusions.py generate
+cov=build/vcs-coverage
+urg -dir "$cov"/runs/*/test.vdb -hier src/vcs/policy/cute_coverage.hier \
+  -metric fsm -elfile "$cov/fsm-review/candidate/fsm_exclusions.el" \
+  -report "$cov/fsm-review/filtered"
+```
+
+Compare `fsm-review/report/` and `fsm-review/filtered/`. URG should mark only the selected transitions as `Excluded`.
+
+**4. Apply the verified rules and rerun coverage.** If the expected transitions or totals changed, update the [policy test](../../tests/vcs/test_vcs_fsm_exclusions.sh) and [report checks](../../cmake/vcs_fsm_policy.cmake) first.
+
+```bash
+python3 tools/vcs/update_fsm_exclusions.py generate --output-dir src/vcs/policy
+bash tests/vcs/test_vcs_fsm_exclusions.sh src/vcs/policy/fsm_exclusions.el
+make BACKEND=vcs coverage SUITE="shared vcs scale int4" \
   CMAKE_ARGS=-DCUTE_VCS_FSM_EXCLUSIONS=ON
 ```
-
-If the number of modules, FSMs, or excluded transitions changes, update the corresponding count checks in the FSM policy tests and reports.
 
 ## NEMU interface
 
