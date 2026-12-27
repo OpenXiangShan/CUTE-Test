@@ -12,7 +12,7 @@ endif()
 
 cmake_path(GET CMAKE_CURRENT_LIST_DIR PARENT_PATH source_dir)
 set(nemu_build "${source_dir}/third_party/NEMU/build")
-set(nemu_golden_library "${nemu_build}/riscv64-nemu-golden-so")
+set(nemu_golden_library "${source_dir}/third_party/riscv64-nemu-golden-so")
 set(nemu_ctrl_library "${nemu_build}/riscv64-nemu-interpreter-so")
 
 function(nemu_input variable override target)

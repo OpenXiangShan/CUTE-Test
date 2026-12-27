@@ -71,12 +71,17 @@ if(GTest_FOUND)
     target_include_directories(cute_fake_nemu_${mode} PRIVATE "${PROJECT_SOURCE_DIR}/include")
   endforeach()
 
+  # Keep a provider without the optional symbols for v1 compatibility coverage.
+  add_library(cute_fake_golden_extended SHARED nemu/fake_nemu_golden_model.cpp)
+  target_include_directories(cute_fake_golden_extended PRIVATE "${PROJECT_SOURCE_DIR}/include")
+  target_compile_definitions(cute_fake_golden_extended PRIVATE CUTE_FAKE_GOLDEN_EXTENSIONS)
   add_executable(cute_nemu_golden_tests nemu/nemu_golden_model_test.cpp)
   target_link_libraries(cute_nemu_golden_tests PRIVATE cute_nemu_golden GTest::gtest_main)
   target_compile_definitions(cute_nemu_golden_tests PRIVATE
     "CUTE_TEST_FAKE_GOLDEN_MODEL=\"$<TARGET_FILE:cute_fake_nemu_golden>\""
+    "CUTE_TEST_EXTENDED_GOLDEN_MODEL=\"$<TARGET_FILE:cute_fake_golden_extended>\""
     "CUTE_TEST_DATA_DIRECTORY=\"${PROJECT_SOURCE_DIR}/tests/data\"")
-  add_dependencies(cute_nemu_golden_tests cute_fake_nemu_golden)
+  add_dependencies(cute_nemu_golden_tests cute_fake_nemu_golden cute_fake_golden_extended)
   add_test(NAME nemu_golden_wrapper COMMAND cute_nemu_golden_tests --gtest_filter=-NemuGoldenReference.*)
   add_test(NAME nemu.golden.provider COMMAND "${CMAKE_COMMAND}"
     "-DGOLDEN_SELFTEST=$<TARGET_FILE:cute_nemu_golden_tests>"

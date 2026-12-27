@@ -66,13 +66,23 @@ std::string operation_prefix(const SequenceOperation& operation,
   return message.str();
 }
 
-bool validate_operation(const SequenceOperation& operation,
+bool validate_operation(const SequenceOperation& operation, uint64_t capabilities, GoldenMode mode,
                         const std::string& prefix, std::string* error) {
   constexpr uint64_t kMaximumAddress = (uint64_t{1} << 48) - 1;
   switch (operation.kind) {
     case SequenceOperationKind::kLsu:
-      if (operation.lsu.element_width == LsuOperation::kScaleWidth) {
+      if (mode == GoldenMode::kTestTopWithL2 && operation.lsu.element_width == LsuOperation::kScaleWidth) {
+        set_error(error, prefix + " TestTopWithL2 does not enable scale transfers");
+        return false;
+      }
+      if (operation.lsu.element_width == LsuOperation::kScaleWidth &&
+          !(capabilities & CUTE_NEMU_GOLDEN_CAP_SCALE_LSU)) {
         set_error(error, prefix + " scale transfers are not supported by NEMU Golden");
+        return false;
+      }
+      if (operation.lsu.element_width == 7 &&
+          !(capabilities & CUTE_NEMU_GOLDEN_CAP_PACKED_E4)) {
+        set_error(error, prefix + " provider does not support packed e4 transfers");
         return false;
       }
       if (operation.lsu.address > kMaximumAddress) {
@@ -97,9 +107,28 @@ bool validate_operation(const SequenceOperation& operation,
       set_error(error, prefix + " contains an invalid matrix target");
       return false;
     case SequenceOperationKind::kMma:
-      if (operation.mma.block_scaled) {
+      if (mode == GoldenMode::kTestTopWithL2 &&
+          (operation.mma.block_scaled || (operation.mma.is_fp ? operation.mma.source_a_type == 6
+                                                             : (operation.mma.source_a_type & 3) == 3))) {
+        set_error(error, prefix + " TestTopWithL2 does not enable block-scaled, TF32 or INT4 MMA");
+        return false;
+      }
+      if (operation.mma.block_scaled && !(capabilities & CUTE_NEMU_GOLDEN_CAP_SCALED_MMA)) {
         set_error(error, prefix + " block-scaled MMA is not supported by NEMU Golden");
         return false;
+      }
+      // Legacy v1 providers have no capability query. Preserve their existing
+      // ordinary MMA dispatch and let the provider report unsupported types.
+      if (capabilities && !operation.mma.block_scaled) {
+        if (operation.mma.is_fp && !(capabilities & CUTE_NEMU_GOLDEN_CAP_FLOAT_MMA)) {
+          set_error(error, prefix + " provider does not support floating-point MMA");
+          return false;
+        }
+        if (!operation.mma.is_fp && (operation.mma.source_a_type & 3) == 3 &&
+            !(capabilities & CUTE_NEMU_GOLDEN_CAP_INT4)) {
+          set_error(error, prefix + " provider does not support INT4 MMA");
+          return false;
+        }
       }
       if (operation.mma.m > 511 || operation.mma.n > 511 ||
           operation.mma.k > 511 || operation.mma.source_a > 15 ||
@@ -138,6 +167,7 @@ bool validate_operation(const SequenceOperation& operation,
 class NemuGoldenModel::Impl {
  public:
   using AbiVersion = uint32_t (*)(void);
+  using Capabilities = uint64_t (*)(void);
   using Initialize = int32_t (*)(const cute_nemu_golden_memory_callbacks_t*);
   using Reset = int32_t (*)(void);
   using ExecuteLsu = int32_t (*)(const cute_nemu_golden_lsu_operation_t*);
@@ -223,6 +253,10 @@ class NemuGoldenModel::Impl {
   }
 
   void clear_symbols() {
+    capabilities_ = 0;
+    mode_ = GoldenMode::kSemantic;
+    initialize_testtop_ = nullptr;
+    execute_scaled_mma_ = nullptr;
     abi_version_ = nullptr;
     initialize_ = nullptr;
     reset_ = nullptr;
@@ -236,13 +270,17 @@ class NemuGoldenModel::Impl {
 
   void* library_ = nullptr;
   bool initialized_ = false;
+  GoldenMode mode_ = GoldenMode::kSemantic;
+  uint64_t capabilities_ = 0;
   GoldenMemoryCallbacks callbacks_;
   std::string callback_error_;
   AbiVersion abi_version_ = nullptr;
   Initialize initialize_ = nullptr;
+  Initialize initialize_testtop_ = nullptr;
   Reset reset_ = nullptr;
   ExecuteLsu execute_lsu_ = nullptr;
   ExecuteMma execute_mma_ = nullptr;
+  ExecuteMma execute_scaled_mma_ = nullptr;
   ExecuteMzero execute_mzero_ = nullptr;
   ExecuteRelease execute_release_ = nullptr;
   LastError last_error_ = nullptr;
@@ -307,11 +345,24 @@ bool NemuGoldenModel::open(const std::string& library_path,
     close();
     return false;
   }
+  Impl::Capabilities query = nullptr;
+  if (load_symbol(impl_->library_, "cute_nemu_golden_capabilities", &query, nullptr)) {
+    impl_->capabilities_ = query();
+    if (((impl_->capabilities_ & CUTE_NEMU_GOLDEN_CAP_SCALED_MMA) &&
+         !load_symbol(impl_->library_, "cute_nemu_golden_execute_scaled_mma",
+                      &impl_->execute_scaled_mma_, error)) ||
+        ((impl_->capabilities_ & CUTE_NEMU_GOLDEN_CAP_TESTTOP) &&
+         !load_symbol(impl_->library_, "cute_nemu_golden_initialize_testtop",
+                      &impl_->initialize_testtop_, error))) {
+      close();
+      return false;
+    }
+  }
   return true;
 }
 
 bool NemuGoldenModel::initialize(const GoldenMemoryCallbacks& callbacks,
-                                 std::string* error) {
+                                std::string* error, GoldenMode mode) {
   if (!is_open()) {
     set_error(error, "NEMU golden provider is not open");
     return false;
@@ -340,12 +391,15 @@ bool NemuGoldenModel::initialize(const GoldenMemoryCallbacks& callbacks,
   provider_callbacks.opaque = impl_;
   provider_callbacks.read = &Impl::read_memory;
   provider_callbacks.write = &Impl::write_memory;
-  const int32_t status = impl_->initialize_(&provider_callbacks);
+  const bool testtop = mode != GoldenMode::kSemantic && impl_->initialize_testtop_;
+  const auto provider_init = testtop ? impl_->initialize_testtop_ : impl_->initialize_;
+  const int32_t status = provider_init(&provider_callbacks);
   if (!impl_->finish_call(status, "NEMU golden initialization", error)) {
     impl_->callbacks_ = GoldenMemoryCallbacks{};
     return false;
   }
   impl_->initialized_ = true;
+  impl_->mode_ = mode;
   active_model = this;
   return true;
 }
@@ -367,7 +421,7 @@ bool NemuGoldenModel::execute(const SequenceOperation& operation,
   }
 
   const std::string prefix = operation_prefix(operation, operation_index);
-  if (!validate_operation(operation, prefix, error)) return false;
+  if (!validate_operation(operation, impl_->capabilities_, impl_->mode_, prefix, error)) return false;
   impl_->callback_error_.clear();
   int32_t status = 0;
   switch (operation.kind) {
@@ -411,7 +465,8 @@ bool NemuGoldenModel::execute(const SequenceOperation& operation,
       value.is_fp = operation.mma.is_fp;
       value.saturate = operation.mma.saturate;
       value.rounding_mode = operation.mma.rounding_mode;
-      status = impl_->execute_mma_(&value);
+      status = operation.mma.block_scaled ? impl_->execute_scaled_mma_(&value)
+                                          : impl_->execute_mma_(&value);
       break;
     }
     case SequenceOperationKind::kMzero: {
@@ -432,7 +487,8 @@ bool NemuGoldenModel::execute(const SequenceOperation& operation,
       if (operation.raw_command.op == 3) {
         constexpr uint32_t kMzeroOpType = 0x1b8;
         const uint32_t low_word = operation.raw_command.data[0];
-        if ((low_word & 0x1ffu) != kMzeroOpType) return true;
+        // TaskController.isMzeroLike decodes opType[8:2].
+        if ((low_word & 0x1fcu) != kMzeroOpType) return true;
 
         cute_nemu_golden_mzero_operation_t value = {};
         value.struct_size = sizeof(value);
@@ -463,6 +519,10 @@ bool NemuGoldenModel::is_open() const { return impl_->library_ != nullptr; }
 
 bool NemuGoldenModel::is_initialized() const {
   return impl_->initialized_;
+}
+
+bool NemuGoldenModel::uses_testtop_geometry() const {
+  return impl_->mode_ != GoldenMode::kSemantic && impl_->initialize_testtop_ != nullptr;
 }
 
 }  // namespace verification

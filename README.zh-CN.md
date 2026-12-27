@@ -38,6 +38,7 @@ make test
 ## 注意事项
 
 - 不建议使用 Verilator 的 coverage 测试，有严重性能问题。
+- 现阶段 NEMU 主线尚未合入 `nemu-golden` 功能，`NEMU=golden` 默认使用外部预编译库 `third_party/riscv64-nemu-golden-so`，可跳过下文的 `make nemu-golden`。
 
 ## 常用命令
 

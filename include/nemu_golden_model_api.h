@@ -9,6 +9,15 @@ extern "C" {
 
 #define CUTE_NEMU_GOLDEN_ABI_VERSION 1u
 
+/* Optional v1 extensions. The original operation layouts and reserved bytes
+ * remain unchanged. A provider without the query exports the base API only. */
+#define CUTE_NEMU_GOLDEN_CAP_INT4         (UINT64_C(1) << 0)
+#define CUTE_NEMU_GOLDEN_CAP_FLOAT_MMA    (UINT64_C(1) << 1)
+#define CUTE_NEMU_GOLDEN_CAP_PACKED_E4    (UINT64_C(1) << 2)
+#define CUTE_NEMU_GOLDEN_CAP_SCALE_LSU    (UINT64_C(1) << 3)
+#define CUTE_NEMU_GOLDEN_CAP_SCALED_MMA   (UINT64_C(1) << 4)
+#define CUTE_NEMU_GOLDEN_CAP_TESTTOP      (UINT64_C(1) << 5)
+
 typedef int32_t (*cute_nemu_golden_memory_read_fn)(
     void* opaque, uint64_t address, uint8_t* destination, uint64_t size);
 typedef int32_t (*cute_nemu_golden_memory_write_fn)(
@@ -72,7 +81,10 @@ typedef struct {
   uint8_t reserved[3];
 } cute_nemu_golden_release_operation_t;
 
-/* Symbols implemented by the modified NEMU shared object. */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 uint32_t cute_nemu_golden_abi_version(void);
 int32_t cute_nemu_golden_initialize(
     const cute_nemu_golden_memory_callbacks_t* callbacks);
@@ -87,6 +99,19 @@ int32_t cute_nemu_golden_execute_release(
     const cute_nemu_golden_release_operation_t* operation);
 const char* cute_nemu_golden_last_error(void);
 void cute_nemu_golden_destroy(void);
+
+/* Optional. The scaled entry uses AmuScaleType source codes (0..4). */
+uint64_t cute_nemu_golden_capabilities(void);
+/* Select the hardware's transfer and reduction geometry for RTL sequences.
+ * The base initializer permits small semantic operations without beat limits. */
+int32_t cute_nemu_golden_initialize_testtop(
+    const cute_nemu_golden_memory_callbacks_t* callbacks);
+int32_t cute_nemu_golden_execute_scaled_mma(
+    const cute_nemu_golden_mma_operation_t* operation);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #ifdef __cplusplus
 }

@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include "sequence_format.h"
+#include "nemu_golden_model.h"
 
 namespace cute {
 namespace verification {
@@ -12,7 +12,8 @@ namespace verification {
 // final bytes written by every LSU store as scoreboard expectations.
 bool generate_nemu_golden_expectations(
     const Sequence& sequence, const std::string& library_path,
-    std::vector<SequenceMemoryExpect>* expectations, std::string* error);
+    std::vector<SequenceMemoryExpect>* expectations, std::string* error,
+    GoldenMode mode = GoldenMode::kSemantic);
 
 }  // namespace verification
 }  // namespace cute

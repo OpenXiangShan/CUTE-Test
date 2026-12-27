@@ -18,14 +18,15 @@ CASE			?=
 
 # Golden comparisons run under test and case; ctrl-workloads always uses Control.
 NEMU            ?= off
-NEMU_GOLDEN_LIB ?=
-NEMU_CTRL_LIB   ?=
+NEMU_DIR        ?= $(root)/third_party/NEMU
+NEMU_GOLDEN_LIB ?= $(root)/third_party/riscv64-nemu-golden-so
+NEMU_CTRL_LIB   ?= $(nemu_dir)/build/riscv64-nemu-interpreter-so
 
 # Build paths.
 root 			:= $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 build_dir 		:= $(root)/build
 rtl_dir 		:= $(build_dir)/rtl
-nemu_dir        := $(root)/third_party/NEMU
+nemu_dir        := $(abspath $(NEMU_DIR))
 nemu_stamp      := $(build_dir)/.nemu-config
 cute_dir 		:= $(if $(strip $(CUTE_PATH)),$(abspath $(CUTE_PATH)))
 top_sv 			:= $(rtl_dir)/$(TOP).sv
@@ -66,13 +67,13 @@ nemu-golden nemu-ctrl: nemu-%:
 		export NEMU_HOME="$(nemu_dir)" CCACHE_DIR="$(build_dir)/nemu-ccache"; \
 		unset MAKEFLAGS MFLAGS; \
 		defconfig=riscv64-matrix-xs-$*_defconfig; \
-		if [ "$$(cat "$(nemu_stamp)" 2>/dev/null)" != "$*" ] || \
+		if [ "$$(cat "$(nemu_stamp)" 2>/dev/null)" != "$(nemu_dir):$*" ] || \
 		   [ ! -f "$(nemu_dir)/.config" ] || [ "$(nemu_dir)/.config" -nt "$(nemu_stamp)" ] || \
 		   [ ! -f "$(nemu_dir)/configs/$$defconfig" ] || \
 		   [ "$(nemu_dir)/configs/$$defconfig" -nt "$(nemu_stamp)" ]; then \
 			rm -f "$(nemu_stamp)"; \
 			$(MAKE) -C "$(nemu_dir)" git_commit= "$$defconfig"; \
-			printf '%s\n' '$*' > "$(nemu_stamp)"; \
+			printf '%s\n' '$(nemu_dir):$*' > "$(nemu_stamp)"; \
 		fi; \
 		$(MAKE) -C "$(nemu_dir)" git_commit= -j$(JOBS); \
 	} 9>"$(build_dir)/.nemu.lock"
@@ -171,7 +172,8 @@ help:
 		'  BACKEND=verilator (or vcs), TOP=TestTop (or TestTopWithL2), JOBS=8' \
 		'  NEMU=golden enables golden comparisons for test, case, and coverage' \
 		'  TRACE=OFF, RTL_PRINTF=OFF (set to ON to enable)' \
-		'  SUITE=shared selects RTL suites: shared, vcs, scale' \
+		'  NEMU_DIR selects the NEMU checkout (default: third_party/NEMU)' \
+		'  SUITE=shared selects RTL suites: shared, vcs, int4, scale' \
 		'  Select multiple suites with SUITE="shared scale"' \
 		'  BUILD_TESTING=OFF disables harness self-tests; SUITE still selects RTL tests' \
 		'  BUILD_TYPE=Release by default; use BUILD_TYPE=Debug for debugging' \
