@@ -70,12 +70,6 @@ int main(int argc, char** argv) {
     std::vector<cute::verification::SequenceMemoryExpect>
         golden_expectations;
     if (!nemu_golden_path.empty()) {
-      // Golden executes before the normal SequenceExecutor preflight.
-      const auto error = msync_error(sequence);
-      if (!error.empty()) {
-        std::cerr << case_path << ": " << error << '\n';
-        return 1;
-      }
       std::string golden_error;
       using cute::verification::GoldenMode;
       const auto mode = CUTE_TEST_WITH_L2 ? GoldenMode::kTestTopWithL2 : GoldenMode::kTestTop;

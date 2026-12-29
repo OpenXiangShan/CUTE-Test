@@ -799,6 +799,33 @@ TEST(CuteSequence, CompletionFenceStopsBeforeTimeout) {
   EXPECT_LT(result.cycle_count, sequence.completion->timeout);
 }
 
+TEST(CuteSequence, LogicalReleaseMasksSurvivePhysicalAliasing) {
+  Sequence sequence;
+  sequence.operations.push_back(SequenceOperation::from_raw("first", make_release(31)));
+  sequence.operations.push_back(SequenceOperation::from_release("second", 15));
+  sequence.operations.push_back(SequenceOperation::from_release("last", 7));
+  sequence.completion = SequenceCompletion{1u << 7, 64, false};
+  sequence.expect_release_mask = (1u << 31) | (1u << 15) | (1u << 7);
+  CuteEmu emu;
+  const auto result = SequenceExecutor{}.run(emu, sequence);
+  ASSERT_TRUE(result.passed) << result.message;
+  EXPECT_EQ(result.accepted_operations, 3u);
+  EXPECT_EQ(result.release_mask, (1u << (31 % kMsyncRegs)) | (1u << (15 % kMsyncRegs)) | 0x80u);
+  EXPECT_EQ(sequence.operations[0].encode().release_index(), 31u);
+
+  // Keeping the expected high bit but dropping its command must fail, even
+  // when another release drives the same physical bit.
+  sequence.operations.erase(sequence.operations.begin());
+  const auto missing = SequenceExecutor{}.run(emu, sequence);
+  EXPECT_FALSE(missing.passed);
+  EXPECT_NE(missing.message.find("release mask mismatch"), std::string::npos);
+
+  sequence.completion->release_mask = 1u << 31;
+  const auto timeout = SequenceExecutor{}.run(emu, sequence);
+  EXPECT_FALSE(timeout.passed);
+  EXPECT_NE(timeout.message.find("completion condition for release mask"), std::string::npos);
+}
+
 TEST(CuteSequence, AllRegisteredCasesPassStrictParsing) {
   const auto parse_suite = [](const char* suite) {
     SCOPED_TRACE(suite);

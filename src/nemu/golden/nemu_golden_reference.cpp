@@ -1,4 +1,5 @@
 #include "nemu_golden_reference.h"
+#include "sequence_releases.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -141,7 +142,13 @@ bool generate_nemu_golden_expectations(
   for (size_t index = 0; index < sequence.operations.size(); ++index) {
     const SequenceOperation& operation = sequence.operations[index];
     writes.clear();
-    if (!model.execute(operation, index, error)) return false;
+    if (operation.kind == SequenceOperationKind::kRelease && operation.release.sync_read < 32) {
+      const auto release = SequenceOperation::from_release(
+          operation.label, SequenceReleases::physical_index(operation.release.sync_read));
+      if (!model.execute(release, index, error)) return false;
+    } else if (!model.execute(operation, index, error)) {
+      return false;
+    }
     Spans rows;
     if (operation.kind == SequenceOperationKind::kLsu && operation.lsu.store &&
         !store_rows(operation.lsu, model.uses_testtop_geometry(), &rows)) {

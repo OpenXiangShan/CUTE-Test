@@ -18,7 +18,7 @@ python3 tools/randgen/randgen.py run --jobs 8 --strict
 
 By default, `validate`, `from-manifest`, `run`, and `report` select the most recently generated batch under `build/randgen/`. Use `--run-dir PATH` to select a different batch. After simulation, look in `logs/` for logs, `results.<engine>.tsv` for individual results, and `summary.<engine>.md` for the summary.
 
-`gen` and `validate --path` read the [msync register count](cases.md#synchronization-registers) from `build/verilator/generated/msync_regs.txt`. Pass `--engine vcs` to use the VCS build. Without build metadata the default is 32. For offline generation or validation, set `--msync-regs 8`, `16`, or `32`. The manifest records the count for batch validation and replay, so rebuilding for a different width leaves archived inputs reproducible.
+`gen` reads the [msync register count](cases.md#synchronization-registers) from `build/verilator/generated/msync_regs.txt` and samples native indices. Pass `--engine vcs` to use the VCS build. Without build metadata the default is 32. The manifest records the count for batch validation and replay. `validate --path` accepts all 32 logical indices by default. Pass `--engine verilator` or `--engine vcs` to check that a case fits that build without remapping. For offline generation or validation, set `--msync-regs 8`, `16`, or `32`.
 
 `make clean` removes the default output under `build/`. To save generated files elsewhere, use `gen --out-root PATH`. For subsequent commands, specify the full run directory with `--run-dir`.
 

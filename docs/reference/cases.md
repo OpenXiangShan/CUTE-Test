@@ -67,15 +67,17 @@ Matrix indices range from `0..15`, dimensions from `0..511`, and element width, 
 
 For `TestTop`, CMake counts the `io_ctrl2top_mrelease_bits_msyncRd_N` outputs in the generated `TestTop.sv`. Verilator and VCS both use that count. Rebuild after changing the hardware profile. No extra Make setting is required.
 
-| Registers | Valid `sync_read` | Available mask bits |
-| ---: | --- | --- |
-| 8 | `0..7` | `0x000000ff` |
-| 16 | `0..15` | `0x0000ffff` |
-| 32 | `0..31` | `0xffffffff` |
+JSON cases use logical register indices `0..31` on every build. The runner sends `sync_read % register_count` to the DUT. For `raw_amu_ctrl` with `op: 2`, the runner maps just the low five bits of `words[0]`. All other payload bits and the instruction order stay unchanged.
 
-Before issuing commands, the runner checks `sync_read`, the low five bits of `words[0]` for raw release commands (`op: 2`), `completion.release_mask` and `expect_release_mask`. It rejects references to unavailable registers. The same index limit applies to NEMU Control releases. The v1 parser continues to accept the full 32-register encoding so tools can read cases for other builds.
+| Registers | Physical indices | Physical bit for `sync_read: 25` |
+| ---: | --- | ---: |
+| 8 | `0..7` | 1 |
+| 16 | `0..15` | 9 |
+| 32 | `0..31` | 25 |
 
-Some registered cases require 32 registers. They remain in the suite and will fail the check on narrower builds. For a smoke test that works with all three widths, run `make case CASE=stimuli/cases/shared/tr_all_bits_roundtrip.json`.
+Keep `completion.release_mask` and `expect_release_mask` in the original logical numbering. For example, on an 8-register build, releases 11 and 3 both drive physical bit 3. If the DUT accepts them in that order, the first pulse sets logical bit 11 and the second sets logical bit 3. The runner assumes FIFO order among releases sharing a physical bit. Different physical bits can return independently. A runtime reset discards pending commands while preserving releases already observed.
+
+NEMU Golden receives mapped semantic releases. Direct `CuteAgent` calls and NEMU Control workloads use physical indices and must stay within the hardware range. To exercise all 32 logical indices, run `make case CASE=stimuli/cases/shared/all_release_bits.json`.
 
 ### Block-scaled MMA
 

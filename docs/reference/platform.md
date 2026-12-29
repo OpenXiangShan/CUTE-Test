@@ -4,7 +4,7 @@ Read the [JSON test case guide](cases.md) first. This guide assumes familiarity 
 
 ## Execution, completion, and timeouts
 
-Both simulators report a 32-bit `mrelease` mask. On `TestTop`, bits above the [detected register count](cases.md#synchronization-registers) are zero and cannot be requested by a case.
+The JSON runner checks a 32-bit logical `mrelease` mask using the [synchronization register mapping](cases.md#synchronization-registers). The Verilator agent and `SequenceResult.release_mask` expose the physical mask, zero-extended to 32 bits. Timeout and mismatch messages show both masks.
 
 1. **Issue commands.** The runner preloads `memory_init`, resets the DUT once, and issues commands in order. Each AMU command remains valid until the DUT accepts it in a handshake. `command_timeout` limits the wait for each command to `64` cycles by default. Between commands, the runner neither resets the DUT nor waits for the previous task to finish.
 2. **Wait for completion.** After the DUT accepts all commands, the runner checks `completion` if present. It waits until the accumulated `mrelease` mask contains every bit set in `release_mask`. The required `release_mask` is a nonzero 32-bit mask. `timeout` is a positive cycle limit. By default, `task_idle` is `true`, so the runner must observe the DUT become busy and then return to idle. This prevents an early release signal from ending the case prematurely.

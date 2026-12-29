@@ -12,6 +12,7 @@
 
 #include "nemu_golden_reference.h"
 #include "sequence_format.h"
+#include "sequence_releases.h"
 #include "scoreboard.h"
 #include "tilelink_memory.h"
 #include "watchdog.h"
@@ -20,6 +21,7 @@ namespace {
 
 using cute::verification::AmuCtrl;
 using cute::verification::Sequence;
+using cute::verification::SequenceReleases;
 using cute::verification::SequenceCompletion;
 using cute::verification::SequenceMatrixResponse;
 using cute::verification::SequenceResponseRule;
@@ -67,11 +69,6 @@ class Runner {
     reset_state();
     try {
       test_ = load_sequence_json(path);
-      const std::string error = msync_error(test_);
-      if (!error.empty()) {
-        fail(error);
-        return;
-      }
       memory_.set_response_latency(test_.memory_response_latency);
       memory_.set_response_source_delay(test_.memory_response_source_delay);
       for (const auto& entry : test_.memory_init) {
@@ -120,8 +117,8 @@ class Runner {
     put_scalar(amu_valid, amu_pending_ && !in_reset);
     const uint32_t op_word = amu_pending_ ? current_command_.op : 0;
     put_vector(amu_op, 1, &op_word, 1);
-    put_vector(amu_data, current_command_.data.size(), current_command_.data.data(),
-               current_command_.data.size());
+    const AmuCtrl mapped = SequenceReleases::map_command(current_command_);
+    put_vector(amu_data, mapped.data.size(), mapped.data.data(), mapped.data.size());
 
     activate_ready_matrix_response();
     put_scalar(matrix_valid, !in_reset && matrix_active_);
@@ -168,11 +165,6 @@ class Runner {
                svLogic d_ready) {
     if (done_) return;
     ++cycles_;
-    if (is_one(mrelease_valid)) {
-      release_mask_ |= static_cast<uint32_t>(get_vector(mrelease, 1));
-      ++mrelease_pulse_count_;
-    }
-
     if (phase_ == Phase::kReset) {
       if (--reset_remaining_ == 0) {
         phase_ = Phase::kIssue;
@@ -185,8 +177,16 @@ class Runner {
       return;
     }
     if (drove_runtime_reset_) {
+      releases_.cancel_pending();
       if (--runtime_reset_remaining_ == 0) runtime_reset_seen_ = true;
       return;
+    }
+    if (amu_pending_ && is_one(amu_ready)) releases_.accept(current_command_);
+    if (is_one(mrelease_valid)) {
+      const uint32_t physical = static_cast<uint32_t>(get_vector(mrelease, 1));
+      releases_.observe(physical);
+      release_mask_ |= physical;
+      ++mrelease_pulse_count_;
     }
 
     TileLinkA request = decode_request(a_valid, a_opcode, a_param, a_size,
@@ -294,7 +294,7 @@ class Runner {
       const SequenceCompletion& completion = *test_.completion;
       task_busy_seen_ = task_busy_seen_ || is_one(task_busy);
       const bool release_seen =
-          (release_mask_ & completion.release_mask) == completion.release_mask;
+          (releases_.logical_mask() & completion.release_mask) == completion.release_mask;
       const bool idle = !completion.task_idle ||
                         (task_busy_seen_ && !is_one(task_busy));
       if (release_seen && idle) {
@@ -305,7 +305,8 @@ class Runner {
         std::ostringstream message;
         message << "completion condition was not reached: expected release mask 0x"
                 << std::hex << completion.release_mask << ", observed 0x"
-                << release_mask_ << std::dec << ", task busy seen "
+                << releases_.logical_mask() << ", physical 0x" << release_mask_
+                << std::dec << ", task busy seen "
                 << std::boolalpha << task_busy_seen_ << ", task busy now "
                 << is_one(task_busy) << ", accepted operations "
                 << operation_index_ << '/' << test_.operations.size()
@@ -512,6 +513,7 @@ class Runner {
     drain_remaining_ = 0;
     cycles_ = 0;
     release_mask_ = 0;
+    releases_ = SequenceReleases{};
     mrelease_pulse_count_ = 0;
     task_busy_seen_ = false;
     runtime_reset_remaining_ = 0;
@@ -598,10 +600,11 @@ class Runner {
 
   void finish() {
     if (test_.expect_release_mask &&
-        (release_mask_ & *test_.expect_release_mask) != *test_.expect_release_mask) {
+        (releases_.logical_mask() & *test_.expect_release_mask) != *test_.expect_release_mask) {
       std::ostringstream message;
       message << "release mask mismatch: expected 0x" << std::hex
-              << *test_.expect_release_mask << ", observed 0x" << release_mask_;
+              << *test_.expect_release_mask << ", observed 0x" << releases_.logical_mask()
+              << ", physical 0x" << release_mask_;
       fail(message.str());
       return;
     }
@@ -672,6 +675,7 @@ class Runner {
   uint64_t drain_remaining_ = 0;
   uint64_t cycles_ = 0;
   uint32_t release_mask_ = 0;
+  SequenceReleases releases_;
   uint64_t mrelease_pulse_count_ = 0;
   bool task_busy_seen_ = false;
   uint64_t runtime_reset_remaining_ = 0;

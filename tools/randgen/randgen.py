@@ -256,11 +256,15 @@ def cmd_validate(args):
     targets = []
     if args.path:
         targets = [args.path]
-        msync_regs = target_msync_regs(args)
     else:
         run_dir = find_run_dir(args.run_dir)
-        msync_regs = args.msync_regs or load_manifest(run_dir).get("msync_regs", 32)
         targets = sorted(glob.glob(os.path.join(run_dir, "gen", "*.json")))
+    # Existing cases can address all logical v1 registers. An explicit target
+    # additionally checks that a case needs no remapping on that build.
+    if args.engine or args.msync_regs:
+        msync_regs = target_msync_regs(args)
+    else:
+        msync_regs = 32 if args.path else load_manifest(run_dir).get("msync_regs", 32)
     failures = 0
     for path in targets:
         with open(path) as handle:
@@ -410,8 +414,9 @@ def main(argv=None):
 
     val = sub.add_parser("validate", help="legality-mirror check")
     for command in (gen, val):
-        command.add_argument("--engine", choices=("verilator", "vcs"), default="verilator",
-                             help="read msync count from this build for gen or validate --path")
+        command.add_argument("--engine", choices=("verilator", "vcs"),
+                             default="verilator" if command is gen else None,
+                             help="generate or check native msync indices for this build")
         command.add_argument("--msync-regs", type=int, choices=constraints.MSYNC_COUNTS,
                              help="override the build or manifest msync count")
     val.add_argument("--path", default=None)
