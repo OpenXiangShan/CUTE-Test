@@ -54,7 +54,7 @@ def build(rng, params):
         })
         total_lines += constraints.lines(rows, columns, 2) * rounds
 
-    fence_bit = rng.below(32)
+    fence_bit = rng.below(constraints.MSYNC_COUNT)
     name = "randgen_load_pressure"
     builder = CaseBuilder(name)
     for stream in streams:

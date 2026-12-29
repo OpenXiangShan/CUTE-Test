@@ -21,30 +21,6 @@ module cute_vcs_tb;
   wire io_ctrl2top_mrelease_bits_msyncRd_5;
   wire io_ctrl2top_mrelease_bits_msyncRd_6;
   wire io_ctrl2top_mrelease_bits_msyncRd_7;
-  wire io_ctrl2top_mrelease_bits_msyncRd_8;
-  wire io_ctrl2top_mrelease_bits_msyncRd_9;
-  wire io_ctrl2top_mrelease_bits_msyncRd_10;
-  wire io_ctrl2top_mrelease_bits_msyncRd_11;
-  wire io_ctrl2top_mrelease_bits_msyncRd_12;
-  wire io_ctrl2top_mrelease_bits_msyncRd_13;
-  wire io_ctrl2top_mrelease_bits_msyncRd_14;
-  wire io_ctrl2top_mrelease_bits_msyncRd_15;
-  wire io_ctrl2top_mrelease_bits_msyncRd_16;
-  wire io_ctrl2top_mrelease_bits_msyncRd_17;
-  wire io_ctrl2top_mrelease_bits_msyncRd_18;
-  wire io_ctrl2top_mrelease_bits_msyncRd_19;
-  wire io_ctrl2top_mrelease_bits_msyncRd_20;
-  wire io_ctrl2top_mrelease_bits_msyncRd_21;
-  wire io_ctrl2top_mrelease_bits_msyncRd_22;
-  wire io_ctrl2top_mrelease_bits_msyncRd_23;
-  wire io_ctrl2top_mrelease_bits_msyncRd_24;
-  wire io_ctrl2top_mrelease_bits_msyncRd_25;
-  wire io_ctrl2top_mrelease_bits_msyncRd_26;
-  wire io_ctrl2top_mrelease_bits_msyncRd_27;
-  wire io_ctrl2top_mrelease_bits_msyncRd_28;
-  wire io_ctrl2top_mrelease_bits_msyncRd_29;
-  wire io_ctrl2top_mrelease_bits_msyncRd_30;
-  wire io_ctrl2top_mrelease_bits_msyncRd_31;
   wire io_ctrl2top_mrelease_bits_flagsValid;
   wire [4:0] io_ctrl2top_mrelease_bits_flags;
   wire [31:0] mrelease_bits;
@@ -80,30 +56,7 @@ module cute_vcs_tb;
   logic slave_port_0_0_d_bits_corrupt;
 
   assign mrelease_bits = {
-    io_ctrl2top_mrelease_bits_msyncRd_31,
-    io_ctrl2top_mrelease_bits_msyncRd_30,
-    io_ctrl2top_mrelease_bits_msyncRd_29,
-    io_ctrl2top_mrelease_bits_msyncRd_28,
-    io_ctrl2top_mrelease_bits_msyncRd_27,
-    io_ctrl2top_mrelease_bits_msyncRd_26,
-    io_ctrl2top_mrelease_bits_msyncRd_25,
-    io_ctrl2top_mrelease_bits_msyncRd_24,
-    io_ctrl2top_mrelease_bits_msyncRd_23,
-    io_ctrl2top_mrelease_bits_msyncRd_22,
-    io_ctrl2top_mrelease_bits_msyncRd_21,
-    io_ctrl2top_mrelease_bits_msyncRd_20,
-    io_ctrl2top_mrelease_bits_msyncRd_19,
-    io_ctrl2top_mrelease_bits_msyncRd_18,
-    io_ctrl2top_mrelease_bits_msyncRd_17,
-    io_ctrl2top_mrelease_bits_msyncRd_16,
-    io_ctrl2top_mrelease_bits_msyncRd_15,
-    io_ctrl2top_mrelease_bits_msyncRd_14,
-    io_ctrl2top_mrelease_bits_msyncRd_13,
-    io_ctrl2top_mrelease_bits_msyncRd_12,
-    io_ctrl2top_mrelease_bits_msyncRd_11,
-    io_ctrl2top_mrelease_bits_msyncRd_10,
-    io_ctrl2top_mrelease_bits_msyncRd_9,
-    io_ctrl2top_mrelease_bits_msyncRd_8,
+    24'b0,
     io_ctrl2top_mrelease_bits_msyncRd_7,
     io_ctrl2top_mrelease_bits_msyncRd_6,
     io_ctrl2top_mrelease_bits_msyncRd_5,

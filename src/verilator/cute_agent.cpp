@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 
 namespace cute::verification {
 
@@ -124,32 +125,8 @@ uint32_t CuteAgent::mrelease_mask() const {
       &dut_->io_ctrl2top_mrelease_bits_msyncRd_4,
       &dut_->io_ctrl2top_mrelease_bits_msyncRd_5,
       &dut_->io_ctrl2top_mrelease_bits_msyncRd_6,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_7,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_8,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_9,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_10,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_11,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_12,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_13,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_14,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_15,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_16,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_17,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_18,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_19,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_20,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_21,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_22,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_23,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_24,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_25,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_26,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_27,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_28,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_29,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_30,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_31};
-  for (unsigned i = 0; i < 32; ++i) mask |= (*bits[i] ? 1u : 0u) << i;
+      &dut_->io_ctrl2top_mrelease_bits_msyncRd_7};
+  for (unsigned i = 0; i < std::size(bits); ++i) mask |= (*bits[i] ? 1u : 0u) << i;
   return mask;
 }
 

@@ -249,8 +249,8 @@ SequenceOperation parse_mzero(const json& value, const std::string& path) {
 
 SequenceOperation parse_release(const json& value, const std::string& path) {
   check_keys(value, path, {"type", "label", "sync_read"});
-  const uint8_t sync_read = static_cast<uint8_t>(
-      parse_unsigned(required(value, "sync_read", path), path + ".sync_read", 31));
+  const uint8_t sync_read = static_cast<uint8_t>(parse_unsigned(
+      required(value, "sync_read", path), path + ".sync_read", kMsyncCount - 1));
   return SequenceOperation::from_release(optional_label(value, path), sync_read);
 }
 
@@ -287,9 +287,12 @@ SequenceOperation parse_operation(const json& value, const std::string& path) {
 }  // namespace
 
 AmuCtrl make_release(uint8_t sync_read) {
+  if (sync_read >= kMsyncCount) {
+    throw std::out_of_range("release sync_read out of range: " + std::to_string(sync_read));
+  }
   AmuCtrl command;
   command.op = 2;
-  set_field(command.data, 0, 5, sync_read);
+  set_field(command.data, 0, kMsyncIndexBits, sync_read);
   return command;
 }
 
@@ -441,7 +444,7 @@ Sequence load_sequence_json(const std::string& file_path) {
   if (root.contains("expect_release_mask")) {
     sequence.expect_release_mask = static_cast<uint32_t>(
         parse_unsigned(root.at("expect_release_mask"), file_path + ".expect_release_mask",
-                       std::numeric_limits<uint32_t>::max()));
+                       kMsyncMask));
   }
   if (root.contains("completion")) {
     const json& completion = root.at("completion");
@@ -450,7 +453,7 @@ Sequence load_sequence_json(const std::string& file_path) {
     SequenceCompletion parsed;
     parsed.release_mask = static_cast<uint32_t>(
         parse_unsigned(required(completion, "release_mask", path), path + ".release_mask",
-                       std::numeric_limits<uint32_t>::max()));
+                       kMsyncMask));
     parsed.timeout = parse_unsigned(required(completion, "timeout", path), path + ".timeout");
     parsed.task_idle = optional_bool(completion, "task_idle", path, true);
     if (parsed.release_mask == 0) schema_error(path + ".release_mask", "must be non-zero");

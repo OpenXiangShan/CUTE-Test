@@ -149,7 +149,7 @@ bool validate_operation(const SequenceOperation& operation, uint64_t capabilitie
       }
       return true;
     case SequenceOperationKind::kRelease:
-      if (operation.release.sync_read > 31) {
+      if (operation.release.sync_read >= kMsyncCount) {
         set_error(error,
                   prefix + " sync_read exceeds the CUTE release encoding");
         return false;

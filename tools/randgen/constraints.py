@@ -8,7 +8,9 @@ of the schema. The parser in src/core/sequence_format.cpp is authoritative.
 ADDR_MAX = (1 << 48) - 1
 SLOT_MAX = 15
 DIM_MAX = 511
-SYNC_BIT_MAX = 31
+MSYNC_COUNT = 8
+SYNC_BIT_MAX = MSYNC_COUNT - 1
+RELEASE_MASK_MAX = (1 << MSYNC_COUNT) - 1
 PATTERN_SIZE_MAX = 16 * 1024 * 1024  # kMaximumPatternExpansion
 
 # Config fingerprint: every pool below is calibrated against ONE CUTE config
@@ -298,8 +300,8 @@ def validate(case, nemu_strict=True, design_strict=True):
     completion = case.get("completion")
     if completion is not None:
         mask = int(completion.get("release_mask", "0x0"), 0)
-        if not 1 <= mask <= 0xFFFFFFFF:
-            problem("completion: release_mask must be non-zero 32-bit")
+        if not 1 <= mask <= RELEASE_MASK_MAX:
+            problem("completion: release_mask must be non-zero {}-bit".format(MSYNC_COUNT))
         if not completion.get("timeout", 0) > 0:
             problem("completion: timeout must be > 0")
         want = 0

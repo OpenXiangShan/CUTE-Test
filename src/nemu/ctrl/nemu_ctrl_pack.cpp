@@ -55,7 +55,14 @@ bool pack_nemu_ctrl_event(const NemuCtrlEvent& event, AmuCtrl* out,
       return true;
     }
     case 2: {
-      *out = make_release(static_cast<uint8_t>(event.mtilem & 0x1fu));
+      // Validate the full NEMU field before narrowing it for the DUT.
+      if (event.mtilem >= kMsyncCount) {
+        if (error != nullptr) {
+          *error = "NEMU mrelease msync index out of range: " + std::to_string(event.mtilem);
+        }
+        return false;
+      }
+      *out = make_release(static_cast<uint8_t>(event.mtilem));
       return true;
     }
     case 3: {
