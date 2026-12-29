@@ -23,6 +23,7 @@
     {"type": "lsu", "label": "store-c0", "target": "acc", "matrix": 0, "address": "0x200000", "stride": 512, "rows": 16, "columns": 128, "element_width": 2, "store": true},
     {"type": "lsu", "label": "load-all-tr-rows", "target": "a", "matrix": 0, "address": "0x300000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0},
     {"type": "lsu", "label": "store-all-tr-rows", "target": "a", "matrix": 0, "address": "0x400000", "stride": 64, "rows": 128, "columns": 64, "element_width": 0, "store": true},
+    {"type": "mzero", "label": "zero-acc1-before-half-row-fill", "matrix": 5},
     {"type": "lsu", "label": "load-c1-e16", "target": "acc", "matrix": 1, "address": "0x500000", "stride": 512, "rows": 8, "columns": 128, "element_width": 1},
     {"type": "lsu", "label": "store-c1-e16", "target": "acc", "matrix": 1, "address": "0x600000", "stride": 512, "rows": 8, "columns": 128, "element_width": 1, "store": true},
     {"type": "release", "label": "completion-fence", "sync_read": 3}
