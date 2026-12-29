@@ -13,41 +13,10 @@ module cute_vcs_tb;
   logic [125:0] io_ctrl2top_amuCtrl_bits_data;
   wire io_ctrl2top_mrelease_ready = 1'b1;
   wire io_ctrl2top_mrelease_valid;
-  wire io_ctrl2top_mrelease_bits_msyncRd_0;
-  wire io_ctrl2top_mrelease_bits_msyncRd_1;
-  wire io_ctrl2top_mrelease_bits_msyncRd_2;
-  wire io_ctrl2top_mrelease_bits_msyncRd_3;
-  wire io_ctrl2top_mrelease_bits_msyncRd_4;
-  wire io_ctrl2top_mrelease_bits_msyncRd_5;
-  wire io_ctrl2top_mrelease_bits_msyncRd_6;
-  wire io_ctrl2top_mrelease_bits_msyncRd_7;
-  wire io_ctrl2top_mrelease_bits_msyncRd_8;
-  wire io_ctrl2top_mrelease_bits_msyncRd_9;
-  wire io_ctrl2top_mrelease_bits_msyncRd_10;
-  wire io_ctrl2top_mrelease_bits_msyncRd_11;
-  wire io_ctrl2top_mrelease_bits_msyncRd_12;
-  wire io_ctrl2top_mrelease_bits_msyncRd_13;
-  wire io_ctrl2top_mrelease_bits_msyncRd_14;
-  wire io_ctrl2top_mrelease_bits_msyncRd_15;
-  wire io_ctrl2top_mrelease_bits_msyncRd_16;
-  wire io_ctrl2top_mrelease_bits_msyncRd_17;
-  wire io_ctrl2top_mrelease_bits_msyncRd_18;
-  wire io_ctrl2top_mrelease_bits_msyncRd_19;
-  wire io_ctrl2top_mrelease_bits_msyncRd_20;
-  wire io_ctrl2top_mrelease_bits_msyncRd_21;
-  wire io_ctrl2top_mrelease_bits_msyncRd_22;
-  wire io_ctrl2top_mrelease_bits_msyncRd_23;
-  wire io_ctrl2top_mrelease_bits_msyncRd_24;
-  wire io_ctrl2top_mrelease_bits_msyncRd_25;
-  wire io_ctrl2top_mrelease_bits_msyncRd_26;
-  wire io_ctrl2top_mrelease_bits_msyncRd_27;
-  wire io_ctrl2top_mrelease_bits_msyncRd_28;
-  wire io_ctrl2top_mrelease_bits_msyncRd_29;
-  wire io_ctrl2top_mrelease_bits_msyncRd_30;
-  wire io_ctrl2top_mrelease_bits_msyncRd_31;
   wire io_ctrl2top_mrelease_bits_flagsValid;
   wire [4:0] io_ctrl2top_mrelease_bits_flags;
   wire [31:0] mrelease_bits;
+  `include "cute_msync.svh"
   wire io_matrix_data_in_ready;
   logic io_matrix_data_in_valid;
   logic [63:0] io_matrix_data_in_bits_sourceId;
@@ -78,41 +47,6 @@ module cute_vcs_tb;
   logic [63:0] slave_port_0_0_d_bits_user_AmeIndex;
   logic [255:0] slave_port_0_0_d_bits_data;
   logic slave_port_0_0_d_bits_corrupt;
-
-  assign mrelease_bits = {
-    io_ctrl2top_mrelease_bits_msyncRd_31,
-    io_ctrl2top_mrelease_bits_msyncRd_30,
-    io_ctrl2top_mrelease_bits_msyncRd_29,
-    io_ctrl2top_mrelease_bits_msyncRd_28,
-    io_ctrl2top_mrelease_bits_msyncRd_27,
-    io_ctrl2top_mrelease_bits_msyncRd_26,
-    io_ctrl2top_mrelease_bits_msyncRd_25,
-    io_ctrl2top_mrelease_bits_msyncRd_24,
-    io_ctrl2top_mrelease_bits_msyncRd_23,
-    io_ctrl2top_mrelease_bits_msyncRd_22,
-    io_ctrl2top_mrelease_bits_msyncRd_21,
-    io_ctrl2top_mrelease_bits_msyncRd_20,
-    io_ctrl2top_mrelease_bits_msyncRd_19,
-    io_ctrl2top_mrelease_bits_msyncRd_18,
-    io_ctrl2top_mrelease_bits_msyncRd_17,
-    io_ctrl2top_mrelease_bits_msyncRd_16,
-    io_ctrl2top_mrelease_bits_msyncRd_15,
-    io_ctrl2top_mrelease_bits_msyncRd_14,
-    io_ctrl2top_mrelease_bits_msyncRd_13,
-    io_ctrl2top_mrelease_bits_msyncRd_12,
-    io_ctrl2top_mrelease_bits_msyncRd_11,
-    io_ctrl2top_mrelease_bits_msyncRd_10,
-    io_ctrl2top_mrelease_bits_msyncRd_9,
-    io_ctrl2top_mrelease_bits_msyncRd_8,
-    io_ctrl2top_mrelease_bits_msyncRd_7,
-    io_ctrl2top_mrelease_bits_msyncRd_6,
-    io_ctrl2top_mrelease_bits_msyncRd_5,
-    io_ctrl2top_mrelease_bits_msyncRd_4,
-    io_ctrl2top_mrelease_bits_msyncRd_3,
-    io_ctrl2top_mrelease_bits_msyncRd_2,
-    io_ctrl2top_mrelease_bits_msyncRd_1,
-    io_ctrl2top_mrelease_bits_msyncRd_0
-  };
 
   // Optional ports connect by name when present in the generated TestTop.
   TestTop dut (.*);

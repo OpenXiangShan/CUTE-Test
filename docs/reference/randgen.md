@@ -18,6 +18,8 @@ python3 tools/randgen/randgen.py run --jobs 8 --strict
 
 By default, `validate`, `from-manifest`, `run`, and `report` select the most recently generated batch under `build/randgen/`. Use `--run-dir PATH` to select a different batch. After simulation, look in `logs/` for logs, `results.<engine>.tsv` for individual results, and `summary.<engine>.md` for the summary.
 
+`gen` and `validate --path` read the [msync register count](cases.md#synchronization-registers) from `build/verilator/generated/msync_regs.txt`. Pass `--engine vcs` to use the VCS build. Without build metadata the default is 32. For offline generation or validation, set `--msync-regs 8`, `16`, or `32`. The manifest records the count for batch validation and replay, so rebuilding for a different width leaves archived inputs reproducible.
+
 `make clean` removes the default output under `build/`. To save generated files elsewhere, use `gen --out-root PATH`. For subsequent commands, specify the full run directory with `--run-dir`.
 
 ## Simulators
@@ -49,7 +51,7 @@ The built-in profiles are in `tools/randgen/profiles/`:
 | `store_focus` | 20 cases in which every MMA chain writes back, plus 5 load stress cases | 25 |
 | `shape_stress` | 20 MMA chains with M/K shapes known to cause problems | 20 |
 
-If you omit `--master-seed`, the generator uses the profile's default seed. `--profile` also accepts a path to a custom JSON file. The `templates` field specifies the templates, counts, and parameters. The generator uses SplitMix64 and derives each case's seed from the master seed, template name, and index. The same profile, seed, and generator source produce identical JSON content. Use the filename and manifest to locate and reproduce a case.
+If you omit `--master-seed`, the generator uses the profile's default seed. `--profile` also accepts a path to a custom JSON file. The `templates` field specifies the templates, counts, and parameters. The generator uses SplitMix64 and derives each case's seed from the master seed, template name, and index. The same profile, msync count, seed, and generator source produce identical JSON content. Use the filename and manifest to locate and reproduce a case.
 
 These profiles sample shapes, registers, and data types from previously verified cases. The constraints reflect the CUTE configuration documented in `tools/randgen/constraints.py`. Passing `validate` does not guarantee that a different RTL configuration supports the same case. `validate` checks only the sequence subset supported by the generator. It performs neither RTL simulation nor numerical comparison with NEMU. `shape_stress` deliberately includes known problematic shapes outside the design constraints.
 

@@ -31,6 +31,7 @@ file(GLOB_RECURSE rtl_inputs LIST_DIRECTORIES false CONFIGURE_DEPENDS
   "${CUTE_RTL_DIR}/*.sv" "${CUTE_RTL_DIR}/*.v" "${CUTE_RTL_DIR}/*.svh" "${CUTE_RTL_DIR}/*.vh")
 file(GLOB dpi_headers LIST_DIRECTORIES false CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*.h")
 list(APPEND dpi_headers "${PROJECT_SOURCE_DIR}/third_party/nlohmann/json.hpp")
+list(APPEND dpi_headers "${cute_generated_dir}/cute_msync.h" "${cute_generated_dir}/cute_msync.svh")
 
 if(cute_with_l2)
   set(testbench "${CMAKE_CURRENT_SOURCE_DIR}/vcs_tb_l2.sv")
@@ -68,6 +69,7 @@ function(cute_add_vcs_simulator target sim_dir control_mode)
     COMMAND "${CMAKE_COMMAND}"
       "-DVCS=${CUTE_VCS}" "-DCXX=${CMAKE_CXX_COMPILER}" "-DJOBS=${CUTE_VCS_JOBS}"
       "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DRTL_DIR=${CUTE_RTL_DIR}" "-DSIM_DIR=${sim_dir}"
+      "-DGENERATED_DIR=${cute_generated_dir}"
       "-DTESTBENCH=${testbench}" "-DTOP=${testbench_top}" "-DDPI_SOURCES=${dpi_sources}"
       "-DRTL_PRINTF=${CUTE_RTL_PRINTF}" "-DCOVERAGE=${CUTE_COVERAGE}" "-DAWK=${CUTE_VCS_AWK}"
       "-DNEMU_CTRL=${control_mode}"

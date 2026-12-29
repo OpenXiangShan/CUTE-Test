@@ -301,16 +301,16 @@ class Runner {
       }
     }
     if (event_active_ && event_accepted_ && event_.op == 2) {
-      const uint32_t sync_bit = 1u << (event_.mtilem & 31u);
+      const uint32_t sync_bit = 1u << event_.mtilem;
       if (mrelease_pulse_count_ > release_pulse_start_ &&
           (release & sync_bit) != 0) {
         std::cerr << kColor << "[nemu-ctrl] cyc " << cycles_
-                  << " mrelease sync=" << unsigned(event_.mtilem & 31u)
+                  << " mrelease sync=" << event_.mtilem
                   << " observed; advancing NEMU msync" << kColorReset << '\n';
         complete_event_locked();
       } else if (++release_wait_ >= release_timeout_) {
         std::ostringstream message;
-        message << "DUT mrelease bit " << unsigned(event_.mtilem & 31u)
+        message << "DUT mrelease bit " << event_.mtilem
                 << " was not observed within timeout (mask 0x" << std::hex
                 << release_mask_ << ')';
         fail_locked(message.str());
@@ -412,7 +412,7 @@ class Runner {
            << " cols=" << event_.mtilen << " addr=0x" << std::hex
            << event_.base << " stride=0x" << event_.stride << std::dec;
     } else if (event_.op == 2) {
-      line << " sync=" << unsigned(event_.mtilem & 31u);
+      line << " sync=" << event_.mtilem;
     }
     std::cerr << kColor << line.str() << kColorReset << '\n';
   }
@@ -536,7 +536,7 @@ class Runner {
     condition_.wait(lock, [this] { return event_complete_ || stopping_; });
     if (stopping_) return;
     const bool release = event_.op == 2;
-    const uint8_t sync_idx = static_cast<uint8_t>(event_.mtilem & 31u);
+    const uint8_t sync_idx = static_cast<uint8_t>(event_.mtilem);
     event_active_ = false;
     event_rows_.clear();
     condition_.notify_all();

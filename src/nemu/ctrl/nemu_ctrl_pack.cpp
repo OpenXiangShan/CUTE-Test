@@ -1,5 +1,6 @@
 #include "nemu_ctrl_pack.h"
 
+#include "cute_msync.h"
 #include "sequence_format.h"
 
 namespace cute {
@@ -55,7 +56,14 @@ bool pack_nemu_ctrl_event(const NemuCtrlEvent& event, AmuCtrl* out,
       return true;
     }
     case 2: {
-      *out = make_release(static_cast<uint8_t>(event.mtilem & 0x1fu));
+      if (event.mtilem >= kMsyncRegs) {
+        if (error != nullptr) {
+          *error = "NEMU mrelease index " + std::to_string(event.mtilem) +
+                   " exceeds the msync range 0.." + std::to_string(kMsyncRegs - 1);
+        }
+        return false;
+      }
+      *out = make_release(static_cast<uint8_t>(event.mtilem));
       return true;
     }
     case 3: {

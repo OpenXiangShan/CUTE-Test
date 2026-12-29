@@ -8,7 +8,7 @@ of the schema. The parser in src/core/sequence_format.cpp is authoritative.
 ADDR_MAX = (1 << 48) - 1
 SLOT_MAX = 15
 DIM_MAX = 511
-SYNC_BIT_MAX = 31
+MSYNC_COUNTS = (8, 16, 32)
 PATTERN_SIZE_MAX = 16 * 1024 * 1024  # kMaximumPatternExpansion
 
 # Config fingerprint: every pool below is calibrated against ONE CUTE config
@@ -189,7 +189,7 @@ _MZERO_KEYS = {"type", "label", "matrix"}
 _RELEASE_KEYS = {"type", "label", "sync_read"}
 
 
-def validate(case, nemu_strict=True, design_strict=True):
+def validate(case, nemu_strict=True, design_strict=True, msync_regs=32):
     """Return a list of legality problems ([] = legal).  Mirrors
     sequence_format.cpp bounds; additionally enforces the generator's own
     invariants (mask == OR of fence bits, no L2-forbidden keys).
@@ -287,7 +287,7 @@ def validate(case, nemu_strict=True, design_strict=True):
             if not 0 <= op.get("matrix", -1) <= SLOT_MAX:
                 problem("{}: matrix out of range".format(where))
         elif kind == "release":
-            if not 0 <= op.get("sync_read", -1) <= SYNC_BIT_MAX:
+            if not 0 <= op.get("sync_read", -1) < msync_regs:
                 problem("{}: sync_read out of range".format(where))
             else:
                 fence_bits.append(op["sync_read"])
@@ -295,11 +295,15 @@ def validate(case, nemu_strict=True, design_strict=True):
     if not 1 <= case.get("command_timeout", 64):
         problem("root: command_timeout must be > 0")
 
+    if "expect_release_mask" in case:
+        mask = int(str(case["expect_release_mask"]), 0)
+        if not 0 <= mask < 1 << msync_regs:
+            problem("root: expect_release_mask exceeds {} bits".format(msync_regs))
     completion = case.get("completion")
     if completion is not None:
-        mask = int(completion.get("release_mask", "0x0"), 0)
-        if not 1 <= mask <= 0xFFFFFFFF:
-            problem("completion: release_mask must be non-zero 32-bit")
+        mask = int(str(completion.get("release_mask", 0)), 0)
+        if not 1 <= mask < 1 << msync_regs:
+            problem("completion: release_mask must be non-zero {}-bit".format(msync_regs))
         if not completion.get("timeout", 0) > 0:
             problem("completion: timeout must be > 0")
         want = 0

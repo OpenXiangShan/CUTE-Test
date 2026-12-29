@@ -1,0 +1,23 @@
+#pragma once
+
+#include <cstdint>
+
+namespace cute {
+namespace verification {
+
+constexpr unsigned kMsyncRegs = @count@;
+constexpr uint32_t kMsyncMask = UINT32_MAX >> (32 - kMsyncRegs);
+
+template <typename Model>
+uint32_t read_msync_mask(const Model& dut) {
+  const uint8_t bits[] = {
+@cpp_bits@  };
+  uint32_t mask = 0;
+  for (unsigned i = 0; i < kMsyncRegs; ++i) {
+    if (bits[i]) mask |= 1u << i;
+  }
+  return mask;
+}
+
+}  // namespace verification
+}  // namespace cute

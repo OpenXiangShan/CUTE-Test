@@ -159,5 +159,9 @@ class SequenceParseError : public std::runtime_error {
 // Parses the strict JSON v1 sequence schema described in README.md.
 Sequence load_sequence_json(const std::string& path);
 
+// The v1 encoding is shared by all builds. Check the target's smaller
+// register file before issuing any commands. An empty string means success.
+std::string msync_error(const Sequence& sequence);
+
 }  // namespace verification
 }  // namespace cute

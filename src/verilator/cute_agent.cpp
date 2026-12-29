@@ -1,4 +1,5 @@
 #include "cute_agent.h"
+#include "cute_msync.h"
 
 #include CUTE_MODEL_HEADER
 
@@ -38,6 +39,7 @@ void CuteAgent::reset_inputs() {
 
 bool CuteAgent::send_amu_ctrl(const AmuCtrl& command) {
   if (amu_pending_) return false;
+  if (command.op == 2 && command.release_index() >= kMsyncRegs) return false;
   amu_command_ = command;
   amu_pending_ = true;
   return true;
@@ -115,42 +117,7 @@ bool CuteAgent::task_busy() const {
 }
 
 uint32_t CuteAgent::mrelease_mask() const {
-  uint32_t mask = 0;
-  const uint8_t* bits[] = {
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_0,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_1,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_2,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_3,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_4,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_5,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_6,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_7,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_8,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_9,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_10,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_11,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_12,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_13,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_14,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_15,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_16,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_17,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_18,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_19,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_20,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_21,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_22,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_23,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_24,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_25,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_26,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_27,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_28,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_29,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_30,
-      &dut_->io_ctrl2top_mrelease_bits_msyncRd_31};
-  for (unsigned i = 0; i < 32; ++i) mask |= (*bits[i] ? 1u : 0u) << i;
-  return mask;
+  return read_msync_mask(*dut_);
 }
 
 }  // namespace cute::verification

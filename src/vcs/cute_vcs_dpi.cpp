@@ -67,6 +67,11 @@ class Runner {
     reset_state();
     try {
       test_ = load_sequence_json(path);
+      const std::string error = msync_error(test_);
+      if (!error.empty()) {
+        fail(error);
+        return;
+      }
       memory_.set_response_latency(test_.memory_response_latency);
       memory_.set_response_source_delay(test_.memory_response_source_delay);
       for (const auto& entry : test_.memory_init) {

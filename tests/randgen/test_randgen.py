@@ -62,6 +62,19 @@ class TestValidate(unittest.TestCase):
                 self.assertEqual([], constraints.validate(case),
                                  "{} #{}".format(name, index))
 
+    def test_msync_widths(self):
+        for width in (8, 16, 32):
+            for name in ("load_pressure", "mma_chain"):
+                for index in range(10):
+                    case = json.loads(render(name, {"msync_regs": width}, index).text)
+                    self.assertEqual([], constraints.validate(case, msync_regs=width))
+                case["operations"][-1]["sync_read"] = width
+                case["completion"]["release_mask"] = hex(1 << width)
+                case["expect_release_mask"] = 1 << width
+                errors = constraints.validate(case, msync_regs=width)
+                for field in ("sync_read", "completion:", "expect_release_mask"):
+                    self.assertTrue(any(field in error for error in errors))
+
     def test_stress_cases_are_legal(self):
         for index in range(10):
             case = json.loads(render(

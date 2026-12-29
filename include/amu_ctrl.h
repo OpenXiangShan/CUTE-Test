@@ -13,6 +13,9 @@ struct AmuCtrl {
 
   uint8_t op = 0;
   Data data{};
+
+  // Release uses bits [4:0] in the widest v1 encoding.
+  unsigned release_index() const { return data[0] & 0x1fu; }
 };
 
 struct MatrixData {

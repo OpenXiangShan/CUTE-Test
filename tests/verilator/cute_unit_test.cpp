@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include "cute_emu.h"
+#include "cute_msync.h"
 #include "sequence.h"
 #include CUTE_MODEL_HEADER
 
@@ -611,12 +612,15 @@ TEST(CuteWrapper, ResetCanBeRepeated) {
   EXPECT_TRUE(emu.error().empty()) << emu.error();
 }
 
-// 验证 DUT 的 mrelease 输出被 wrapper 表示为 32 位掩码，确保读取接口
-// 不会返回超出协议位宽的值。
-TEST(CuteWrapper, MReleaseOutputIsRepresentedAsMask) {
+TEST(CuteWrapper, MReleaseUsesHighestAvailableBit) {
   CuteEmu emu;
   emu.reset();
-  EXPECT_LE(emu.agent().mrelease_mask(), 0xffffffffu);
+  if (kMsyncRegs < 32) {
+    EXPECT_FALSE(emu.agent().send_amu_ctrl(make_release(kMsyncRegs)));
+  }
+  ASSERT_TRUE(emu.agent().send_amu_ctrl(make_release(kMsyncRegs - 1)));
+  ASSERT_TRUE(emu.run_until([&] { return emu.agent().mrelease_pulse_count() != 0; }, 64));
+  EXPECT_EQ(emu.agent().last_mrelease_mask(), 1u << (kMsyncRegs - 1));
 }
 
 TEST(CuteSequence, SemanticEncodersMatchAmuBitLayout) {

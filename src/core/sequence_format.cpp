@@ -1,5 +1,7 @@
 #include "sequence_format.h"
 
+#include "cute_msync.h"
+
 #include <algorithm>
 #include <cerrno>
 #include <cstdlib>
@@ -289,8 +291,37 @@ SequenceOperation parse_operation(const json& value, const std::string& path) {
 AmuCtrl make_release(uint8_t sync_read) {
   AmuCtrl command;
   command.op = 2;
+  // v1 reserves five bits. Valid indices for smaller targets already have
+  // zeroes above the low three or four bits consumed by the hardware.
   set_field(command.data, 0, 5, sync_read);
   return command;
+}
+
+std::string msync_error(const Sequence& sequence) {
+  for (size_t i = 0; i < sequence.operations.size(); ++i) {
+    const auto& op = sequence.operations[i];
+    const bool raw = op.kind == SequenceOperationKind::kRawAmuCtrl && op.raw_command.op == 2;
+    if (!raw && op.kind != SequenceOperationKind::kRelease) continue;
+    const unsigned index = raw ? op.raw_command.release_index() : op.release.sync_read;
+    if (index >= kMsyncRegs) {
+      std::ostringstream message;
+      message << "operations[" << i << (raw ? "].words[0] release index " : "].sync_read ")
+              << index << " exceeds the msync range 0.." << kMsyncRegs - 1;
+      return message.str();
+    }
+  }
+  const auto mask_error = [](const char* field, uint32_t mask) {
+    std::ostringstream message;
+    message << field << " 0x" << std::hex << mask << " exceeds the msync mask 0x" << kMsyncMask;
+    return message.str();
+  };
+  if (sequence.completion && (sequence.completion->release_mask & ~kMsyncMask)) {
+    return mask_error("completion.release_mask", sequence.completion->release_mask);
+  }
+  if (sequence.expect_release_mask && (*sequence.expect_release_mask & ~kMsyncMask)) {
+    return mask_error("expect_release_mask", *sequence.expect_release_mask);
+  }
+  return {};
 }
 
 AmuCtrl make_lsu(const LsuOperation& operation) {

@@ -52,6 +52,11 @@ std::string watchdog_message(CuteEmu& emu, uint32_t release_mask) {
 
 SequenceResult SequenceExecutor::run(CuteEmu& emu, const Sequence& sequence) const {
   SequenceResult result;
+  result.message = msync_error(sequence);
+  if (!result.message.empty()) {
+    result.passed = false;
+    return result;
+  }
   emu.memory().set_matrix_read_responses(true);
   emu.memory().set_response_latency(sequence.memory_response_latency);
   emu.memory().set_response_source_delay(sequence.memory_response_source_delay);

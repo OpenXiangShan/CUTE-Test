@@ -50,7 +50,7 @@ def build(rng, params):
     src_slots = constraints.SlotAllocator(constraints.SLOT_POOL)
     regions = constraints.RegionAllocator()
 
-    fence_bit = rng.below(32)
+    fence_bit = rng.below(params.get("msync_regs", 32))
     builder = CaseBuilder("randgen_mma_chain")
     total_lines = 0
     mma_cells = 0

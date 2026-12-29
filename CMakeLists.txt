@@ -26,6 +26,18 @@ if(CUTE_BACKEND STREQUAL "vcs" AND cute_with_l2 AND CUTE_COVERAGE)
   message(FATAL_ERROR "VCS coverage currently requires TestTop.")
 endif()
 
+include(cmake/msync.cmake)
+set(cute_generated_dir "${PROJECT_BINARY_DIR}/generated")
+if(cute_with_l2)
+  set(msync_regs 32)
+else()
+  set(top_sv "${CUTE_RTL_DIR}/TestTop.sv")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${top_sv}")
+  cute_detect_msync("${top_sv}" msync_regs)
+  message(STATUS "TestTop: ${msync_regs} msync registers")
+endif()
+cute_generate_msync(${msync_regs} "${cute_generated_dir}")
+
 # Only the selected simulator and its toolchain are required.
 set(CMAKE_CXX_EXTENSIONS OFF)
 add_subdirectory(src/core)

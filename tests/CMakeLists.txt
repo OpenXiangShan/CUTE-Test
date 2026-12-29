@@ -1,6 +1,15 @@
 # Verification harness self-tests.
 find_package(Python3 3.7 REQUIRED COMPONENTS Interpreter)
 
+if(NOT cute_with_l2)
+  add_test(NAME msync_bindings COMMAND "${CMAKE_COMMAND}"
+    "-DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/msync"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/core/test_msync.cmake")
+  add_executable(msync_selftest core/msync_selftest.cpp)
+  target_link_libraries(msync_selftest PRIVATE cute_nemu_ctrl)
+  add_test(NAME msync_selftest COMMAND msync_selftest)
+endif()
+
 if(TARGET cute_sim)
   add_test(NAME cute_smoke COMMAND cute_sim --cycles 8
     WORKING_DIRECTORY "${PROJECT_BINARY_DIR}")

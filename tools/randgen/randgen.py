@@ -10,7 +10,7 @@ Subcommands:
   promote      copy a failing case into stimuli/repro/randgen/
   selftest     run test_randgen.py
 
-Everything is derived from (profile file, master seed, generator source),
+Everything is derived from (profile, msync count, master seed, generator source),
 so a filename and the manifest identify a case. Generated cases stay out of
 the automatically registered RTL suites in stimuli/cases/.
 """
@@ -81,8 +81,22 @@ def run_dir_for(out_root, profile_name, master_seed):
                         "{}-m{:08x}".format(profile_name, master_seed))
 
 
+def target_msync_regs(args):
+    if args.msync_regs is not None:
+        return args.msync_regs
+    path = os.path.join(ROOT, "build", args.engine, "generated", "msync_regs.txt")
+    if not os.path.isfile(path):
+        return 32  # Offline generation before the first simulator build.
+    with open(path) as handle:
+        count = int(handle.read())
+    if count not in constraints.MSYNC_COUNTS:
+        raise SystemExit("unsupported msync count {} in {}".format(count, path))
+    return count
+
+
 def cmd_gen(args):
     profile = load_profile(args.profile)
+    msync_regs = target_msync_regs(args)
     profile_name = re.sub(r"\.json$", "", os.path.basename(profile["_path"]))
     master_seed = args.master_seed if args.master_seed is not None \
         else int(profile.get("master_seed", 1))
@@ -96,6 +110,7 @@ def cmd_gen(args):
         "profile": {key: value for key, value in profile.items()
                     if not key.startswith("_")},
         "master_seed": master_seed,
+        "msync_regs": msync_regs,
         "fingerprint": generator_fingerprint(),
         "created": datetime.datetime.now().isoformat(timespec="seconds"),
         "cases": [],
@@ -103,10 +118,12 @@ def cmd_gen(args):
     for spec in profile["templates"]:
         name = spec["name"]
         count = int(spec["count"])
-        params = spec.get("params", {})
+        # Record the width with each template for build-independent replay.
+        params = dict(spec.get("params", {}), msync_regs=msync_regs)
         for index in range(count):
             generated = render_case(name, params, index, master_seed)
             errors = constraints.validate(json.loads(generated.text),
+                                          msync_regs=msync_regs,
                                           nemu_strict=True,
                                           design_strict=not params.get(
                                               "shape_stress"))
@@ -127,7 +144,8 @@ def cmd_gen(args):
     with open(os.path.join(run_dir, "manifest.json"), "w") as handle:
         json.dump(manifest, handle, indent=1, sort_keys=False)
         handle.write("\n")
-    print("gen: {} cases -> {}".format(len(manifest["cases"]), gen_dir))
+    print("gen: {} cases ({} msync registers) -> {}".format(
+        len(manifest["cases"]), msync_regs, gen_dir))
     print("run dir: {}".format(run_dir))
     return 0
 
@@ -238,14 +256,17 @@ def cmd_validate(args):
     targets = []
     if args.path:
         targets = [args.path]
+        msync_regs = target_msync_regs(args)
     else:
         run_dir = find_run_dir(args.run_dir)
+        msync_regs = args.msync_regs or load_manifest(run_dir).get("msync_regs", 32)
         targets = sorted(glob.glob(os.path.join(run_dir, "gen", "*.json")))
     failures = 0
     for path in targets:
         with open(path) as handle:
             case = json.load(handle)
         errors = constraints.validate(case, nemu_strict=not args.lenient,
+                                      msync_regs=msync_regs,
                                       design_strict=not args.design_lenient)
         if errors:
             failures += 1
@@ -388,6 +409,11 @@ def main(argv=None):
     rep.set_defaults(func=cmd_report)
 
     val = sub.add_parser("validate", help="legality-mirror check")
+    for command in (gen, val):
+        command.add_argument("--engine", choices=("verilator", "vcs"), default="verilator",
+                             help="read msync count from this build for gen or validate --path")
+        command.add_argument("--msync-regs", type=int, choices=constraints.MSYNC_COUNTS,
+                             help="override the build or manifest msync count")
     val.add_argument("--path", default=None)
     val.add_argument("--run-dir", default=None)
     val.add_argument("--lenient", action="store_true",

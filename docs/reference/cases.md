@@ -63,6 +63,20 @@ Every operation requires a `type`. Add an optional `label` to identify a failing
 
 Matrix indices range from `0..15`, dimensions from `0..511`, and element width, type, and rounding codes from `0..7`. The encoder sends the dimensions and strides you specify.
 
+### Synchronization registers
+
+For `TestTop`, CMake counts the `io_ctrl2top_mrelease_bits_msyncRd_N` outputs in the generated `TestTop.sv`. Verilator and VCS both use that count. Rebuild after changing the hardware profile. No extra Make setting is required.
+
+| Registers | Valid `sync_read` | Available mask bits |
+| ---: | --- | --- |
+| 8 | `0..7` | `0x000000ff` |
+| 16 | `0..15` | `0x0000ffff` |
+| 32 | `0..31` | `0xffffffff` |
+
+Before issuing commands, the runner checks `sync_read`, the low five bits of `words[0]` for raw release commands (`op: 2`), `completion.release_mask` and `expect_release_mask`. It rejects references to unavailable registers. The same index limit applies to NEMU Control releases. The v1 parser continues to accept the full 32-register encoding so tools can read cases for other builds.
+
+Some registered cases require 32 registers. They remain in the suite and will fail the check on narrower builds. For a smoke test that works with all three widths, run `make case CASE=stimuli/cases/shared/tr_all_bits_roundtrip.json`.
+
 ### Block-scaled MMA
 
 Use `element_width: 4` for scale transfers to or from `a` and `b`. Both targets share the scale registers indexed by `matrix`. For both A and B scales, `rows` counts logical rows in the scale matrix and `columns` counts scales per row. Each scale takes one byte. Use `store: true` for scale writeback.
