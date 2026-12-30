@@ -4,7 +4,7 @@
   "name": "coverage-task-payload-toggle-threshold",
   "command_timeout": 8192,
   "drain_cycles": 0,
-  "completion": {"release_mask": "0x10000", "timeout": 60000},
+  "completion": {"release_mask": "0x1", "timeout": 60000},
   "operations": [
     {"type": "raw_amu_ctrl", "label": "all-ones-slot0", "op": 3, "words": [4294967295, 4294967295, 4294967295, 1073741823]},
     {"type": "raw_amu_ctrl", "label": "all-ones-slot1", "op": 3, "words": [4294967295, 4294967295, 4294967295, 1073741823]},
@@ -22,6 +22,6 @@
     {"type": "raw_amu_ctrl", "label": "all-zeros-slot5", "op": 3, "words": [0, 0, 0, 0]},
     {"type": "raw_amu_ctrl", "label": "all-zeros-slot6", "op": 3, "words": [0, 0, 0, 0]},
     {"type": "raw_amu_ctrl", "label": "all-zeros-slot7", "op": 3, "words": [0, 0, 0, 0]},
-    {"type": "release", "label": "completion-fence", "sync_read": 16}
+    {"type": "release", "label": "completion-fence", "sync_read": 0}
   ]
 }

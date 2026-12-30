@@ -5,7 +5,7 @@
   "command_timeout": 8192,
   "drain_cycles": 0,
   "completion": {
-    "release_mask": "0x40000000",
+    "release_mask": "0x40",
     "timeout": 60000
   },
   "operations": [
@@ -45,7 +45,7 @@
     {
       "type": "release",
       "label": "completion-fence",
-      "sync_read": 30
+      "sync_read": 6
     }
   ]
 }

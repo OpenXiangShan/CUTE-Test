@@ -126,7 +126,9 @@ class TestValidate(unittest.TestCase):
 
     def test_catches_mask_fence_mismatch(self):
         case = self.legal_case()
-        case["completion"]["release_mask"] = "0x2"
+        sync_read = case["operations"][-1]["sync_read"]
+        other_bit = (sync_read + 1) % constraints.MSYNC_COUNT
+        case["completion"]["release_mask"] = hex(1 << other_bit)
         self.assertTrue(constraints.validate(case))
 
     def test_catches_pattern_and_bytes(self):

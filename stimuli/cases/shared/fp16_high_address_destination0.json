@@ -4,7 +4,7 @@
   "name": "coverage-fp16-high-address-destination0",
   "command_timeout": 4096,
   "drain_cycles": 0,
-  "completion": {"release_mask": "0x400000", "timeout": 60000},
+  "completion": {"release_mask": "0x40", "timeout": 60000},
   "memory_init": [
     {"address": "0x800000000000", "pattern": [0, 60], "size": 4096},
     {"address": "0x800000100000", "pattern": [0, 60], "size": 4096}
@@ -18,6 +18,6 @@
     {"type": "mzero", "label": "zero-c0", "matrix": 4},
     {"type": "mma", "label": "fp16-finite-high-address-a1-b0-c0", "source_a": 1, "source_b": 0, "destination": 0, "source_a_type": 1, "source_b_type": 1, "destination_type": 2, "is_fp": true, "m": 8, "n": 128, "k": 16},
     {"type": "lsu", "label": "store-c0-finite-result-high-address", "store": true, "target": "acc", "matrix": 0, "address": "0x800000200000", "stride": 512, "rows": 8, "columns": 128, "element_width": 2},
-    {"type": "release", "label": "completion-fence", "sync_read": 22}
+    {"type": "release", "label": "completion-fence", "sync_read": 6}
   ]
 }

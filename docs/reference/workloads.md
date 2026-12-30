@@ -20,7 +20,7 @@ make BACKEND=vcs ctrl-workloads RISCV_PREFIX=riscv64-linux-gnu-
 
 - **Loads:** Before dispatching each load, the runner copies the input from NEMU PMEM to DUT memory one row at a time, accounting for the address, stride, element width, and transpose setting. This captures changes the guest makes at runtime.
 - **Stores:** The DUT writes the destination data. The runner waits for the DUT to finish the store before allowing the NEMU callback to return and PMEM to update. At the next AMU command or the end of the current NEMU run, it compares the bytes on both sides row by row. The first mismatch report includes the address, row number, byte offset, and both values. VCS also rejects unknown bits in enabled bytes of TileLink Put writes.
-- **Releases:** For each `mrelease`, the runner waits for a new release pulse from the DUT for the corresponding synchronization index. It then calls `ctrl_msync_advance` to advance NEMU's `msync` register. An earlier release for the same index cannot satisfy this wait.
+- **Releases:** The runner rejects `mrelease` indices outside `0..7`. For each valid index, it waits for a new release pulse on the corresponding DUT bit, then calls `ctrl_msync_advance` to advance NEMU's `msync` register. An earlier release for the same index cannot satisfy this wait.
 
 To pass, NEMU must halt normally (`ctrl_status == 6`), issue at least one AMU command, and have every command accepted by the DUT. All writeback comparisons must pass. The success message starts with `nemu-ctrl: ok`.
 

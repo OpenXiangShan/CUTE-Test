@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <stdexcept>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -611,17 +612,18 @@ TEST(CuteWrapper, ResetCanBeRepeated) {
   EXPECT_TRUE(emu.error().empty()) << emu.error();
 }
 
-// 验证 DUT 的 mrelease 输出被 wrapper 表示为 32 位掩码，确保读取接口
-// 不会返回超出协议位宽的值。
+// mrelease 掩码用 uint32_t 保存，只有低 8 位有效。
 TEST(CuteWrapper, MReleaseOutputIsRepresentedAsMask) {
   CuteEmu emu;
   emu.reset();
-  EXPECT_LE(emu.agent().mrelease_mask(), 0xffffffffu);
+  EXPECT_LE(emu.agent().mrelease_mask(), kMsyncMask);
 }
 
 TEST(CuteSequence, SemanticEncodersMatchAmuBitLayout) {
-  EXPECT_EQ(make_release(9).op, 2);
-  EXPECT_EQ(make_release(9).data[0], 9u);
+  const AmuCtrl release = make_release(7);
+  EXPECT_EQ(release.op, 2);
+  EXPECT_EQ(release.data[0], 7u);
+  EXPECT_THROW(make_release(kMsyncCount), std::out_of_range);
 
   LsuOperation load_a;
   load_a.address = 0x1000;
@@ -768,14 +770,14 @@ TEST(CuteSequence, CanonicalCaseParsesSemanticOperations) {
   ASSERT_EQ(sequence.operations.size(), 8u);
   ASSERT_TRUE(sequence.completion.has_value());
   EXPECT_EQ(sequence.drain_cycles, 0u);
-  EXPECT_EQ(sequence.completion->release_mask, 0x200u);
+  EXPECT_EQ(sequence.completion->release_mask, 0x2u);
   EXPECT_EQ(sequence.completion->timeout, 20000u);
   EXPECT_TRUE(sequence.completion->task_idle);
   EXPECT_EQ(sequence.operations.front().kind, SequenceOperationKind::kLsu);
   EXPECT_EQ(sequence.operations.front().lsu.address, 0x1000u);
   EXPECT_EQ(sequence.operations.front().encode().op, 1);
   EXPECT_EQ(sequence.operations.back().kind, SequenceOperationKind::kRelease);
-  EXPECT_EQ(sequence.operations.back().release.sync_read, 9u);
+  EXPECT_EQ(sequence.operations.back().release.sync_read, 1u);
   EXPECT_EQ(sequence.operations.back().encode().op, 2);
 }
 

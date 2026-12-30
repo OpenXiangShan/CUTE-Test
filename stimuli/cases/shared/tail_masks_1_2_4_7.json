@@ -5,7 +5,7 @@
   "command_timeout": 8192,
   "drain_cycles": 0,
   "memory_response_latency": 32,
-  "completion": {"release_mask": "0x20000000", "timeout": 120000},
+  "completion": {"release_mask": "0x20", "timeout": 120000},
   "memory_init": [
     {"address": "0xd60000", "pattern": [0, 255, 85, 170, 51, 204, 15, 240], "size": 16384},
     {"address": "0xd70000", "pattern": [255, 0, 170, 85, 204, 51, 240, 15], "size": 16384},
@@ -24,6 +24,6 @@
     {"type": "lsu", "label": "c-tail-2", "target": "acc", "matrix": 1, "address": "0xd80100", "stride": 64, "rows": 8, "columns": 2, "element_width": 0},
     {"type": "lsu", "label": "c-tail-4", "target": "acc", "matrix": 2, "address": "0xd80200", "stride": 64, "rows": 8, "columns": 4, "element_width": 0},
     {"type": "lsu", "label": "c-tail-7", "target": "acc", "matrix": 3, "address": "0xd80300", "stride": 64, "rows": 8, "columns": 7, "element_width": 0},
-    {"type": "release", "label": "completion-fence", "sync_read": 29}
+    {"type": "release", "label": "completion-fence", "sync_read": 5}
   ]
 }

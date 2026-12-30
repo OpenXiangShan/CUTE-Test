@@ -3,7 +3,7 @@
   "version": 1,
   "name": "task-controller-operation-classes",
   "command_timeout": 64,
-  "completion": {"release_mask": "0x200", "timeout": 20000},
+  "completion": {"release_mask": "0x2", "timeout": 20000},
   "memory_init": [
     {
       "address": "0x1000",
@@ -22,6 +22,6 @@
     {"type": "mzero", "label": "zero-tr", "matrix": 3},
     {"type": "mzero", "label": "zero-acc", "matrix": 6},
     {"type": "mma", "label": "mma", "source_a": 0, "source_b": 1, "destination": 2, "source_a_type": 4, "source_b_type": 4, "destination_type": 2, "m": 128, "n": 128, "k": 64},
-    {"type": "release", "label": "release-sync-9", "sync_read": 9}
+    {"type": "release", "label": "release-sync-1", "sync_read": 1}
   ]
 }

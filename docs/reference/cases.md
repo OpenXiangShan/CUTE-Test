@@ -58,7 +58,7 @@ Every operation requires a `type`. Add an optional `label` to identify a failing
 | `lsu` | `target` (`a`, `b`, or `acc`), `matrix`, `address` | Loads by default. Set `store: true` to store or `transpose: true` to transpose. `rows`, `columns`, and `stride` default to `128`, `64`, and `32`, respectively. The address and row stride are 48-bit values in bytes. `element_width` defaults to `0`. Codes `0..3` select e8/e16/e32/e64, `4` selects scales, and `7` selects packed e4. Codes `5` and `6` are reserved. |
 | `mzero` | `matrix` | The low two bits select the physical register. Bit 2 selects the operand or accumulator register file. In the example, `4` clears accumulator `0`. |
 | `mma` | `source_a`, `source_b`, `destination` | `m`, `n`, and `k` default to `128`, `128`, and `64`, respectively. `source_a_type`, `source_b_type`, `destination_type`, and `rounding_mode` default to `0`. `is_fp`, `saturate`, and `block_scaled` default to `false`. |
-| `release` | `sync_read` (`0..31`) | Selects the release bit. For example, `3` corresponds to mask `0x8`. |
+| `release` | `sync_read` (`0..7`) | The low three AMU data bits select one of eight `msync` registers. For example, `3` corresponds to mask `0x8`. |
 | `raw_amu_ctrl` | `op` (`0..3`), `words` (exactly 4 unsigned 32-bit integers) | Supplies the 126-bit AMU data payload, least significant word first. `words[3]` must be at most `0x3fffffff`. [Golden](nemu.md) has limited support for raw operations. |
 
 Matrix indices range from `0..15`, dimensions from `0..511`, and element width, type, and rounding codes from `0..7`. The encoder sends the dimensions and strides you specify.

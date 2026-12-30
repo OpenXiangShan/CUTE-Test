@@ -6,6 +6,10 @@
 namespace cute {
 namespace verification {
 
+constexpr unsigned kMsyncIndexBits = 3;
+constexpr unsigned kMsyncCount = 1u << kMsyncIndexBits;
+constexpr uint32_t kMsyncMask = (1u << kMsyncCount) - 1;
+
 struct AmuCtrl {
   // AmuCtrlIO.data is a 126-bit UInt, stored least significant word first.
   using Data = std::array<uint32_t, 4>;

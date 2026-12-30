@@ -4,7 +4,7 @@
   "name": "transport-runtime-reset",
   "command_timeout": 4096,
   "drain_cycles": 128,
-  "completion": {"release_mask": "0x4000000", "timeout": 30000},
+  "completion": {"release_mask": "0x4", "timeout": 30000},
   "events": {
     "reset": [{"after_a_fire": 1, "cycles": 3, "cancel_outstanding_responses": true}]
   },
@@ -23,6 +23,6 @@
     {"type": "lsu", "label": "pre-reset-load-6", "target": "a", "matrix": 2, "address": "0x7f0000", "stride": 4, "rows": 1, "columns": 1, "element_width": 2},
     {"type": "lsu", "label": "pre-reset-load-7", "target": "a", "matrix": 3, "address": "0x7f0000", "stride": 4, "rows": 1, "columns": 1, "element_width": 2},
     {"type": "lsu", "label": "post-reset-load", "target": "b", "matrix": 0, "address": "0x7f1000", "stride": 4, "rows": 1, "columns": 1, "element_width": 2},
-    {"type": "release", "label": "post-reset-fence", "sync_read": 26}
+    {"type": "release", "label": "post-reset-fence", "sync_read": 2}
   ]
 }

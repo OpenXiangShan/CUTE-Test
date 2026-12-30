@@ -4,7 +4,7 @@
   "name": "transport-matrix-payload-sweep",
   "command_timeout": 10000,
   "drain_cycles": 0,
-  "completion": {"release_mask": "0x8000000", "timeout": 80000},
+  "completion": {"release_mask": "0x8", "timeout": 80000},
   "transport": {
     "matrix_responses": [
       {"request_index": 0, "delay": 0, "data": {"pattern": [0], "size": 64}},
@@ -51,6 +51,6 @@
     {"type": "lsu", "label": "c-load-17", "target": "acc", "matrix": 0, "address": "0x1c11000", "stride": 64, "rows": 1, "columns": 1, "element_width": 2},
     {"type": "lsu", "label": "c-load-18", "target": "acc", "matrix": 0, "address": "0x1c12000", "stride": 64, "rows": 1, "columns": 1, "element_width": 2},
     {"type": "lsu", "label": "c-load-19", "target": "acc", "matrix": 0, "address": "0x1c13000", "stride": 64, "rows": 1, "columns": 1, "element_width": 2},
-    {"type": "release", "label": "completion-fence", "sync_read": 27}
+    {"type": "release", "label": "completion-fence", "sync_read": 3}
   ]
 }
