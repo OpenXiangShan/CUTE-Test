@@ -3,7 +3,7 @@
   "version": 1,
   "name": "coverage-c-store-16x16",
   "command_timeout": 4096,
-  "completion": {"release_mask": "0x80000", "timeout": 20000},
+  "completion": {"release_mask": "0x8", "timeout": 20000},
   "memory_init": [
     {"address": "0x1b0000", "pattern": [1], "size": 64},
     {"address": "0x1b0040", "pattern": [2], "size": 64},
@@ -47,6 +47,6 @@
     {"type": "mzero", "label": "zero-c0", "matrix": 4},
     {"type": "lsu", "label": "load-c0-16x16", "target": "acc", "matrix": 0, "address": "0x1b0000", "stride": 64, "rows": 16, "columns": 16, "element_width": 2},
     {"type": "lsu", "label": "store-c0-16x16", "store": true, "target": "acc", "matrix": 0, "address": "0x4b0000", "stride": 64, "rows": 16, "columns": 16, "element_width": 2},
-    {"type": "release", "label": "completion-fence", "sync_read": 19}
+    {"type": "release", "label": "completion-fence", "sync_read": 3}
   ]
 }

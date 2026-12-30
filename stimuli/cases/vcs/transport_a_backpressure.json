@@ -4,7 +4,7 @@
   "name": "transport-a-backpressure",
   "command_timeout": 4096,
   "drain_cycles": 256,
-  "completion": {"release_mask": "0x2000000", "timeout": 20000},
+  "completion": {"release_mask": "0x2", "timeout": 20000},
   "transport": {
     "a_stalls": [{"before_request": 0, "cycles": 4}]
   },
@@ -18,6 +18,6 @@
     {"type": "lsu", "label": "minimal-load-a", "target": "a", "matrix": 0, "address": "0x7f0000", "stride": 4, "rows": 1, "columns": 1, "element_width": 2},
     {"type": "lsu", "label": "minimal-load-b", "target": "b", "matrix": 1, "address": "0x7f1000", "stride": 4, "rows": 1, "columns": 1, "element_width": 2},
     {"type": "lsu", "label": "minimal-load-c", "target": "acc", "matrix": 2, "address": "0x7f2000", "stride": 4, "rows": 1, "columns": 1, "element_width": 2},
-    {"type": "release", "label": "completion-fence", "sync_read": 25}
+    {"type": "release", "label": "completion-fence", "sync_read": 1}
   ]
 }

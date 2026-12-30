@@ -4,7 +4,7 @@
   "name": "coverage-loaded-floating-point-special-values",
   "command_timeout": 2048,
   "drain_cycles": 0,
-  "completion": {"release_mask": "0x400", "timeout": 20000},
+  "completion": {"release_mask": "0x4", "timeout": 20000},
   "memory_init": [
     {
       "address": "0x180000",
@@ -26,6 +26,6 @@
     {"type": "mma", "label": "fp8-e5m2-rdn", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 0, "source_b_type": 0, "destination_type": 2, "is_fp": true, "rounding_mode": 2, "m": 128, "n": 128, "k": 32},
     {"type": "mma", "label": "fp8-e4m3-rup", "source_a": 0, "source_b": 1, "destination": 4, "source_a_type": 4, "source_b_type": 4, "destination_type": 2, "is_fp": true, "rounding_mode": 3, "m": 128, "n": 128, "k": 32},
     {"type": "lsu", "label": "store-result", "store": true, "target": "acc", "matrix": 4, "address": "0x480000", "stride": 512, "rows": 128, "columns": 128, "element_width": 2},
-    {"type": "release", "label": "completion-fence", "sync_read": 10}
+    {"type": "release", "label": "completion-fence", "sync_read": 2}
   ]
 }

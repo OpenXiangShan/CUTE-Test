@@ -125,7 +125,7 @@ TEST(NemuGoldenModel, ForwardsSemanticOperationsAndMemoryCallbacks) {
       model.execute(SequenceOperation::from_mzero("zero-c", 6), 2, &error))
       << error;
   ASSERT_TRUE(model.execute(
-      SequenceOperation::from_release("release", 31), 3, &error))
+      SequenceOperation::from_release("release", 7), 3, &error))
       << error;
 
   LsuOperation store;
@@ -166,7 +166,7 @@ TEST(NemuGoldenModel, ForwardsSemanticOperationsAndMemoryCallbacks) {
   put_u16(&expected, 31, 129);
   put_u16(&expected, 33, 64);
   expected[35] = 6;
-  expected[36] = 31;
+  expected[36] = 7;
   expected[38] = 8;
   expected[39] = 128;
 
@@ -761,7 +761,7 @@ TEST(SequenceOperation, ParserPreservesDecodedSemanticOperations) {
   EXPECT_EQ(sequence.operations[6].kind, SequenceOperationKind::kMma);
   EXPECT_EQ(sequence.operations[6].mma.source_b, 1u);
   EXPECT_EQ(sequence.operations[7].kind, SequenceOperationKind::kRelease);
-  EXPECT_EQ(sequence.operations[7].release.sync_read, 9u);
+  EXPECT_EQ(sequence.operations[7].release.sync_read, 1u);
 }
 
 }  // namespace
